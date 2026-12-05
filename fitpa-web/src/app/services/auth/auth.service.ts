@@ -16,6 +16,18 @@ export interface LoginResponse {
   trustToken: string;
 }
 
+export interface PerfilUsuario {
+  id: number;
+  username: string;
+  isMfaEnabled: boolean;
+}
+
+export interface MfaGerarResponse {
+  mensagem: string;
+  qrCodeUri: string;
+  chaveManual: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -96,5 +108,29 @@ export class AuthService {
       return localStorage.getItem('mfa_trust_token');
     }
     return null;
+  }
+
+  /*
+   * Perfil do Usuário
+   * Busca os dados básicos do usuário autenticado e status do MFA.
+   */
+  obterPerfil(): Observable<PerfilUsuario> {
+    return this.http.get<PerfilUsuario>(`${this.apiUrl}/me`);
+  }
+
+  /*
+   * Gerar MFA
+   * Solicita ao back-end a geração da chave TOTP e URI do QR Code.
+   */
+  gerarMfa(): Observable<MfaGerarResponse> {
+    return this.http.post<MfaGerarResponse>(`${this.apiUrl}/mfa/gerar`, {});
+  }
+
+  /*
+   * Ativar MFA
+   * Confirma o código TOTP de 6 dígitos para ativar o 2FA na conta.
+   */
+  ativarMfa(codigo: string): Observable<{ mensagem: string }> {
+    return this.http.post<{ mensagem: string }>(`${this.apiUrl}/mfa/ativar`, { codigo });
   }
 }

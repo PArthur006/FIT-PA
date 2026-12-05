@@ -1,0 +1,147 @@
+<div class="max-w-3xl mx-auto p-4 lg:p-6 mb-24">
+
+  <!-- Cabeçalho -->
+  <div class="mb-6">
+    <h1 class="text-3xl font-bold text-white">Perfil & Segurança</h1>
+    <p class="text-gray-400 mt-1">Gerencie sua conta e autenticação em dois fatores.</p>
+  </div>
+
+  <!-- Alerta Sucesso -->
+  <div *ngIf="mensagemSucesso" class="mb-6 p-4 bg-ultra-green/10 border border-ultra-green text-ultra-green rounded-xl flex items-center gap-2">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+    </svg>
+    <span class="font-medium text-sm">{{ mensagemSucesso }}</span>
+  </div>
+
+  <!-- Alerta Erro -->
+  <div *ngIf="mensagemErro" class="mb-6 p-4 bg-red-500/10 border border-red-500/50 text-red-400 rounded-xl text-sm">
+    {{ mensagemErro }}
+  </div>
+
+  <!-- Card do Usuário -->
+  <div class="bg-ultra-card border border-gray-800 rounded-2xl p-5 mb-6 shadow-lg flex items-center justify-between gap-4">
+    <div class="flex items-center gap-4 min-w-0">
+      <div class="w-14 h-14 rounded-full bg-ultra-purple/20 border border-ultra-purple/50 flex items-center justify-center text-ultra-purple text-2xl font-bold uppercase shrink-0 shadow-[0_0_15px_rgba(157,0,255,0.25)]">
+        {{ perfil?.username ? perfil!.username.charAt(0) : '?' }}
+      </div>
+      <div class="min-w-0">
+        <p class="text-xs uppercase tracking-wider text-gray-500 font-semibold">Conta conectada</p>
+        <h2 class="text-xl font-bold text-white truncate">
+          {{ carregandoPerfil ? 'Carregando...' : (perfil?.username || 'Usuário') }}
+        </h2>
+      </div>
+    </div>
+
+    <span
+      *ngIf="perfil"
+      [ngClass]="
+        perfil.isMfaEnabled
+          ? 'bg-ultra-green/15 text-ultra-green border-ultra-green/40'
+          : 'bg-ultra-orange/15 text-ultra-orange border-ultra-orange/40'
+      "
+      class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border shrink-0"
+    >
+      {{ perfil.isMfaEnabled ? 'MFA Ativo' : 'MFA Inativo' }}
+    </span>
+  </div>
+
+  <!-- Governança de MFA (TOTP) -->
+  <div class="bg-ultra-card border border-gray-800 rounded-2xl p-5 mb-6 shadow-lg">
+    <div class="flex items-start gap-3 mb-4">
+      <div class="p-2.5 rounded-xl bg-ultra-purple/15 text-ultra-purple shrink-0">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="text-lg font-bold text-white">Autenticação em Dois Fatores (MFA)</h3>
+        <p class="text-gray-400 text-sm mt-0.5">
+          Proteja seu acesso com Google Authenticator ou Microsoft Authenticator via TOTP.
+        </p>
+      </div>
+    </div>
+
+    <!-- Caso MFA já esteja ativo -->
+    <div *ngIf="perfil?.isMfaEnabled" class="bg-ultra-green/10 border border-ultra-green/30 rounded-xl p-4 flex items-center gap-3">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-ultra-green shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+      </svg>
+      <div>
+        <p class="text-ultra-green font-semibold text-sm">Sua conta está protegida com MFA.</p>
+        <p class="text-gray-400 text-xs mt-0.5">O código do aplicativo autenticador será exigido em novos dispositivos.</p>
+      </div>
+    </div>
+
+    <!-- Caso MFA esteja inativo e ainda não tenha gerado QR Code -->
+    <div *ngIf="perfil && !perfil.isMfaEnabled && !chaveManual">
+      <button
+        (click)="iniciarConfiguracaoMfa()"
+        [disabled]="gerandoMfa"
+        class="w-full bg-ultra-purple text-white font-bold py-3.5 rounded-xl shadow-[0_0_15px_rgba(157,0,255,0.35)] hover:brightness-110 disabled:opacity-50 transition"
+      >
+        {{ gerandoMfa ? 'GERANDO CHAVE...' : 'CONFIGURAR AUTENTICADOR (QR CODE)' }}
+      </button>
+    </div>
+
+    <!-- Fluxo de QR Code + Validação do Código de 6 dígitos -->
+    <div *ngIf="chaveManual && !perfil?.isMfaEnabled" class="mt-4 space-y-5 border-t border-gray-800 pt-5">
+      <div class="flex flex-col items-center text-center">
+        <p class="text-sm text-gray-300 mb-3">
+          1. Escaneie o QR Code abaixo no seu aplicativo Authenticator:
+        </p>
+        <div *ngIf="qrCodeDataUrl" class="bg-white p-3 rounded-2xl shadow-lg inline-block">
+          <img [src]="qrCodeDataUrl" alt="QR Code MFA FIT-PA" class="w-52 h-52" />
+        </div>
+      </div>
+
+      <!-- Chave Manual -->
+      <div class="bg-ultra-dark border border-gray-800 rounded-xl p-3.5">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-gray-500">Chave manual (Base32)</span>
+          <button
+            (click)="copiarChaveManual()"
+            class="text-xs font-bold text-ultra-purple hover:underline"
+          >
+            {{ chaveCopiada ? 'Copiada!' : 'Copiar' }}
+          </button>
+        </div>
+        <code class="text-sm text-gray-200 font-mono break-all select-all">{{ chaveManual }}</code>
+      </div>
+
+      <!-- Input do Código TOTP -->
+      <div class="space-y-3">
+        <label class="block text-sm text-gray-300">
+          2. Digite o código de 6 dígitos gerado pelo aplicativo:
+        </label>
+        <input
+          type="text"
+          inputmode="numeric"
+          maxlength="6"
+          [(ngModel)]="codigoMfa"
+          placeholder="000000"
+          class="w-full bg-ultra-dark text-white text-center text-2xl tracking-[0.5em] font-bold py-3.5 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition"
+        />
+        <button
+          (click)="confirmarAtivacaoMfa()"
+          [disabled]="codigoMfa.trim().length !== 6 || ativandoMfa"
+          class="w-full bg-ultra-green text-black font-bold py-3.5 rounded-xl shadow-[0_0_15px_rgba(0,230,118,0.3)] disabled:opacity-50 disabled:shadow-none transition"
+        >
+          {{ ativandoMfa ? 'VALIDANDO...' : 'ATIVAR MFA' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Botão de Logoff -->
+  <button
+    (click)="logout()"
+    class="w-full bg-ultra-card border border-red-500/40 text-red-400 hover:bg-red-500/10 hover:text-red-300 font-bold py-4 rounded-xl transition flex items-center justify-center gap-2"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+    </svg>
+    SAIR DA CONTA
+  </button>
+
+</div>
