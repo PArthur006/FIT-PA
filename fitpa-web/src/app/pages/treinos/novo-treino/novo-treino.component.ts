@@ -1,17 +1,26 @@
-import { Component, OnInit, PLATFORM_ID, Inject } from '@angular/core';
+import { Component, OnInit, PLATFORM_ID, Inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ExercicioService, Exercicio } from '../../../services/exercicio.service';
-import { TreinoService, TreinoCreateDto } from '../../../services/treino.service';
+import { TreinoService, TreinoCreateDto, TreinoResponseDto } from '../../../services/treino.service';
+import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
 
-interface SerieUI { repeticoes: number; peso: number; }
-interface ExercicioTreinoUI { exercicio: Exercicio; series: SerieUI[]; }
+interface SerieUI {
+  repeticoes: number;
+  peso: number;
+}
+
+interface ExercicioTreinoUI {
+  exercicio: Exercicio;
+  series: SerieUI[];
+}
 
 @Component({
   selector: 'app-novo-treino',
   standalone: true,
   imports: [CommonModule, FormsModule],
-  templateUrl: './novo-treino.component.html'
+  templateUrl: './novo-treino.component.html',
 })
 export class NovoTreinoComponent implements OnInit {
   catalogoCompleto: Exercicio[] = [];
@@ -20,34 +29,255 @@ export class NovoTreinoComponent implements OnInit {
   grupoSelecionado: string = 'Todos';
   gruposMusculares: string[] = ['Todos', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Bíceps', 'Tríceps', 'Core'];
 
+  // Estado transferido da tela de Rotinas
+  rotinaImportada: RotinaResponseDto | null = null;
+  rotinaOrigemNome: string = '';
+
+  // Dados do Treino do Dia
+  treinoIdAtual: number | null = null;
   exerciciosExecutados: ExercicioTreinoUI[] = [];
-  dataTreino: string = new Date().toISOString().split('T')[0];
+  private backupExerciciosAntesEdicao: ExercicioTreinoUI[] = [];
+  dataTreino: string = this.obterDataAtualFormatada();
+
+  // Estados de carregamento, CRUD e modo leitura
+  carregandoTreino: boolean = false;
+  salvando: boolean = false;
+  excluindo: boolean = false;
+  treinoConcluido: boolean = false;
+  modoEdicaoTreino: boolean = false;
   mensagemSucesso: string = '';
+  mensagemErro: string = '';
 
   // Controles de UX (Modais)
   isModalBuscaAberto: boolean = false;
   isModalEdicaoAberto: boolean = false;
+  isModalExcluirTreinoAberto: boolean = false;
   exercicioAtualEdicao: ExercicioTreinoUI | null = null;
   indexEdicaoAtual: number = -1;
 
   constructor(
     private exercicioService: ExercicioService,
     private treinoService: TreinoService,
-    @Inject(PLATFORM_ID) private platformId: Object
-  ) {}
+    private rotinaService: RotinaService,
+    private route: ActivatedRoute,
+    private router: Router,
+    @Inject(PLATFORM_ID) private platformId: Object,
+    private cdr: ChangeDetectorRef
+  ) {
+    const nav = this.router.getCurrentNavigation();
+    const stateRotina = nav?.extras.state?.['rotinaBase'] as RotinaResponseDto | undefined;
+    if (stateRotina) {
+      this.rotinaImportada = stateRotina;
+    } else if (isPlatformBrowser(this.platformId)) {
+      const historyRotina = history.state?.['rotinaBase'] as RotinaResponseDto | undefined;
+      if (historyRotina) {
+        this.rotinaImportada = historyRotina;
+      }
+    }
+  }
+
+  get emModoSomenteLeitura(): boolean {
+    return this.treinoConcluido && !this.modoEdicaoTreino;
+  }
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
-      this.exercicioService.listarTodos().subscribe(dados => {
-        this.catalogoCompleto = dados;
-        this.aplicarFiltros();
+      this.exercicioService.listarTodos().subscribe({
+        next: (dados) => {
+          this.catalogoCompleto = dados;
+          this.aplicarFiltros();
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          console.error('Erro ao carregar catálogo:', err);
+          this.cdr.detectChanges();
+        },
       });
+
+      // Se veio de uma Rotina via History State, popula imediatamente!
+      if (this.rotinaImportada && this.rotinaImportada.exercicios?.length > 0) {
+        this.preencherComRotina(this.rotinaImportada);
+        this.cdr.detectChanges();
+        return;
+      }
+
+      // Fallback se recarregou a página com ?rotinaId= na URL
+      const rotinaIdParam = this.route.snapshot.queryParamMap.get('rotinaId');
+      if (rotinaIdParam) {
+        const rotinaId = Number(rotinaIdParam);
+        if (!isNaN(rotinaId)) {
+          this.carregarRotinaPorId(rotinaId);
+          return;
+        }
+      }
+
+      this.carregarTreinoPorData();
     }
+  }
+
+  private obterDataAtualFormatada(): string {
+    const agora = new Date();
+    agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
+    return agora.toISOString().slice(0, 10);
+  }
+
+  private carregarRotinaPorId(rotinaId: number) {
+    this.carregandoTreino = true;
+    this.rotinaService.obterRotinaPorId(rotinaId).subscribe({
+      next: (rotina) => {
+        this.carregandoTreino = false;
+        this.rotinaImportada = rotina;
+        this.preencherComRotina(rotina);
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao carregar rotina para treino:', err);
+        this.carregandoTreino = false;
+        this.mensagemErro = 'Não foi possível carregar os exercícios da rotina selecionada.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  private preencherComRotina(rotina: RotinaResponseDto) {
+    this.treinoIdAtual = null;
+    this.treinoConcluido = false;
+    this.modoEdicaoTreino = false;
+    this.rotinaOrigemNome = rotina.nome;
+
+    this.exerciciosExecutados = [...rotina.exercicios]
+      .sort((a, b) => a.ordem - b.ordem)
+      .map((ex) => ({
+        exercicio: {
+          id: ex.exercicioId,
+          nome: ex.nomeExercicio,
+          grupoMuscular: ex.grupoMuscular,
+        },
+        series: Array.from({ length: Math.max(1, ex.series) }, () => ({
+          repeticoes: 10,
+          peso: 0,
+        })),
+      }));
+  }
+
+  aoMudarData() {
+    if (!this.dataTreino) return;
+    this.mensagemSucesso = '';
+    this.mensagemErro = '';
+    this.rotinaOrigemNome = '';
+    this.rotinaImportada = null;
+    this.modoEdicaoTreino = false;
+    this.carregarTreinoPorData();
+  }
+
+  carregarTreinoPorData() {
+    this.carregandoTreino = true;
+    this.mensagemErro = '';
+
+    this.treinoService.obterTreinoPorData(this.dataTreino).subscribe({
+      next: (treino: TreinoResponseDto | null) => {
+        this.carregandoTreino = false;
+
+        if (treino && treino.exerciciosExecutados?.length > 0) {
+          this.treinoIdAtual = treino.id;
+          this.treinoConcluido = true;
+          this.modoEdicaoTreino = false;
+          this.rotinaOrigemNome = '';
+          this.exerciciosExecutados = treino.exerciciosExecutados.map((ex) => ({
+            exercicio: {
+              id: ex.exercicioId,
+              nome: ex.nomeExercicio,
+              grupoMuscular: ex.grupoMuscular,
+            },
+            series: ex.series.map((s) => ({
+              repeticoes: s.repeticoes,
+              peso: s.peso,
+            })),
+          }));
+        } else {
+          this.treinoIdAtual = null;
+          this.treinoConcluido = false;
+          this.modoEdicaoTreino = false;
+          this.exerciciosExecutados = [];
+        }
+
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao buscar treino da data:', err);
+        this.carregandoTreino = false;
+        this.treinoIdAtual = null;
+        this.treinoConcluido = false;
+        this.modoEdicaoTreino = false;
+        this.mensagemErro = 'Não foi possível verificar o histórico de treino desta data.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  // --- Modo Edição e Exclusão do Treino Completo ---
+  iniciarEdicaoTreino() {
+    if (!this.treinoIdAtual) return;
+    this.backupExerciciosAntesEdicao = this.exerciciosExecutados.map((item) => ({
+      exercicio: { ...item.exercicio },
+      series: item.series.map((s) => ({ ...s })),
+    }));
+    this.modoEdicaoTreino = true;
+    this.mensagemSucesso = '';
+    this.mensagemErro = '';
+    this.cdr.detectChanges();
+  }
+
+  cancelarEdicaoTreino() {
+    if (this.backupExerciciosAntesEdicao.length > 0) {
+      this.exerciciosExecutados = this.backupExerciciosAntesEdicao;
+    }
+    this.modoEdicaoTreino = false;
+    this.mensagemErro = '';
+    this.cdr.detectChanges();
+  }
+
+  abrirModalExcluirTreino() {
+    if (!this.treinoIdAtual) return;
+    this.isModalExcluirTreinoAberto = true;
+  }
+
+  fecharModalExcluirTreino() {
+    if (this.excluindo) return;
+    this.isModalExcluirTreinoAberto = false;
+  }
+
+  confirmarExclusaoTreino() {
+    if (!this.treinoIdAtual || this.excluindo) return;
+
+    this.excluindo = true;
+    this.mensagemErro = '';
+
+    this.treinoService.deletarTreino(this.treinoIdAtual).subscribe({
+      next: () => {
+        this.excluindo = false;
+        this.isModalExcluirTreinoAberto = false;
+        this.treinoIdAtual = null;
+        this.treinoConcluido = false;
+        this.modoEdicaoTreino = false;
+        this.exerciciosExecutados = [];
+        this.rotinaOrigemNome = '';
+        this.mensagemSucesso = 'Treino excluído com sucesso!';
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao excluir treino:', err);
+        this.excluindo = false;
+        this.isModalExcluirTreinoAberto = false;
+        this.mensagemErro = 'Não foi possível excluir o treino. Tente novamente.';
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   // --- Filtros e Busca ---
   aplicarFiltros() {
-    this.exerciciosFiltrados = this.catalogoCompleto.filter(ex => {
+    this.exerciciosFiltrados = this.catalogoCompleto.filter((ex) => {
       const batePesquisa = ex.nome.toLowerCase().includes(this.termoPesquisa.toLowerCase());
       const bateGrupo = this.grupoSelecionado === 'Todos' || ex.grupoMuscular === this.grupoSelecionado;
       return batePesquisa && bateGrupo;
@@ -56,6 +286,7 @@ export class NovoTreinoComponent implements OnInit {
 
   // --- Controle de Modais ---
   abrirModalBusca() {
+    if (this.emModoSomenteLeitura) return;
     this.isModalBuscaAberto = true;
   }
 
@@ -68,16 +299,17 @@ export class NovoTreinoComponent implements OnInit {
   selecionarExercicioDoCatalogo(exercicio: Exercicio) {
     const novoExercicio: ExercicioTreinoUI = {
       exercicio: exercicio,
-      series: [{ repeticoes: 10, peso: 0 }]
+      series: [{ repeticoes: 10, peso: 0 }],
     };
     this.exerciciosExecutados.push(novoExercicio);
     this.fecharModalBusca();
-    
+
     // Já abre o modal de edição automaticamente para o usuário preencher a carga
     this.abrirModalEdicao(novoExercicio, this.exerciciosExecutados.length - 1);
   }
 
   abrirModalEdicao(exUI: ExercicioTreinoUI, index: number) {
+    if (this.emModoSomenteLeitura) return;
     this.exercicioAtualEdicao = exUI;
     this.indexEdicaoAtual = index;
     this.isModalEdicaoAberto = true;
@@ -103,28 +335,45 @@ export class NovoTreinoComponent implements OnInit {
   }
 
   removerExercicioDoTreino(index: number) {
+    if (this.emModoSomenteLeitura) return;
     this.exerciciosExecutados.splice(index, 1);
   }
 
-  // --- Salvamento ---
+  // --- Salvamento (POST ou PUT) ---
   salvarTreino() {
-    if (this.exerciciosExecutados.length === 0) return;
+    if (this.exerciciosExecutados.length === 0 || this.emModoSomenteLeitura || this.salvando) return;
+
+    this.salvando = true;
+    this.mensagemErro = '';
 
     const dto: TreinoCreateDto = {
-      data: new Date(this.dataTreino).toISOString(),
-      exerciciosExecutados: this.exerciciosExecutados.map(exUI => ({
+      data: new Date(`${this.dataTreino}T12:00:00Z`).toISOString(),
+      exerciciosExecutados: this.exerciciosExecutados.map((exUI) => ({
         exercicioId: exUI.exercicio.id,
-        series: exUI.series.map(s => ({ repeticoes: s.repeticoes, peso: s.peso }))
-      }))
+        series: exUI.series.map((s) => ({ repeticoes: s.repeticoes, peso: s.peso })),
+      })),
     };
 
-    this.treinoService.registrarTreino(dto).subscribe({
-      next: () => {
-        this.mensagemSucesso = 'Treino Registrado!';
-        this.exerciciosExecutados = [];
-        setTimeout(() => this.mensagemSucesso = '', 3000);
+    const operacao$ =
+      this.modoEdicaoTreino && this.treinoIdAtual
+        ? this.treinoService.atualizarTreino(this.treinoIdAtual, dto)
+        : this.treinoService.registrarTreino(dto);
+
+    operacao$.subscribe({
+      next: (res) => {
+        this.salvando = false;
+        this.treinoIdAtual = res.treinoId ?? this.treinoIdAtual;
+        this.treinoConcluido = true;
+        this.modoEdicaoTreino = false;
+        this.mensagemSucesso = res.mensagem || 'Treino salvo com sucesso!';
+        this.cdr.detectChanges();
       },
-      error: (err) => console.error('Erro ao salvar treino', err)
+      error: (err) => {
+        console.error('Erro ao salvar treino:', err);
+        this.salvando = false;
+        this.mensagemErro = 'Erro ao salvar o treino. Tente novamente.';
+        this.cdr.detectChanges();
+      },
     });
   }
 }

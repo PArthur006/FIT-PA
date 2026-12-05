@@ -11,19 +11,23 @@ export interface RotinaExercicioDto {
 
 export interface RotinaCreateDto {
   nome: string;
+  diaDaSemana?: string | null;
   exercicios: RotinaExercicioDto[];
+}
+
+export interface RotinaExercicioResponseDto {
+  exercicioId: number;
+  nomeExercicio: string;
+  grupoMuscular: string;
+  series: number;
+  ordem: number;
 }
 
 export interface RotinaResponseDto {
   id: number;
   nome: string;
-  exercicios: {
-    exercicioId: number;
-    nomeExercicio: string;
-    grupoMuscular: string;
-    series: number;
-    ordem: number;
-  }[];
+  diaDaSemana?: string | null;
+  exercicios: RotinaExercicioResponseDto[];
 }
 
 @Injectable({
@@ -34,15 +38,34 @@ export class RotinaService {
 
   constructor(private http: HttpClient) {}
 
-  listarRotinas(): Observable<RotinaResponseDto> {
-    return this.http.get<RotinaResponseDto>(this.apiUrl);
+  listarRotinas(): Observable<RotinaResponseDto[]> {
+    return this.http.get<RotinaResponseDto[]>(this.apiUrl);
   }
 
-  criarRotina(rotina: RotinaCreateDto): Observable<RotinaResponseDto> {
-    return this.http.post<RotinaResponseDto>(this.apiUrl, rotina);
+  obterRotinaPorId(id: number): Observable<RotinaResponseDto> {
+    return this.http.get<RotinaResponseDto>(`${this.apiUrl}/${id}`);
   }
 
-  deletarRotina(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  criarRotina(rotina: RotinaCreateDto): Observable<{ id?: number; mensagem: string }> {
+    return this.http.post<{ id?: number; mensagem: string }>(this.apiUrl, rotina);
+  }
+
+  atualizarRotina(id: number, rotina: RotinaCreateDto): Observable<{ mensagem: string }> {
+    return this.http.put<{ mensagem: string }>(`${this.apiUrl}/${id}`, rotina);
+  }
+
+  deletarRotina(id: number): Observable<{ mensagem: string }> {
+    return this.http.delete<{ mensagem: string }>(`${this.apiUrl}/${id}`);
+  }
+
+  adicionarExercicioARotina(
+    rotinaId: number,
+    exercicioId: number,
+    series: number = 3
+  ): Observable<{ mensagem: string }> {
+    return this.http.post<{ mensagem: string }>(`${this.apiUrl}/${rotinaId}/exercicios`, {
+      exercicioId,
+      series,
+    });
   }
 }

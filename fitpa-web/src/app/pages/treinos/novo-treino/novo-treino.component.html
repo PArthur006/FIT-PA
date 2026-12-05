@@ -1,11 +1,71 @@
-<div class="max-w-3xl mx-auto p-4 lg:p-6 mb-20">
-  
+<div class="max-w-3xl mx-auto p-4 lg:p-6 mb-28">
+
   <!-- Header do Treino -->
   <div class="mb-6">
-    <h1 class="text-2xl font-bold text-white mb-2">Treino de Hoje</h1>
-    <input 
-      type="date" 
-      [(ngModel)]="dataTreino" 
+    <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <h1 class="text-2xl font-bold text-white">Treino de Hoje</h1>
+
+        <!-- Badges de Status -->
+        <span
+          *ngIf="emModoSomenteLeitura"
+          class="bg-ultra-green/20 text-ultra-green px-2 py-1 rounded text-xs font-semibold"
+        >
+          Treino Concluído
+        </span>
+
+        <span
+          *ngIf="!emModoSomenteLeitura"
+          class="bg-ultra-orange/20 text-ultra-orange px-2 py-1 rounded text-xs font-semibold"
+        >
+          Treino Pendente
+        </span>
+
+        <span
+          *ngIf="!emModoSomenteLeitura && rotinaOrigemNome"
+          class="text-xs font-semibold px-2.5 py-1 rounded bg-ultra-purple/15 text-ultra-purple border border-ultra-purple/30"
+        >
+          Ficha: {{ rotinaOrigemNome }}
+        </span>
+      </div>
+
+      <!-- Ações do Treino Salvo (Lápis e Lixeira) -->
+      <div *ngIf="emModoSomenteLeitura && treinoIdAtual" class="flex items-center gap-2">
+        <button
+          (click)="iniciarEdicaoTreino()"
+          title="Editar treino"
+          class="p-2.5 bg-ultra-card border border-gray-800 text-ultra-purple rounded-xl hover:border-ultra-purple/60 hover:bg-gray-800 transition"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+        </button>
+
+        <button
+          (click)="abrirModalExcluirTreino()"
+          title="Excluir treino"
+          class="p-2.5 bg-ultra-card border border-gray-800 text-red-500 rounded-xl hover:border-red-500/60 hover:bg-gray-800 transition"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Botão Cancelar Edição -->
+      <button
+        *ngIf="modoEdicaoTreino"
+        (click)="cancelarEdicaoTreino()"
+        class="text-xs font-semibold px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:text-white transition"
+      >
+        Cancelar edição
+      </button>
+    </div>
+
+    <input
+      type="date"
+      [(ngModel)]="dataTreino"
+      (ngModelChange)="aoMudarData()"
       style="color-scheme: dark;"
       class="bg-ultra-card text-gray-300 px-4 py-3 rounded-lg w-full border border-gray-800 focus:outline-none focus:border-ultra-purple transition"
     >
@@ -13,45 +73,79 @@
 
   <!-- Alerta Sucesso -->
   <div *ngIf="mensagemSucesso" class="mb-4 p-4 bg-ultra-green/10 border border-ultra-green text-ultra-green rounded-lg flex items-center gap-2">
-    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor">
       <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
     </svg>
     <span class="font-medium">{{ mensagemSucesso }}</span>
   </div>
 
+  <!-- Alerta Erro -->
+  <div *ngIf="mensagemErro" class="mb-4 p-4 bg-red-500/10 border border-red-500/50 text-red-400 rounded-lg text-sm">
+    {{ mensagemErro }}
+  </div>
+
+  <!-- Loading Skeleton -->
+  <div *ngIf="carregandoTreino" class="space-y-3 mb-6">
+    <div *ngFor="let s of [1, 2]" class="bg-ultra-card border border-gray-800 rounded-xl p-4 animate-pulse">
+      <div class="h-5 bg-gray-800 rounded w-1/2 mb-2"></div>
+      <div class="h-4 bg-gray-800 rounded w-1/3"></div>
+    </div>
+  </div>
+
   <!-- Lista de Exercícios Executados -->
-  <div class="space-y-3 mb-6">
-    
+  <div *ngIf="!carregandoTreino" class="space-y-3 mb-6">
+
     <!-- Estado Vazio -->
     <div *ngIf="exerciciosExecutados.length === 0" class="bg-ultra-card border border-dashed border-gray-700 rounded-xl p-8 text-center">
       <p class="text-gray-400">Nenhum exercício adicionado ainda.</p>
     </div>
 
     <!-- Cards dos Exercícios -->
-    <div *ngFor="let item of exerciciosExecutados; let i = index" class="bg-ultra-card border border-gray-800 rounded-xl p-4 flex justify-between items-center shadow-md">
-      <div>
-        <h3 class="text-white font-semibold text-lg">{{ item.exercicio.nome }}</h3>
-        <p class="text-gray-500 text-sm mt-1">{{ item.series.length }} séries executadas</p>
+    <div
+      *ngFor="let item of exerciciosExecutados; let i = index"
+      class="bg-ultra-card border border-gray-800 rounded-xl p-4 shadow-md"
+    >
+      <div class="flex justify-between items-center gap-3">
+        <div class="min-w-0">
+          <span class="text-[11px] font-bold uppercase text-ultra-orange">{{ item.exercicio.grupoMuscular }}</span>
+          <h3 class="text-white font-semibold text-lg truncate">{{ item.exercicio.nome }}</h3>
+          <p class="text-gray-500 text-sm mt-0.5">{{ item.series.length }} {{ item.series.length === 1 ? 'série' : 'séries' }}</p>
+        </div>
+
+        <div *ngIf="!emModoSomenteLeitura" class="flex items-center gap-3 shrink-0">
+          <!-- Lápis de Edição de Séries -->
+          <button (click)="abrirModalEdicao(item, i)" class="p-3 bg-gray-800 text-ultra-purple rounded-full hover:bg-gray-700 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+          </button>
+          <!-- Lixeira -->
+          <button (click)="removerExercicioDoTreino(i)" class="p-3 bg-gray-800 text-red-500 rounded-full hover:bg-gray-700 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+        </div>
       </div>
-      
-      <div class="flex items-center gap-3">
-        <!-- Lápis de Edição -->
-        <button (click)="abrirModalEdicao(item, i)" class="p-3 bg-gray-800 text-ultra-purple rounded-full hover:bg-gray-700 transition">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-          </svg>
-        </button>
-        <!-- Lixeira -->
-        <button (click)="removerExercicioDoTreino(i)" class="p-3 bg-gray-800 text-red-500 rounded-full hover:bg-gray-700 transition">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-          </svg>
-        </button>
+
+      <!-- Resumo das Séries -->
+      <div *ngIf="item.series.length > 0" class="mt-3 pt-3 border-t border-gray-800/80 flex flex-wrap gap-2">
+        <span
+          *ngFor="let s of item.series; let si = index"
+          class="text-xs font-medium px-2.5 py-1 rounded-lg bg-ultra-dark border border-gray-800 text-gray-300"
+        >
+          <span class="text-gray-500">S{{ si + 1 }}:</span>
+          {{ s.repeticoes }} reps × <span class="text-ultra-green font-semibold">{{ s.peso }} kg</span>
+        </span>
       </div>
     </div>
 
-    <!-- Botão Adicionar -->
-    <button (click)="abrirModalBusca()" class="w-full py-4 border-2 border-dashed border-ultra-purple/40 text-ultra-purple rounded-xl font-medium hover:bg-ultra-purple/10 transition flex items-center justify-center gap-2">
+    <!-- Botão Adicionar (em criação ou edição) -->
+    <button
+      *ngIf="!emModoSomenteLeitura"
+      (click)="abrirModalBusca()"
+      class="w-full py-4 border-2 border-dashed border-ultra-purple/40 text-ultra-purple rounded-xl font-medium hover:bg-ultra-purple/10 transition flex items-center justify-center gap-2"
+    >
       <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
       </svg>
@@ -59,13 +153,27 @@
     </button>
   </div>
 
-  <!-- Botão Salvar Treino Fixo Embaixo (acima da Navbar) -->
+  <!-- Botão Salvar / Atualizar Treino Fixo Embaixo (acima da Navbar) -->
   <div class="fixed bottom-20 left-0 w-full px-4 z-40 lg:relative lg:bottom-0 lg:px-0 lg:mt-8">
-    <button 
-      (click)="salvarTreino()" 
-      [disabled]="exerciciosExecutados.length === 0"
-      class="w-full bg-ultra-green text-black font-bold py-4 rounded-xl shadow-[0_0_15px_rgba(0,230,118,0.3)] disabled:opacity-50 disabled:shadow-none transition">
-      FINALIZAR TREINO
+    <button
+      (click)="salvarTreino()"
+      [disabled]="exerciciosExecutados.length === 0 || emModoSomenteLeitura || salvando"
+      [ngClass]="
+        modoEdicaoTreino
+          ? 'bg-ultra-purple text-white shadow-[0_0_15px_rgba(157,0,255,0.4)]'
+          : 'bg-ultra-green text-black shadow-[0_0_15px_rgba(0,230,118,0.3)]'
+      "
+      class="w-full font-bold py-4 rounded-xl disabled:opacity-50 disabled:shadow-none transition"
+    >
+      {{
+        emModoSomenteLeitura
+          ? 'TREINO CONCLUÍDO'
+          : salvando
+            ? 'SALVANDO...'
+            : modoEdicaoTreino
+              ? 'ATUALIZAR TREINO'
+              : 'FINALIZAR TREINO'
+      }}
     </button>
   </div>
 
@@ -74,7 +182,7 @@
   <!-- ========================================= -->
   <div *ngIf="isModalBuscaAberto" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all">
     <div class="bg-ultra-card w-full sm:max-w-lg h-[85vh] sm:h-auto sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-800">
-      
+
       <!-- Cabeçalho Modal Busca -->
       <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-gray-900/50 rounded-t-2xl">
         <h2 class="text-white font-bold text-lg">Buscar Exercício</h2>
@@ -85,16 +193,16 @@
 
       <!-- Filtros -->
       <div class="p-4 flex gap-2">
-        <input 
-          type="text" 
-          [(ngModel)]="termoPesquisa" 
-          (ngModelChange)="aplicarFiltros()" 
-          placeholder="Ex: Supino..." 
+        <input
+          type="text"
+          [(ngModel)]="termoPesquisa"
+          (ngModelChange)="aplicarFiltros()"
+          placeholder="Ex: Supino..."
           class="flex-1 bg-ultra-dark text-white px-4 py-2 rounded-lg border border-gray-700 focus:outline-none focus:border-ultra-purple"
         >
-        <select 
-          [(ngModel)]="grupoSelecionado" 
-          (ngModelChange)="aplicarFiltros()" 
+        <select
+          [(ngModel)]="grupoSelecionado"
+          (ngModelChange)="aplicarFiltros()"
           style="color-scheme: dark;"
           class="bg-ultra-dark text-white px-2 py-2 rounded-lg border border-gray-700 focus:outline-none focus:border-ultra-purple"
         >
@@ -104,8 +212,8 @@
 
       <!-- Lista Scrollável -->
       <div class="flex-1 overflow-y-auto p-4 space-y-2">
-        <button 
-          *ngFor="let ex of exerciciosFiltrados" 
+        <button
+          *ngFor="let ex of exerciciosFiltrados"
           (click)="selecionarExercicioDoCatalogo(ex)"
           class="w-full flex justify-between items-center p-4 bg-ultra-dark border border-gray-800 rounded-xl hover:border-ultra-purple/50 transition text-left"
         >
@@ -122,7 +230,7 @@
   <!-- ========================================= -->
   <div *ngIf="isModalEdicaoAberto && exercicioAtualEdicao" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all">
     <div class="bg-ultra-card w-full sm:max-w-md h-[90vh] sm:h-auto sm:max-h-[85vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-800">
-      
+
       <!-- Cabeçalho Modal Edição -->
       <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-gray-900/50 rounded-t-2xl">
         <div>
@@ -136,7 +244,7 @@
 
       <!-- Tabela de Séries -->
       <div class="flex-1 overflow-y-auto p-4 space-y-4">
-        
+
         <div class="grid grid-cols-12 gap-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center px-2">
           <div class="col-span-2">Série</div>
           <div class="col-span-4">Reps</div>
@@ -149,28 +257,28 @@
           <div class="col-span-2 text-center text-gray-400 font-bold bg-gray-800/50 rounded-lg py-3">
             {{ i + 1 }}
           </div>
-          
+
           <!-- Input Reps -->
           <div class="col-span-4">
-            <input 
-              type="number" 
-              min="1" 
-              [(ngModel)]="serie.repeticoes" 
+            <input
+              type="number"
+              min="1"
+              [(ngModel)]="serie.repeticoes"
               class="w-full bg-ultra-dark text-white px-2 py-3 rounded-lg border border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
             >
           </div>
-          
+
           <!-- Input Peso -->
           <div class="col-span-4">
-            <input 
-              type="number" 
-              min="0" 
-              step="0.5" 
-              [(ngModel)]="serie.peso" 
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              [(ngModel)]="serie.peso"
               class="w-full bg-ultra-dark text-white px-2 py-3 rounded-lg border border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
             >
           </div>
-          
+
           <!-- Lixeira Série -->
           <div class="col-span-2 flex justify-center">
             <button (click)="removerSerie(i)" class="text-gray-500 hover:text-red-500 p-2">
@@ -194,6 +302,37 @@
         </button>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ========================================= -->
+  <!-- MODAL 3: CONFIRMAR EXCLUSÃO DO TREINO     -->
+  <!-- ========================================= -->
+  <div
+    *ngIf="isModalExcluirTreinoAberto"
+    class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="bg-ultra-card w-full max-w-sm rounded-2xl border border-gray-800 shadow-2xl p-6">
+      <h3 class="text-lg font-bold text-white mb-2">Excluir treino do dia?</h3>
+      <p class="text-gray-400 text-sm mb-6">
+        Todos os exercícios e séries registrados nesta data serão removidos permanentemente.
+      </p>
+      <div class="flex gap-3">
+        <button
+          (click)="fecharModalExcluirTreino()"
+          [disabled]="excluindo"
+          class="flex-1 py-3 rounded-xl bg-gray-800 text-gray-300 font-semibold hover:bg-gray-700 transition"
+        >
+          Cancelar
+        </button>
+        <button
+          (click)="confirmarExclusaoTreino()"
+          [disabled]="excluindo"
+          class="flex-1 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-500 disabled:opacity-50 transition"
+        >
+          {{ excluindo ? 'Excluindo...' : 'Excluir' }}
+        </button>
+      </div>
     </div>
   </div>
 

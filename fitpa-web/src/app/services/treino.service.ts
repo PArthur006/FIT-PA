@@ -18,13 +18,39 @@ export interface TreinoCreateDto {
   exerciciosExecutados: TreinoExercicioDto[];
 }
 
+export interface TreinoExercicioResponseDto {
+  exercicioId: number;
+  nomeExercicio: string;
+  grupoMuscular: string;
+  ordem: number;
+  series: TreinoSerieDto[];
+}
+
+export interface TreinoResponseDto {
+  id: number;
+  data: string;
+  exerciciosExecutados: TreinoExercicioResponseDto[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class TreinoService {
   private apiUrl = `${environment.apiUrl}/Treinos`;
 
   constructor(private http: HttpClient) {}
 
-  registrarTreino(treino: TreinoCreateDto): Observable<any> {
-    return this.http.post(this.apiUrl, treino);
+  obterTreinoPorData(data: string): Observable<TreinoResponseDto | null> {
+    return this.http.get<TreinoResponseDto | null>(`${this.apiUrl}/data/${data}`);
+  }
+
+  registrarTreino(treino: TreinoCreateDto): Observable<{ mensagem: string; treinoId: number }> {
+    return this.http.post<{ mensagem: string; treinoId: number }>(this.apiUrl, treino);
+  }
+
+  atualizarTreino(id: number, treino: TreinoCreateDto): Observable<{ mensagem: string; treinoId: number }> {
+    return this.http.put<{ mensagem: string; treinoId: number }>(`${this.apiUrl}/${id}`, treino);
+  }
+
+  deletarTreino(id: number): Observable<{ mensagem: string }> {
+    return this.http.delete<{ mensagem: string }>(`${this.apiUrl}/${id}`);
   }
 }

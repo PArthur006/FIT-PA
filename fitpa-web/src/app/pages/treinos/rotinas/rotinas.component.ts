@@ -1,38 +1,80 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ExercicioService, Exercicio } from '../../../services/exercicio.service';
-import { RotinaService, RotinaCreateDto, RotinaExercicioDto } from '../../../services/rotina.service';
+import { RotinaService, RotinaCreateDto } from '../../../services/rotina.service';
+
+interface ExercicioRotinaUI {
+  exercicio: Exercicio;
+  series: number;
+}
 
 @Component({
   selector: 'app-rotinas',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './rotinas.component.html',
 })
 export class RotinasComponent implements OnInit {
+  // Modo edição
+  rotinaIdEdicao: number | null = null;
+  carregandoRotina: boolean = false;
+  salvando: boolean = false;
+
   // Catálogo
   catalogoCompleto: Exercicio[] = [];
   exerciciosFiltrados: Exercicio[] = [];
 
-  // Filtros
+  // Filtros do modal
   termoPesquisa: string = '';
   grupoSelecionado: string = 'Todos';
   gruposMusculares: string[] = ['Todos', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Bíceps', 'Tríceps', 'Core'];
 
-  // Criação da Rotina
-  nomeRotina: string = '';
-  exercicioNaRotina: { exercicio: Exercicio, series: number }[] = [];
+  // Opções de Dia da Semana
+  diasDaSemana: string[] = [
+    '',
+    'Segunda-feira',
+    'Terça-feira',
+    'Quarta-feira',
+    'Quinta-feira',
+    'Sexta-feira',
+    'Sábado',
+    'Domingo',
+  ];
 
+  // Dados da Rotina
+  nomeRotina: string = '';
+  diaDaSemana: string = '';
+  exerciciosNaRotina: ExercicioRotinaUI[] = [];
+
+  // Controles de UX (Modal)
+  isModalBuscaAberto: boolean = false;
   mensagemSucesso: string = '';
+  mensagemErro: string = '';
 
   constructor(
     private exercicioService: ExercicioService,
-    private rotinaService: RotinaService
+    private rotinaService: RotinaService,
+    private route: ActivatedRoute,
+    private router: Router,
+    @Inject(PLATFORM_ID) private platformId: Object,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
-    this.carregarCatalogo();
+    if (isPlatformBrowser(this.platformId)) {
+      this.carregarCatalogo();
+
+      const idParam = this.route.snapshot.paramMap.get('id');
+      if (idParam) {
+        const id = Number(idParam);
+        if (!isNaN(id)) {
+          this.rotinaIdEdicao = id;
+          this.carregarRotinaParaEdicao(id);
+        }
+      }
+    }
   }
 
   carregarCatalogo() {
@@ -40,58 +82,134 @@ export class RotinasComponent implements OnInit {
       next: (dados: Exercicio[]) => {
         this.catalogoCompleto = dados;
         this.aplicarFiltros();
+        this.cdr.detectChanges();
       },
-      error: (err) => console.error('Erro ao carregar catálogo:', err)
+      error: (err) => {
+        console.error('Erro ao carregar catálogo:', err);
+        this.mensagemErro = 'Não foi possível carregar o catálogo de exercícios.';
+        this.cdr.detectChanges();
+      },
     });
   }
 
+  carregarRotinaParaEdicao(id: number) {
+    this.carregandoRotina = true;
+    this.rotinaService.obterRotinaPorId(id).subscribe({
+      next: (rotina) => {
+        this.nomeRotina = rotina.nome;
+        this.diaDaSemana = rotina.diaDaSemana ?? '';
+        this.exerciciosNaRotina = rotina.exercicios
+          .sort((a, b) => a.ordem - b.ordem)
+          .map((ex) => ({
+            exercicio: {
+              id: ex.exercicioId,
+              nome: ex.nomeExercicio,
+              grupoMuscular: ex.grupoMuscular,
+            },
+            series: ex.series,
+          }));
+        this.carregandoRotina = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao carregar rotina para edição:', err);
+        this.mensagemErro = 'Não foi possível carregar os dados da rotina.';
+        this.carregandoRotina = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  // --- Filtros e Modal de Busca ---
   aplicarFiltros() {
-    this.exerciciosFiltrados = this.catalogoCompleto.filter(ex => {
+    this.exerciciosFiltrados = this.catalogoCompleto.filter((ex) => {
       const batePesquisa = ex.nome.toLowerCase().includes(this.termoPesquisa.toLowerCase());
       const bateGrupo = this.grupoSelecionado === 'Todos' || ex.grupoMuscular === this.grupoSelecionado;
       return batePesquisa && bateGrupo;
     });
   }
 
-  adicionarAoTreino(exercicio: Exercicio) {
-    // Evita duplicidade simples
-    if (!this.exercicioNaRotina.find(e => e.exercicio.id === exercicio.id)) {
-      this.exercicioNaRotina.push({ exercicio: exercicio, series: 3 })
+  abrirModalBusca() {
+    this.isModalBuscaAberto = true;
+  }
+
+  fecharModalBusca() {
+    this.isModalBuscaAberto = false;
+    this.termoPesquisa = '';
+    this.aplicarFiltros();
+  }
+
+  jaEstaNaRotina(exercicioId: number): boolean {
+    return this.exerciciosNaRotina.some((item) => item.exercicio.id === exercicioId);
+  }
+
+  selecionarExercicioDoCatalogo(exercicio: Exercicio) {
+    if (!this.jaEstaNaRotina(exercicio.id)) {
+      this.exerciciosNaRotina.push({ exercicio, series: 3 });
+    }
+    this.fecharModalBusca();
+  }
+
+  // --- Manipulação dos Exercícios na Ficha ---
+  alterarSeries(index: number, delta: number) {
+    const atual = this.exerciciosNaRotina[index].series;
+    const novo = atual + delta;
+    if (novo >= 1 && novo <= 20) {
+      this.exerciciosNaRotina[index].series = novo;
     }
   }
 
-  removerDoTreino(index: number) {
-    this.exercicioNaRotina.splice(index, 1);
+  removerExercicio(index: number) {
+    this.exerciciosNaRotina.splice(index, 1);
   }
 
   mover(index: number, direcao: number) {
     const novoIndex = index + direcao;
-    if (novoIndex >= 0 && novoIndex < this.exercicioNaRotina.length) {
-      const temp = this.exercicioNaRotina[index];
-      this.exercicioNaRotina[index] = this.exercicioNaRotina[novoIndex];
-      this.exercicioNaRotina[novoIndex] = temp;
+    if (novoIndex >= 0 && novoIndex < this.exerciciosNaRotina.length) {
+      const temp = this.exerciciosNaRotina[index];
+      this.exerciciosNaRotina[index] = this.exerciciosNaRotina[novoIndex];
+      this.exerciciosNaRotina[novoIndex] = temp;
     }
   }
 
+  // --- Salvamento ---
   salvarRotina() {
-    if (!this.nomeRotina || this.exercicioNaRotina.length === 0) return;
+    if (!this.nomeRotina.trim() || this.exerciciosNaRotina.length === 0 || this.salvando) return;
+
+    this.salvando = true;
+    this.mensagemErro = '';
 
     const dto: RotinaCreateDto = {
-      nome: this.nomeRotina,
-      exercicios: this.exercicioNaRotina.map((item, index) => ({
+      nome: this.nomeRotina.trim(),
+      diaDaSemana: this.diaDaSemana || null,
+      exercicios: this.exerciciosNaRotina.map((item, index) => ({
         exercicioId: item.exercicio.id,
         series: item.series,
-        ordem: index + 1
-      }))
+        ordem: index + 1,
+      })),
     };
 
-    this.rotinaService.criarRotina(dto).subscribe({
+    const operacao$ = this.rotinaIdEdicao
+      ? this.rotinaService.atualizarRotina(this.rotinaIdEdicao, dto)
+      : this.rotinaService.criarRotina(dto);
+
+    operacao$.subscribe({
       next: () => {
-        this.mensagemSucesso = 'Rotina criada com sucesso!';
-        this.nomeRotina = '';
-        this.exercicioNaRotina = [];
-        setTimeout(() => this.mensagemSucesso = '', 3000);
-      }
+        this.salvando = false;
+        this.mensagemSucesso = this.rotinaIdEdicao
+          ? 'Rotina atualizada com sucesso!'
+          : 'Rotina criada com sucesso!';
+        this.cdr.detectChanges();
+        setTimeout(() => {
+          this.router.navigate(['/lista-rotinas']);
+        }, 800);
+      },
+      error: (err) => {
+        console.error('Erro ao salvar rotina:', err);
+        this.mensagemErro = 'Erro ao salvar rotina. Verifique os dados e tente novamente.';
+        this.salvando = false;
+        this.cdr.detectChanges();
+      },
     });
   }
 }
