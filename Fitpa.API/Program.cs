@@ -9,16 +9,25 @@ var builder = WebApplication.CreateBuilder(args);
 
 /*
  * Política de CORS
- * Libera o front-end local para consumir a API.
+ * Libera o front-end local (incluindo acesso via IP na rede Wi-Fi em dev) para consumir a API.
  */
 builder.Services.AddCors(options =>
 {
-   options.AddPolicy("PermitirFrontEnd", policy =>
-   {
-       policy.WithOrigins("http://localhost:4200", "https://fit-pa.vercel.app")
-              .AllowAnyHeader()
-              .AllowAnyMethod();
-   });
+    options.AddPolicy("PermitirFrontEnd", policy =>
+    {
+        if (builder.Environment.IsDevelopment())
+        {
+            policy.AllowAnyOrigin()
+                  .AllowAnyHeader()
+                  .AllowAnyMethod();
+        }
+        else
+        {
+            policy.WithOrigins("http://localhost:4200", "https://fit-pa.vercel.app")
+                  .AllowAnyHeader()
+                  .AllowAnyMethod();
+        }
+    });
 });
 
 /*
@@ -121,7 +130,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors("PermitirFrontEnd");
 
 app.UseAuthentication();

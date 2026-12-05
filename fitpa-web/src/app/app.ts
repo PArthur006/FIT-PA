@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet, RouterLink, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
+import { NetworkErrorService } from './services/network-error.service';
 
 @Component({
   selector: 'app-root',
@@ -13,7 +14,10 @@ export class App {
   protected readonly title = signal('fitpa-web');
   mostrarNavbar = true;
 
-  constructor(private router: Router) {
+  constructor(
+    private router: Router,
+    public networkErrorService: NetworkErrorService
+  ) {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe((event: any) => {
