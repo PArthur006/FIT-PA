@@ -80,6 +80,16 @@ export class NovoTreinoComponent implements OnInit {
     return this.treinoConcluido && !this.modoEdicaoTreino;
   }
 
+  get isDataDiferenteDeHoje(): boolean {
+    return Boolean(this.dataTreino) && this.dataTreino !== this.obterDataAtualFormatada();
+  }
+
+  get textoDataDiferente(): string {
+    return this.dataTreino < this.obterDataAtualFormatada()
+      ? 'Registrando para data passada'
+      : 'Registrando para data futura';
+  }
+
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
       this.exercicioService.listarTodos().subscribe({
@@ -164,9 +174,17 @@ export class NovoTreinoComponent implements OnInit {
     if (!this.dataTreino) return;
     this.mensagemSucesso = '';
     this.mensagemErro = '';
+
+    // Proteção de estado: se há rotina importada ou exercícios não salvos/em edição,
+    // não sobrescreve a tela com GET ao trocar a data do calendário.
+    const temExerciciosPendentes = !this.treinoConcluido && this.exerciciosExecutados.length > 0;
+    if (temExerciciosPendentes || this.modoEdicaoTreino) {
+      this.cdr.detectChanges();
+      return;
+    }
+
     this.rotinaOrigemNome = '';
     this.rotinaImportada = null;
-    this.modoEdicaoTreino = false;
     this.carregarTreinoPorData();
   }
 

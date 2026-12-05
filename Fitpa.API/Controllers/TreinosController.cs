@@ -72,7 +72,7 @@ namespace Fitpa.API.Controllers
             var novoTreino = new Treino
             {
                 UsuarioId = usuarioId,
-                Data = dto.Data.ToUniversalTime(),
+                Data = NormalizarDataUtc(dto.Data),
                 ExerciciosPraticados = new List<TreinoExercicio>()
             };
 
@@ -115,7 +115,7 @@ namespace Fitpa.API.Controllers
             if (treino == null)
                 return NotFound(new { mensagem = "Treino não encontrado." });
 
-            treino.Data = dto.Data.ToUniversalTime();
+            treino.Data = NormalizarDataUtc(dto.Data);
 
             foreach (var exAntigo in treino.ExerciciosPraticados)
             {
@@ -165,6 +165,16 @@ namespace Fitpa.API.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(new { mensagem = "Treino excluído com sucesso!" });
+        }
+
+        private static DateTime NormalizarDataUtc(DateTime data)
+        {
+            return data.Kind switch
+            {
+                DateTimeKind.Utc => data,
+                DateTimeKind.Local => data.ToUniversalTime(),
+                _ => DateTime.SpecifyKind(data, DateTimeKind.Utc)
+            };
         }
     }
 }
