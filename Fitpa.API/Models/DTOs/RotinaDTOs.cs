@@ -3,6 +3,7 @@ namespace Fitpa.API.Models.DTOs
     public class RotinaCreateDto
     {
         public string Nome { get; set; } = string.Empty;
+        public string? DiaDaSemana { get; set; }
         public List<RotinaExercicioDto> Exercicios { get; set; } = new List<RotinaExercicioDto>();
     }
 
@@ -17,6 +18,7 @@ namespace Fitpa.API.Models.DTOs
     {
         public int Id { get; set; }
         public string Nome { get; set; } = string.Empty;
+        public string? DiaDaSemana { get; set; }
         public List<RotinaExercicioResponseDto> Exercicios { get; set; } = new List<RotinaExercicioResponseDto>();
     }
 
@@ -27,5 +29,11 @@ namespace Fitpa.API.Models.DTOs
         public string GrupoMuscular { get; set; } = string.Empty;
         public int Series { get; set; }
         public int Ordem { get; set; }
+    }
+
+    public class RotinaAdicionarExercicioDto
+    {
+        public int ExercicioId { get; set; }
+        public int Series { get; set; } = 3;
     }
 }

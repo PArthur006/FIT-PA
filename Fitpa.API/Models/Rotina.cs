@@ -4,6 +4,7 @@ namespace Fitpa.API.Models
     {
         public int Id { get; set; }
         public string Nome { get; set; } = string.Empty;
+        public string? DiaDaSemana { get; set; }
 
         // Relacionamento com o Usuário dono da Rotina
         public int UsuarioId { get; set; }

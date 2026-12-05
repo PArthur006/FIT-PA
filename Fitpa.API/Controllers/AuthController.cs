@@ -126,6 +126,29 @@ namespace Fitpa.API.Controllers
         }
 
         /*
+         * Perfil do Usuário
+         * Retorna os dados básicos do usuário autenticado e o status do MFA.
+         */
+        [Authorize]
+        [HttpGet("me")]
+        public async Task<IActionResult> ObterPerfil()
+        {
+            var claimId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (claimId == null) return Unauthorized();
+            var usuarioId = int.Parse(claimId);
+
+            var usuario = await _context.Usuarios.FindAsync(usuarioId);
+            if (usuario == null) return NotFound("Usuário não encontrado.");
+
+            return Ok(new
+            {
+                id = usuario.Id,
+                username = usuario.Username,
+                isMfaEnabled = usuario.IsMfaEnabled
+            });
+        }
+
+        /*
          * Gerar MFA
          * Cria a chave secreta, salva no banco e devolve a URI do QR Code.
          */
