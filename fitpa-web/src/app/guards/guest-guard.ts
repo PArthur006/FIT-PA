@@ -10,7 +10,7 @@ export const guestGuard: CanActivateFn = (route, state) => {
     const token = localStorage.getItem('jwt_token'); 
     
     if (token) {
-      router.navigate(['/pesagem']);
+      router.navigate(['/']);
       return false; // Bloqueia acesso ao login
     }
   }
