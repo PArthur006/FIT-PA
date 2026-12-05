@@ -4,17 +4,22 @@ import { LoginComponent } from './pages/login/login';
 import { RotinasComponent } from './pages/treinos/rotinas/rotinas.component';
 import { NovoTreinoComponent } from './pages/treinos/novo-treino/novo-treino.component';
 import { ListaRotinasComponent } from './pages/treinos/lista-rotinas/lista-rotinas.component';
+import { CatalogoComponent } from './pages/catalogo/catalogo.component';
+import { PerfilComponent } from './pages/perfil/perfil.component';
 
 import { authGuard } from './guards/auth-guard';
 import { guestGuard } from './guards/guest-guard';
 
 export const routes: Routes = [
-    { path: '', redirectTo: 'pesagem', pathMatch: 'full' },
+  { path: '', redirectTo: 'novo-treino', pathMatch: 'full' },
 
-    { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
+  { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
 
-    { path: 'pesagem', component: PesagemComponent, canActivate: [authGuard] },
-    { path: 'nova-rotina', component: RotinasComponent, canActivate: [authGuard] },
-    { path: 'novo-treino', component: NovoTreinoComponent, canActivate: [authGuard] },
-    { path: 'lista-rotinas', component: ListaRotinasComponent, canActivate: [authGuard] },
+  { path: 'pesagem', component: PesagemComponent, canActivate: [authGuard] },
+  { path: 'exercicios', component: CatalogoComponent, canActivate: [authGuard] },
+  { path: 'nova-rotina', component: RotinasComponent, canActivate: [authGuard] },
+  { path: 'nova-rotina/:id', component: RotinasComponent, canActivate: [authGuard] },
+  { path: 'novo-treino', component: NovoTreinoComponent, canActivate: [authGuard] },
+  { path: 'lista-rotinas', component: ListaRotinasComponent, canActivate: [authGuard] },
+  { path: 'perfil', component: PerfilComponent, canActivate: [authGuard] },
 ];

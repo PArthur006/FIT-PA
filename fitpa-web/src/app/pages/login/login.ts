@@ -46,7 +46,7 @@ export class LoginComponent {
         }
 
         this.carregando = false;
-        this.router.navigate(['/pesagem']);
+        this.router.navigate(['/']);
       },
       error: (err: HttpErrorResponse) => {
         console.log('1. Erro interceptado do C#', err);
