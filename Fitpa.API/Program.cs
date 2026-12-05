@@ -9,7 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 /*
  * Política de CORS
- * Libera o front-end local (incluindo acesso via IP na rede Wi-Fi em dev) para consumir a API.
+ * Libera o front-end da Vercel (produção e previews) e ambientes locais (PC e rede Wi-Fi).
  */
 builder.Services.AddCors(options =>
 {
@@ -23,7 +23,18 @@ builder.Services.AddCors(options =>
         }
         else
         {
-            policy.WithOrigins("http://localhost:4200", "https://fit-pa.vercel.app")
+            var origensPermitidas = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "https://fit-pa.vercel.app",
+                "http://localhost:4200",
+                "http://192.168.1.205:4200"
+            };
+
+            policy.SetIsOriginAllowed(origin =>
+                origensPermitidas.Contains(origin) ||
+                (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+                 uri.Scheme == Uri.UriSchemeHttps &&
+                 uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase)))
                   .AllowAnyHeader()
                   .AllowAnyMethod();
         }
@@ -103,20 +114,21 @@ builder.Services.AddSwaggerGen(c =>
 var app = builder.Build();
 
 /*
- * Execução do Seeder
- * Popula o banco com dados iniciais caso esteja vazio.
-*/
+ * Migrations e Seeder
+ * Garante que o schema do PostgreSQL esteja atualizado (ex: Render) e popula dados iniciais.
+ */
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     try
     {
         var context = services.GetRequiredService<AppDbContext>();
+        context.Database.Migrate();
         DbSeeder.SeedExercicios(context);
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"Ocorreu um erro ao popular o banco de dados: {ex.Message}");
+        Console.WriteLine($"Ocorreu um erro ao migrar/popular o banco de dados: {ex.Message}");
     }
 }
 
@@ -130,10 +142,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-if (!app.Environment.IsDevelopment())
-{
-    app.UseHttpsRedirection();
-}
+// CORS sempre ativo fora de ifs de ambiente e antes de Auth/Controllers
 app.UseCors("PermitirFrontEnd");
 
 app.UseAuthentication();

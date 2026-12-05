@@ -1,9 +1,11 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { catchError, retry, throwError, timeout, timer } from 'rxjs';
 import { AuthService } from '../services/auth/auth.service';
 import { NetworkErrorService } from '../services/network-error.service';
+
+const COLD_START_TIMEOUT_MS = 70_000;
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
@@ -23,16 +25,41 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       })
     : req;
 
+  const isIdempotentGet = req.method.toUpperCase() === 'GET';
+
   return next(authReq).pipe(
-    catchError((error: HttpErrorResponse) => {
-      if (error.status === 0 || error.status >= 500) {
+    timeout(COLD_START_TIMEOUT_MS),
+    retry({
+      count: isIdempotentGet ? 2 : 0,
+      delay: (error: unknown, retryCount: number) => {
+        const isTransient =
+          error instanceof HttpErrorResponse &&
+          (error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504);
+
+        if (!isTransient) {
+          return throwError(() => error);
+        }
+
+        // Aguarda o Render acordar do modo hibernação (Cold Start)
+        return timer(retryCount * 3000);
+      },
+    }),
+    catchError((error: unknown) => {
+      if (error instanceof HttpErrorResponse) {
+        if (error.status === 0 || error.status >= 500) {
+          networkErrorService.notificarErro(
+            'Falha ao conectar com o servidor. Se a API estiver iniciando, aguarde alguns segundos e tente novamente.'
+          );
+        } else if (error.status === 401 && !req.url.includes('/Auth/login')) {
+          authService.sair();
+          router.navigate(['/login']);
+        }
+      } else {
         networkErrorService.notificarErro(
-          'Falha ao conectar com o servidor. Verifique sua rede e tente novamente.'
+          'Tempo limite excedido ao conectar com o servidor. Tente novamente em instantes.'
         );
-      } else if (error.status === 401 && !req.url.includes('/Auth/login')) {
-        authService.sair();
-        router.navigate(['/login']);
       }
+
       return throwError(() => error);
     })
   );
