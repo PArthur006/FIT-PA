@@ -38,6 +38,10 @@ namespace Fitpa.API.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.ToTable("Exercicios");
@@ -101,10 +105,19 @@ namespace Fitpa.API.Migrations
                     b.Property<int>("ExercicioId")
                         .HasColumnType("integer");
 
+                    b.Property<decimal?>("DistanciaKm")
+                        .HasColumnType("numeric");
+
+                    b.Property<int?>("DuracaoMinutos")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Nivel")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Ordem")
                         .HasColumnType("integer");
 
-                    b.Property<int>("Series")
+                    b.Property<int?>("Series")
                         .HasColumnType("integer");
 
                     b.HasKey("RotinaId", "ExercicioId");
@@ -141,7 +154,16 @@ namespace Fitpa.API.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("DistanciaKm")
+                        .HasColumnType("numeric");
+
+                    b.Property<int?>("DuracaoMinutos")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ExercicioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Nivel")
                         .HasColumnType("integer");
 
                     b.Property<int>("Ordem")

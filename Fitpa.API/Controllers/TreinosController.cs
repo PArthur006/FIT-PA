@@ -48,7 +48,11 @@ namespace Fitpa.API.Controllers
                             exercicioId = te.ExercicioId,
                             nomeExercicio = te.Exercicio.Nome,
                             grupoMuscular = te.Exercicio.GrupoMuscular,
+                            tipo = string.IsNullOrWhiteSpace(te.Exercicio.Tipo) ? "Musculacao" : te.Exercicio.Tipo.Trim(),
                             ordem = te.Ordem,
+                            duracaoMinutos = te.DuracaoMinutos,
+                            distanciaKm = te.DistanciaKm,
+                            nivel = te.Nivel,
                             series = te.Series.Select(s => new
                             {
                                 repeticoes = s.Repeticoes,
@@ -76,22 +80,25 @@ namespace Fitpa.API.Controllers
                 ExerciciosPraticados = new List<TreinoExercicio>()
             };
 
-        int ordemExercicio = 1;
-        foreach (var exDto in dto.ExerciciosExecutados)
-        {
-            var treinoExercicio = new TreinoExercicio
+            int ordemExercicio = 1;
+            foreach (var exDto in dto.ExerciciosExecutados)
             {
-                ExercicioId = exDto.ExercicioId,
-                Ordem = ordemExercicio++,
-                Series = exDto.Series.Select(s => new TreinoSerie
+                var treinoExercicio = new TreinoExercicio
                 {
-                    Repeticoes = s.Repeticoes,
-                    Peso = s.Peso
-                }).ToList()
-            };
+                    ExercicioId = exDto.ExercicioId,
+                    Ordem = ordemExercicio++,
+                    DuracaoMinutos = exDto.DuracaoMinutos,
+                    DistanciaKm = exDto.DistanciaKm,
+                    Nivel = exDto.Nivel,
+                    Series = (exDto.Series ?? new List<TreinoSerieCreateDto>()).Select(s => new TreinoSerie
+                    {
+                        Repeticoes = s.Repeticoes,
+                        Peso = s.Peso
+                    }).ToList()
+                };
 
-            novoTreino.ExerciciosPraticados.Add(treinoExercicio);
-        }
+                novoTreino.ExerciciosPraticados.Add(treinoExercicio);
+            }
 
             _context.Treinos.Add(novoTreino);
             await _context.SaveChangesAsync();
@@ -132,7 +139,10 @@ namespace Fitpa.API.Controllers
                     TreinoId = treino.Id,
                     ExercicioId = exDto.ExercicioId,
                     Ordem = ordemExercicio++,
-                    Series = exDto.Series.Select(s => new TreinoSerie
+                    DuracaoMinutos = exDto.DuracaoMinutos,
+                    DistanciaKm = exDto.DistanciaKm,
+                    Nivel = exDto.Nivel,
+                    Series = (exDto.Series ?? new List<TreinoSerieCreateDto>()).Select(s => new TreinoSerie
                     {
                         Repeticoes = s.Repeticoes,
                         Peso = s.Peso

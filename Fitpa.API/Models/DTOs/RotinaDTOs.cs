@@ -9,9 +9,12 @@ namespace Fitpa.API.Models.DTOs
 
     public class RotinaExercicioDto
     {
-        public int ExercicioId {get; set; }
-        public int Series { get; set; }
+        public int ExercicioId { get; set; }
+        public int? Series { get; set; }
         public int Ordem { get; set; }
+        public int? DuracaoMinutos { get; set; }
+        public decimal? DistanciaKm { get; set; }
+        public int? Nivel { get; set; }
     }
 
     public class RotinaResponseDto
@@ -24,16 +27,23 @@ namespace Fitpa.API.Models.DTOs
 
     public class RotinaExercicioResponseDto
     {
-        public int ExercicioId {get; set; }
+        public int ExercicioId { get; set; }
         public string NomeExercicio { get; set; } = string.Empty;
         public string GrupoMuscular { get; set; } = string.Empty;
-        public int Series { get; set; }
+        public string Tipo { get; set; } = "Musculacao";
+        public int? Series { get; set; }
         public int Ordem { get; set; }
+        public int? DuracaoMinutos { get; set; }
+        public decimal? DistanciaKm { get; set; }
+        public int? Nivel { get; set; }
     }
 
     public class RotinaAdicionarExercicioDto
     {
         public int ExercicioId { get; set; }
-        public int Series { get; set; } = 3;
+        public int? Series { get; set; }
+        public int? DuracaoMinutos { get; set; }
+        public decimal? DistanciaKm { get; set; }
+        public int? Nivel { get; set; }
     }
 }

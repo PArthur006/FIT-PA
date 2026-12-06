@@ -49,8 +49,12 @@ namespace Fitpa.API.Controllers
                             ExercicioId = re.ExercicioId,
                             NomeExercicio = re.Exercicio.Nome,
                             GrupoMuscular = re.Exercicio.GrupoMuscular,
+                            Tipo = string.IsNullOrWhiteSpace(re.Exercicio.Tipo) ? "Musculacao" : re.Exercicio.Tipo.Trim(),
                             Series = re.Series,
-                            Ordem = re.Ordem
+                            Ordem = re.Ordem,
+                            DuracaoMinutos = re.DuracaoMinutos,
+                            DistanciaKm = re.DistanciaKm,
+                            Nivel = re.Nivel
                         }).ToList()
                 })
                 .ToListAsync();
@@ -78,8 +82,12 @@ namespace Fitpa.API.Controllers
                             ExercicioId = re.ExercicioId,
                             NomeExercicio = re.Exercicio.Nome,
                             GrupoMuscular = re.Exercicio.GrupoMuscular,
+                            Tipo = string.IsNullOrWhiteSpace(re.Exercicio.Tipo) ? "Musculacao" : re.Exercicio.Tipo.Trim(),
                             Series = re.Series,
-                            Ordem = re.Ordem
+                            Ordem = re.Ordem,
+                            DuracaoMinutos = re.DuracaoMinutos,
+                            DistanciaKm = re.DistanciaKm,
+                            Nivel = re.Nivel
                         }).ToList()
                 })
                 .FirstOrDefaultAsync();
@@ -108,7 +116,10 @@ namespace Fitpa.API.Controllers
                 RotinaId = rotina.Id,
                 ExercicioId = dto.ExercicioId,
                 Series = dto.Series,
-                Ordem = dto.Ordem
+                Ordem = dto.Ordem,
+                DuracaoMinutos = dto.DuracaoMinutos,
+                DistanciaKm = dto.DistanciaKm,
+                Nivel = dto.Nivel
             });
 
             _context.RotinasExercicios.AddRange(vinculos);
@@ -141,7 +152,10 @@ namespace Fitpa.API.Controllers
                 RotinaId = rotina.Id,
                 ExercicioId = dto.ExercicioId,
                 Series = dto.Series,
-                Ordem = dto.Ordem
+                Ordem = dto.Ordem,
+                DuracaoMinutos = dto.DuracaoMinutos,
+                DistanciaKm = dto.DistanciaKm,
+                Nivel = dto.Nivel
             });
 
             _context.RotinasExercicios.AddRange(novosVinculos);
@@ -174,8 +188,8 @@ namespace Fitpa.API.Controllers
 
             if (rotina == null) return NotFound(new { mensagem = "Rotina não encontrada." });
 
-            var exercicioExiste = await _context.Exercicios.AnyAsync(e => e.Id == request.ExercicioId);
-            if (!exercicioExiste) return NotFound(new { mensagem = "Exercício não encontrado." });
+            var exercicio = await _context.Exercicios.FirstOrDefaultAsync(e => e.Id == request.ExercicioId);
+            if (exercicio == null) return NotFound(new { mensagem = "Exercício não encontrado." });
 
             var jaVinculado = await _context.RotinasExercicios
                 .AnyAsync(re => re.RotinaId == rotinaId && re.ExercicioId == request.ExercicioId);
@@ -188,11 +202,16 @@ namespace Fitpa.API.Controllers
                 .Select(re => (int?)re.Ordem)
                 .MaxAsync() ?? 0;
 
+            var isCardio = string.Equals(exercicio.Tipo?.Trim(), "Cardio", StringComparison.OrdinalIgnoreCase);
+
             var vinculo = new RotinaExercicio
             {
                 RotinaId = rotinaId,
                 ExercicioId = request.ExercicioId,
-                Series = request.Series > 0 ? request.Series : 3,
+                Series = isCardio ? null : (request.Series.HasValue && request.Series.Value > 0 ? request.Series.Value : 3),
+                DuracaoMinutos = isCardio ? (request.DuracaoMinutos ?? 20) : null,
+                DistanciaKm = isCardio ? request.DistanciaKm : null,
+                Nivel = isCardio ? request.Nivel : null,
                 Ordem = maiorOrdem + 1
             };
 
