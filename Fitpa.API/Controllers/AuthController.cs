@@ -87,7 +87,7 @@ namespace Fitpa.API.Controllers
                     new Claim(ClaimTypes.NameIdentifier, usuario.Username),
                     new Claim("TokenType", "MfaTrust")
                 }),
-                Expires = DateTime.UtcNow.AddDays(7),
+                Expires = DateTime.UtcNow.AddDays(30),
                 SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
             };
             var trustToken = tokenHandler.WriteToken(tokenHandler.CreateToken(trustTokenDescriptor));
@@ -113,7 +113,7 @@ namespace Fitpa.API.Controllers
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(claims),
-                Expires = DateTime.UtcNow.AddMinutes(15), // Token expira em 15 minutos
+                Expires = DateTime.UtcNow.AddDays(29), // Token expira em 29 dias
                 SigningCredentials = creds,
                 Issuer = _configuration["Jwt:Issuer"],
                 Audience = _configuration["Jwt:Audience"]
