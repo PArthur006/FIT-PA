@@ -39,6 +39,9 @@ export class CatalogoComponent implements OnInit {
   mostrarSeletorRotina: boolean = false;
   rotinaSelecionadaId: number | null = null;
   seriesParaAdicionar: number = 3;
+  duracaoParaAdicionar: number | null = 20;
+  distanciaParaAdicionar: number | null = null;
+  nivelParaAdicionar: number | null = null;
   adicionandoARotina: boolean = false;
   erroModal: string = '';
 
@@ -126,6 +129,9 @@ export class CatalogoComponent implements OnInit {
     this.mostrarSeletorRotina = false;
     this.rotinaSelecionadaId = null;
     this.seriesParaAdicionar = 3;
+    this.duracaoParaAdicionar = 20;
+    this.distanciaParaAdicionar = null;
+    this.nivelParaAdicionar = null;
     this.erroModal = '';
     this.carregarRotinasParaExercicio(exercicio.id);
   }
@@ -169,10 +175,14 @@ export class CatalogoComponent implements OnInit {
       this.rotinasDisponiveis.length > 0 ? this.rotinasDisponiveis[0].id : null;
   }
 
-  obterSeriesNaRotina(rotina: RotinaResponseDto): number {
-    if (!this.exercicioSelecionado) return 0;
+  obterResumoNaRotina(rotina: RotinaResponseDto): string {
+    if (!this.exercicioSelecionado) return '';
     const item = rotina.exercicios.find((e) => e.exercicioId === this.exercicioSelecionado!.id);
-    return item?.series ?? 0;
+    if (!item) return '';
+    if (item.tipo === 'Cardio' || this.exercicioSelecionado.tipo === 'Cardio') {
+      return item.duracaoMinutos ? `${item.duracaoMinutos} min` : 'Cardio';
+    }
+    return `${item.series ?? 3}x`;
   }
 
   alternarSeletorRotina() {
@@ -193,8 +203,16 @@ export class CatalogoComponent implements OnInit {
     this.adicionandoARotina = true;
     this.erroModal = '';
 
+    const isCardio = exercicio.tipo === 'Cardio';
+
     this.rotinaService
-      .adicionarExercicioARotina(rotinaId, exercicio.id, this.seriesParaAdicionar)
+      .adicionarExercicioARotina(rotinaId, {
+        exercicioId: exercicio.id,
+        series: isCardio ? null : this.seriesParaAdicionar,
+        duracaoMinutos: isCardio ? this.duracaoParaAdicionar : null,
+        distanciaKm: isCardio ? this.distanciaParaAdicionar : null,
+        nivel: isCardio ? this.nivelParaAdicionar : null,
+      })
       .subscribe({
         next: () => {
           this.adicionandoARotina = false;

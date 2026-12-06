@@ -2,11 +2,15 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { TipoExercicio } from './exercicio.service';
 
 export interface RotinaExercicioDto {
   exercicioId: number;
-  series: number;
+  series?: number | null;
   ordem: number;
+  duracaoMinutos?: number | null;
+  distanciaKm?: number | null;
+  nivel?: number | null;
 }
 
 export interface RotinaCreateDto {
@@ -19,8 +23,12 @@ export interface RotinaExercicioResponseDto {
   exercicioId: number;
   nomeExercicio: string;
   grupoMuscular: string;
-  series: number;
+  tipo: TipoExercicio;
+  series?: number | null;
   ordem: number;
+  duracaoMinutos?: number | null;
+  distanciaKm?: number | null;
+  nivel?: number | null;
 }
 
 export interface RotinaResponseDto {
@@ -28,6 +36,14 @@ export interface RotinaResponseDto {
   nome: string;
   diaDaSemana?: string | null;
   exercicios: RotinaExercicioResponseDto[];
+}
+
+export interface RotinaAdicionarExercicioDto {
+  exercicioId: number;
+  series?: number | null;
+  duracaoMinutos?: number | null;
+  distanciaKm?: number | null;
+  nivel?: number | null;
 }
 
 @Injectable({
@@ -60,12 +76,8 @@ export class RotinaService {
 
   adicionarExercicioARotina(
     rotinaId: number,
-    exercicioId: number,
-    series: number = 3
+    payload: RotinaAdicionarExercicioDto
   ): Observable<{ mensagem: string }> {
-    return this.http.post<{ mensagem: string }>(`${this.apiUrl}/${rotinaId}/exercicios`, {
-      exercicioId,
-      series,
-    });
+    return this.http.post<{ mensagem: string }>(`${this.apiUrl}/${rotinaId}/exercicios`, payload);
   }
 }

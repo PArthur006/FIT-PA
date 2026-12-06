@@ -116,18 +116,29 @@
     >
       <div class="flex justify-between items-center gap-3">
         <div class="min-w-0">
-          <span class="text-[11px] font-bold uppercase text-ultra-orange">{{ item.exercicio.grupoMuscular }}</span>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold uppercase text-ultra-orange">{{ item.exercicio.grupoMuscular }}</span>
+            @if (item.exercicio.tipo === 'Cardio') {
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+                Cardio
+              </span>
+            }
+          </div>
           <h3 class="text-white font-semibold text-lg truncate">{{ item.exercicio.nome }}</h3>
-          <p class="text-gray-500 text-sm mt-0.5">{{ item.series.length }} {{ item.series.length === 1 ? 'série' : 'séries' }}</p>
+          @if (item.exercicio.tipo !== 'Cardio') {
+            <p class="text-gray-500 text-sm mt-0.5">{{ item.series.length }} {{ item.series.length === 1 ? 'série' : 'séries' }}</p>
+          }
         </div>
 
         <div *ngIf="!emModoSomenteLeitura" class="flex items-center gap-3 shrink-0">
-          <!-- Lápis de Edição de Séries -->
-          <button (click)="abrirModalEdicao(item, i)" class="p-3 bg-gray-800 text-ultra-purple rounded-full hover:bg-gray-700 transition">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-            </svg>
-          </button>
+          <!-- Lápis de Edição de Séries (Apenas Musculação) -->
+          @if (item.exercicio.tipo !== 'Cardio') {
+            <button (click)="abrirModalEdicao(item, i)" class="p-3 bg-gray-800 text-ultra-purple rounded-full hover:bg-gray-700 transition">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+            </button>
+          }
           <!-- Lixeira -->
           <button (click)="removerExercicioDoTreino(i)" class="p-3 bg-gray-800 text-red-500 rounded-full hover:bg-gray-700 transition">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -137,16 +148,73 @@
         </div>
       </div>
 
-      <!-- Resumo das Séries -->
-      <div *ngIf="item.series.length > 0" class="mt-3 pt-3 border-t border-gray-800/80 flex flex-wrap gap-2">
-        <span
-          *ngFor="let s of item.series; let si = index"
-          class="text-xs font-medium px-2.5 py-1 rounded-lg bg-ultra-dark border border-gray-800 text-gray-300"
-        >
-          <span class="text-gray-500">S{{ si + 1 }}:</span>
-          {{ s.repeticoes }} reps × <span class="text-ultra-green font-semibold">{{ s.peso }} kg</span>
-        </span>
-      </div>
+      <!-- Bloco Dinâmico por Tipo de Exercício (@if) -->
+      @if (item.exercicio.tipo === 'Cardio') {
+        @if (!emModoSomenteLeitura) {
+          <div class="mt-3 pt-3 border-t border-gray-800/80 grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Minutos</label>
+              <input
+                type="number"
+                min="0"
+                placeholder="Min"
+                [(ngModel)]="item.duracaoMinutos"
+                class="w-full bg-ultra-dark text-white px-2 py-2.5 rounded-lg border border-gray-700 text-center font-semibold focus:outline-none focus:border-ultra-purple"
+              >
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Km</label>
+              <input
+                type="number"
+                min="0"
+                step="0.1"
+                placeholder="Km"
+                [(ngModel)]="item.distanciaKm"
+                class="w-full bg-ultra-dark text-white px-2 py-2.5 rounded-lg border border-gray-700 text-center font-semibold focus:outline-none focus:border-ultra-purple"
+              >
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Nível/Vel</label>
+              <input
+                type="number"
+                min="0"
+                placeholder="Nível"
+                [(ngModel)]="item.nivel"
+                class="w-full bg-ultra-dark text-white px-2 py-2.5 rounded-lg border border-gray-700 text-center font-semibold focus:outline-none focus:border-ultra-purple"
+              >
+            </div>
+          </div>
+        } @else {
+          <div class="mt-3 pt-3 border-t border-gray-800/80 flex flex-wrap gap-2">
+            @if (item.duracaoMinutos != null) {
+              <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-ultra-dark border border-gray-800 text-gray-300">
+                Tempo: <span class="text-ultra-green font-semibold">{{ item.duracaoMinutos }} min</span>
+              </span>
+            }
+            @if (item.distanciaKm != null) {
+              <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-ultra-dark border border-gray-800 text-gray-300">
+                Distância: <span class="text-cyan-400 font-semibold">{{ item.distanciaKm }} km</span>
+              </span>
+            }
+            @if (item.nivel != null) {
+              <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-ultra-dark border border-gray-800 text-gray-300">
+                Nível/Vel: <span class="text-ultra-orange font-semibold">{{ item.nivel }}</span>
+              </span>
+            }
+          </div>
+        }
+      } @else {
+        <!-- Bloco de Musculação: Resumo das Séries -->
+        <div *ngIf="item.series.length > 0" class="mt-3 pt-3 border-t border-gray-800/80 flex flex-wrap gap-2">
+          <span
+            *ngFor="let s of item.series; let si = index"
+            class="text-xs font-medium px-2.5 py-1 rounded-lg bg-ultra-dark border border-gray-800 text-gray-300"
+          >
+            <span class="text-gray-500">S{{ si + 1 }}:</span>
+            {{ s.repeticoes }} reps × <span class="text-ultra-green font-semibold">{{ s.peso }} kg</span>
+          </span>
+        </div>
+      }
     </div>
 
     <!-- Botão Adicionar (em criação ou edição) -->
@@ -206,7 +274,7 @@
           type="text"
           [(ngModel)]="termoPesquisa"
           (ngModelChange)="aplicarFiltros()"
-          placeholder="Ex: Supino..."
+          placeholder="Ex: Supino, Esteira..."
           class="flex-1 bg-ultra-dark text-white px-4 py-2 rounded-lg border border-gray-700 focus:outline-none focus:border-ultra-purple"
         >
         <select

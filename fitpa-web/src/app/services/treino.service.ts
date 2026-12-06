@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { TipoExercicio } from './exercicio.service';
 
 export interface TreinoSerieDto {
   repeticoes: number;
@@ -10,7 +11,10 @@ export interface TreinoSerieDto {
 
 export interface TreinoExercicioDto {
   exercicioId: number;
-  series: TreinoSerieDto[];
+  series?: TreinoSerieDto[];
+  duracaoMinutos?: number | null;
+  distanciaKm?: number | null;
+  nivel?: number | null;
 }
 
 export interface TreinoCreateDto {
@@ -22,8 +26,12 @@ export interface TreinoExercicioResponseDto {
   exercicioId: number;
   nomeExercicio: string;
   grupoMuscular: string;
+  tipo: TipoExercicio;
   ordem: number;
   series: TreinoSerieDto[];
+  duracaoMinutos?: number | null;
+  distanciaKm?: number | null;
+  nivel?: number | null;
 }
 
 export interface TreinoResponseDto {

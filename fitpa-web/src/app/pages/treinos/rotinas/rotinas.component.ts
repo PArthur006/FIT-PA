@@ -7,7 +7,10 @@ import { RotinaService, RotinaCreateDto } from '../../../services/rotina.service
 
 interface ExercicioRotinaUI {
   exercicio: Exercicio;
-  series: number;
+  series: number | null;
+  duracaoMinutos: number | null;
+  distanciaKm: number | null;
+  nivel: number | null;
 }
 
 @Component({
@@ -114,14 +117,22 @@ export class RotinasComponent implements OnInit {
         this.diaDaSemana = rotina.diaDaSemana ?? '';
         this.exerciciosNaRotina = rotina.exercicios
           .sort((a, b) => a.ordem - b.ordem)
-          .map((ex) => ({
-            exercicio: {
-              id: ex.exercicioId,
-              nome: ex.nomeExercicio,
-              grupoMuscular: ex.grupoMuscular,
-            },
-            series: ex.series,
-          }));
+          .map((ex) => {
+            const tipo = ex.tipo === 'Cardio' ? 'Cardio' : 'Musculacao';
+            const isCardio = tipo === 'Cardio';
+            return {
+              exercicio: {
+                id: ex.exercicioId,
+                nome: ex.nomeExercicio,
+                grupoMuscular: ex.grupoMuscular,
+                tipo,
+              },
+              series: isCardio ? null : (ex.series ?? 3),
+              duracaoMinutos: isCardio ? (ex.duracaoMinutos ?? 20) : null,
+              distanciaKm: isCardio ? (ex.distanciaKm ?? null) : null,
+              nivel: isCardio ? (ex.nivel ?? null) : null,
+            };
+          });
         this.carregandoRotina = false;
         this.cdr.detectChanges();
       },
@@ -159,14 +170,21 @@ export class RotinasComponent implements OnInit {
 
   selecionarExercicioDoCatalogo(exercicio: Exercicio) {
     if (!this.jaEstaNaRotina(exercicio.id)) {
-      this.exerciciosNaRotina.push({ exercicio, series: 3 });
+      const isCardio = exercicio.tipo === 'Cardio';
+      this.exerciciosNaRotina.push({
+        exercicio,
+        series: isCardio ? null : 3,
+        duracaoMinutos: isCardio ? 20 : null,
+        distanciaKm: null,
+        nivel: null,
+      });
     }
     this.fecharModalBusca();
   }
 
   // --- Manipulação dos Exercícios na Ficha ---
   alterarSeries(index: number, delta: number) {
-    const atual = this.exerciciosNaRotina[index].series;
+    const atual = this.exerciciosNaRotina[index].series ?? 3;
     const novo = atual + delta;
     if (novo >= 1 && novo <= 20) {
       this.exerciciosNaRotina[index].series = novo;
@@ -196,11 +214,17 @@ export class RotinasComponent implements OnInit {
     const dto: RotinaCreateDto = {
       nome: this.nomeRotina.trim(),
       diaDaSemana: this.diaDaSemana || null,
-      exercicios: this.exerciciosNaRotina.map((item, index) => ({
-        exercicioId: item.exercicio.id,
-        series: item.series,
-        ordem: index + 1,
-      })),
+      exercicios: this.exerciciosNaRotina.map((item, index) => {
+        const isCardio = item.exercicio.tipo === 'Cardio';
+        return {
+          exercicioId: item.exercicio.id,
+          series: isCardio ? null : (item.series ?? 3),
+          duracaoMinutos: isCardio ? (item.duracaoMinutos ?? null) : null,
+          distanciaKm: isCardio ? (item.distanciaKm ?? null) : null,
+          nivel: isCardio ? (item.nivel ?? null) : null,
+          ordem: index + 1,
+        };
+      }),
     };
 
     const operacao$ = this.rotinaIdEdicao

@@ -92,9 +92,15 @@
           </div>
           <div class="flex items-center gap-2 shrink-0 ml-2">
             <span class="text-[11px] text-gray-400 hidden sm:inline">{{ ex.grupoMuscular }}</span>
-            <span class="text-xs font-bold px-2 py-0.5 rounded bg-gray-800 text-ultra-purple">
-              {{ ex.series }}x
-            </span>
+            @if (ex.tipo === 'Cardio') {
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400">
+                {{ ex.duracaoMinutos ? ex.duracaoMinutos + ' min' : 'Cardio' }}
+              </span>
+            } @else {
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-gray-800 text-ultra-purple">
+                {{ ex.series ?? 3 }}x
+              </span>
+            }
           </div>
         </div>
       </div>

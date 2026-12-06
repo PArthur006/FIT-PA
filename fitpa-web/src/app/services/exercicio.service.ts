@@ -3,10 +3,13 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
+export type TipoExercicio = 'Musculacao' | 'Cardio';
+
 export interface Exercicio {
   id: number;
   nome: string;
   grupoMuscular: string;
+  tipo: TipoExercicio;
 }
 
 @Injectable({

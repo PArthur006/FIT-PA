@@ -14,6 +14,9 @@ interface SerieUI {
 interface ExercicioTreinoUI {
   exercicio: Exercicio;
   series: SerieUI[];
+  duracaoMinutos?: number | null;
+  distanciaKm?: number | null;
+  nivel?: number | null;
 }
 
 @Component({
@@ -168,17 +171,28 @@ export class NovoTreinoComponent implements OnInit {
 
     this.exerciciosExecutados = [...rotina.exercicios]
       .sort((a, b) => a.ordem - b.ordem)
-      .map((ex) => ({
-        exercicio: {
-          id: ex.exercicioId,
-          nome: ex.nomeExercicio,
-          grupoMuscular: ex.grupoMuscular,
-        },
-        series: Array.from({ length: Math.max(1, ex.series) }, () => ({
-          repeticoes: 10,
-          peso: 0,
-        })),
-      }));
+      .map((ex) => {
+        const tipo = ex.tipo === 'Cardio' ? 'Cardio' : 'Musculacao';
+        const isCardio = tipo === 'Cardio';
+
+        return {
+          exercicio: {
+            id: ex.exercicioId,
+            nome: ex.nomeExercicio,
+            grupoMuscular: ex.grupoMuscular,
+            tipo,
+          },
+          series: isCardio
+            ? []
+            : Array.from({ length: Math.max(1, ex.series ?? 3) }, () => ({
+                repeticoes: 10,
+                peso: 0,
+              })),
+          duracaoMinutos: isCardio ? (ex.duracaoMinutos ?? 20) : null,
+          distanciaKm: isCardio ? (ex.distanciaKm ?? null) : null,
+          nivel: isCardio ? (ex.nivel ?? null) : null,
+        };
+      });
   }
 
   aoMudarData() {
@@ -217,11 +231,15 @@ export class NovoTreinoComponent implements OnInit {
               id: ex.exercicioId,
               nome: ex.nomeExercicio,
               grupoMuscular: ex.grupoMuscular,
+              tipo: ex.tipo === 'Cardio' ? 'Cardio' : 'Musculacao',
             },
-            series: ex.series.map((s) => ({
+            series: (ex.series ?? []).map((s) => ({
               repeticoes: s.repeticoes,
               peso: s.peso,
             })),
+            duracaoMinutos: ex.duracaoMinutos ?? null,
+            distanciaKm: ex.distanciaKm ?? null,
+            nivel: ex.nivel ?? null,
           }));
         } else {
           this.treinoIdAtual = null;
@@ -250,6 +268,9 @@ export class NovoTreinoComponent implements OnInit {
     this.backupExerciciosAntesEdicao = this.exerciciosExecutados.map((item) => ({
       exercicio: { ...item.exercicio },
       series: item.series.map((s) => ({ ...s })),
+      duracaoMinutos: item.duracaoMinutos ?? null,
+      distanciaKm: item.distanciaKm ?? null,
+      nivel: item.nivel ?? null,
     }));
     this.modoEdicaoTreino = true;
     this.mensagemSucesso = '';
@@ -326,19 +347,35 @@ export class NovoTreinoComponent implements OnInit {
   }
 
   selecionarExercicioDoCatalogo(exercicio: Exercicio) {
-    const novoExercicio: ExercicioTreinoUI = {
-      exercicio: exercicio,
-      series: [{ repeticoes: 10, peso: 0 }],
-    };
+    const isCardio = exercicio.tipo === 'Cardio';
+    const novoExercicio: ExercicioTreinoUI = isCardio
+      ? {
+          exercicio,
+          series: [],
+          duracaoMinutos: 20,
+          distanciaKm: null,
+          nivel: null,
+        }
+      : {
+          exercicio,
+          series: [{ repeticoes: 10, peso: 0 }],
+          duracaoMinutos: null,
+          distanciaKm: null,
+          nivel: null,
+        };
+
     this.exerciciosExecutados.push(novoExercicio);
     this.fecharModalBusca();
 
-    // Já abre o modal de edição automaticamente para o usuário preencher a carga
-    this.abrirModalEdicao(novoExercicio, this.exerciciosExecutados.length - 1);
+    // Para Musculação, já abre o modal de edição de séries/cargas;
+    // para Cardio, os campos ficam editáveis direto no card.
+    if (!isCardio) {
+      this.abrirModalEdicao(novoExercicio, this.exerciciosExecutados.length - 1);
+    }
   }
 
   abrirModalEdicao(exUI: ExercicioTreinoUI, index: number) {
-    if (this.emModoSomenteLeitura) return;
+    if (this.emModoSomenteLeitura || exUI.exercicio.tipo === 'Cardio') return;
     this.exercicioAtualEdicao = exUI;
     this.indexEdicaoAtual = index;
     this.isModalEdicaoAberto = true;
@@ -377,10 +414,16 @@ export class NovoTreinoComponent implements OnInit {
 
     const dto: TreinoCreateDto = {
       data: new Date(`${this.dataTreino}T12:00:00Z`).toISOString(),
-      exerciciosExecutados: this.exerciciosExecutados.map((exUI) => ({
-        exercicioId: exUI.exercicio.id,
-        series: exUI.series.map((s) => ({ repeticoes: s.repeticoes, peso: s.peso })),
-      })),
+      exerciciosExecutados: this.exerciciosExecutados.map((exUI) => {
+        const isCardio = exUI.exercicio.tipo === 'Cardio';
+        return {
+          exercicioId: exUI.exercicio.id,
+          series: isCardio ? [] : exUI.series.map((s) => ({ repeticoes: s.repeticoes, peso: s.peso })),
+          duracaoMinutos: isCardio ? (exUI.duracaoMinutos ?? null) : null,
+          distanciaKm: isCardio ? (exUI.distanciaKm ?? null) : null,
+          nivel: isCardio ? (exUI.nivel ?? null) : null,
+        };
+      }),
     };
 
     const operacao$ =
