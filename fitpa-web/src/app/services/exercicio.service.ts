@@ -13,11 +13,15 @@ export interface Exercicio {
   providedIn: 'root',
 })
 export class ExercicioService {
-    private apiUrl = `${environment.apiUrl}/Exercicios`;
+  private apiUrl = `${environment.apiUrl}/Exercicios`;
 
-    constructor(private http: HttpClient) {}
-    
-    listarTodos(): Observable<Exercicio[]> {
-      return this.http.get<Exercicio[]>(this.apiUrl);
-    }
+  constructor(private http: HttpClient) {}
+
+  listarTodos(): Observable<Exercicio[]> {
+    return this.http.get<Exercicio[]>(this.apiUrl);
   }
+
+  obterGruposMusculares(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.apiUrl}/grupos`);
+  }
+}

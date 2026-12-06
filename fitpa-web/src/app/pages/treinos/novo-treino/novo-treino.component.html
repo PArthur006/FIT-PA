@@ -215,7 +215,10 @@
           style="color-scheme: dark;"
           class="bg-ultra-dark text-white px-2 py-2 rounded-lg border border-gray-700 focus:outline-none focus:border-ultra-purple"
         >
-          <option *ngFor="let grupo of gruposMusculares" [value]="grupo">{{ grupo }}</option>
+          <option value="Todos">Todos os Grupos</option>
+          @for (grupo of gruposMusculares; track grupo) {
+            <option [value]="grupo">{{ grupo }}</option>
+          }
         </select>
       </div>
 

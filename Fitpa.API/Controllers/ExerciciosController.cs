@@ -21,10 +21,23 @@ namespace Fitpa.API.Controllers
         public async Task<IActionResult> ListarTodos()
         {
             var exercicios = await _context.Exercicios
-                .Select(e => new { e.Id, e.Nome, e.GrupoMuscular })
+                .Select(e => new { e.Id, e.Nome, GrupoMuscular = e.GrupoMuscular.Trim() })
                 .OrderBy(e => e.GrupoMuscular).ThenBy(e => e.Nome)
                 .ToListAsync();
             return Ok(exercicios);
+        }
+
+        [HttpGet("grupos")]
+        public async Task<ActionResult<IEnumerable<string>>> GetGruposMusculares()
+        {
+            var grupos = await _context.Exercicios
+                .Where(e => !string.IsNullOrWhiteSpace(e.GrupoMuscular))
+                .Select(e => e.GrupoMuscular.Trim())
+                .Distinct()
+                .OrderBy(g => g)
+                .ToListAsync();
+
+            return Ok(grupos);
         }
     }
 }

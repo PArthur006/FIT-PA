@@ -36,17 +36,30 @@
   <!-- Pills de Agrupamento Muscular (Thumb-Friendly) -->
   <div class="flex gap-2 overflow-x-auto pb-3 mb-6">
     <button
-      *ngFor="let grupo of gruposMusculares"
-      (click)="selecionarGrupo(grupo)"
+      (click)="selecionarGrupo('Todos')"
       [ngClass]="
-        grupoSelecionado === grupo
+        grupoSelecionado === 'Todos'
           ? 'bg-ultra-purple text-white border-ultra-purple shadow-[0_0_12px_rgba(157,0,255,0.4)]'
           : 'bg-ultra-card text-gray-400 border-gray-800 hover:border-gray-700 hover:text-white'
       "
       class="px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider border whitespace-nowrap transition shrink-0"
     >
-      {{ grupo }}
+      Todos
     </button>
+
+    @for (grupo of gruposMusculares; track grupo) {
+      <button
+        (click)="selecionarGrupo(grupo)"
+        [ngClass]="
+          grupoSelecionado === grupo
+            ? 'bg-ultra-purple text-white border-ultra-purple shadow-[0_0_12px_rgba(157,0,255,0.4)]'
+            : 'bg-ultra-card text-gray-400 border-gray-800 hover:border-gray-700 hover:text-white'
+        "
+        class="px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider border whitespace-nowrap transition shrink-0"
+      >
+        {{ grupo }}
+      </button>
+    }
   </div>
 
   <!-- Alerta de Erro -->

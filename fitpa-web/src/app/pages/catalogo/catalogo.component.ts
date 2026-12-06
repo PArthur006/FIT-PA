@@ -23,7 +23,7 @@ export class CatalogoComponent implements OnInit {
 
   termoPesquisa: string = '';
   grupoSelecionado: string = 'Todos';
-  gruposMusculares: string[] = ['Todos', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Bíceps', 'Tríceps', 'Core'];
+  gruposMusculares: string[] = [];
 
   carregando: boolean = false;
   erro: string = '';
@@ -55,8 +55,22 @@ export class CatalogoComponent implements OnInit {
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
+      this.carregarGruposMusculares();
       this.carregarCatalogo();
     }
+  }
+
+  carregarGruposMusculares() {
+    this.exercicioService.obterGruposMusculares().subscribe({
+      next: (grupos: string[]) => {
+        this.gruposMusculares = grupos;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao buscar grupos musculares:', err);
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   carregarCatalogo() {
@@ -66,7 +80,6 @@ export class CatalogoComponent implements OnInit {
     this.exercicioService.listarTodos().subscribe({
       next: (dados: Exercicio[]) => {
         this.catalogoCompleto = dados;
-        this.atualizarGruposDisponiveis(dados);
         this.aplicarFiltros();
         this.carregando = false;
         this.cdr.detectChanges();
@@ -78,13 +91,6 @@ export class CatalogoComponent implements OnInit {
         this.cdr.detectChanges();
       },
     });
-  }
-
-  private atualizarGruposDisponiveis(dados: Exercicio[]) {
-    const gruposUnicos = Array.from(new Set(dados.map((e) => e.grupoMuscular).filter(Boolean))).sort();
-    if (gruposUnicos.length > 0) {
-      this.gruposMusculares = ['Todos', ...gruposUnicos];
-    }
   }
 
   selecionarGrupo(grupo: string) {

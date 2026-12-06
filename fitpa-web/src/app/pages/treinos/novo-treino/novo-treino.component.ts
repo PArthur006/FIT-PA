@@ -27,7 +27,7 @@ export class NovoTreinoComponent implements OnInit {
   exerciciosFiltrados: Exercicio[] = [];
   termoPesquisa: string = '';
   grupoSelecionado: string = 'Todos';
-  gruposMusculares: string[] = ['Todos', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Bíceps', 'Tríceps', 'Core'];
+  gruposMusculares: string[] = [];
 
   // Estado transferido da tela de Rotinas
   rotinaImportada: RotinaResponseDto | null = null;
@@ -92,6 +92,17 @@ export class NovoTreinoComponent implements OnInit {
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
+      this.exercicioService.obterGruposMusculares().subscribe({
+        next: (grupos) => {
+          this.gruposMusculares = grupos;
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          console.error('Erro ao buscar grupos musculares:', err);
+          this.cdr.detectChanges();
+        },
+      });
+
       this.exercicioService.listarTodos().subscribe({
         next: (dados) => {
           this.catalogoCompleto = dados;

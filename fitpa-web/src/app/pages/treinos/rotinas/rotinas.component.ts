@@ -29,7 +29,7 @@ export class RotinasComponent implements OnInit {
   // Filtros do modal
   termoPesquisa: string = '';
   grupoSelecionado: string = 'Todos';
-  gruposMusculares: string[] = ['Todos', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Bíceps', 'Tríceps', 'Core'];
+  gruposMusculares: string[] = [];
 
   // Opções de Dia da Semana
   diasDaSemana: string[] = [
@@ -64,6 +64,7 @@ export class RotinasComponent implements OnInit {
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
+      this.carregarGruposMusculares();
       this.carregarCatalogo();
 
       const idParam = this.route.snapshot.paramMap.get('id');
@@ -75,6 +76,19 @@ export class RotinasComponent implements OnInit {
         }
       }
     }
+  }
+
+  carregarGruposMusculares() {
+    this.exercicioService.obterGruposMusculares().subscribe({
+      next: (grupos: string[]) => {
+        this.gruposMusculares = grupos;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao buscar grupos musculares:', err);
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   carregarCatalogo() {

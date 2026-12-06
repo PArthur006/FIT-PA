@@ -114,8 +114,8 @@ builder.Services.AddSwaggerGen(c =>
 var app = builder.Build();
 
 /*
- * Migrations e Seeder
- * Garante que o schema do PostgreSQL esteja atualizado (ex: Render) e popula dados iniciais.
+ * Migrations
+ * Garante que o schema do PostgreSQL esteja atualizado (ex: Render).
  */
 using (var scope = app.Services.CreateScope())
 {
@@ -124,11 +124,10 @@ using (var scope = app.Services.CreateScope())
     {
         var context = services.GetRequiredService<AppDbContext>();
         context.Database.Migrate();
-        DbSeeder.SeedExercicios(context);
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"Ocorreu um erro ao migrar/popular o banco de dados: {ex.Message}");
+        Console.WriteLine($"Ocorreu um erro ao migrar o banco de dados: {ex.Message}");
     }
 }
 
