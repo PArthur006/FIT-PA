@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import QRCode from 'qrcode';
 import { AuthService, PerfilUsuario } from '../../services/auth/auth.service';
+import { APP_VERSION } from '../../core/app-version';
 
 @Component({
   selector: 'app-perfil',
@@ -12,6 +13,7 @@ import { AuthService, PerfilUsuario } from '../../services/auth/auth.service';
   templateUrl: './perfil.component.html',
 })
 export class PerfilComponent implements OnInit {
+  readonly appVersion = APP_VERSION;
   perfil: PerfilUsuario | null = null;
   carregandoPerfil: boolean = false;
 
@@ -36,6 +38,16 @@ export class PerfilComponent implements OnInit {
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
+      const dadosToken = this.authService.obterDadosDoToken();
+      if (dadosToken) {
+        this.perfil = {
+          id: dadosToken.id,
+          username: dadosToken.username,
+          nome: dadosToken.nome,
+          email: dadosToken.email,
+          isMfaEnabled: false,
+        };
+      }
       this.carregarPerfil();
     }
   }

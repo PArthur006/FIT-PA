@@ -20,8 +20,9 @@ export class App {
   ) {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
-    ).subscribe((event: any) => {
-      this.mostrarNavbar = event.url !== '/login';
+    ).subscribe((event: NavigationEnd) => {
+      const url = event.urlAfterRedirects || event.url;
+      this.mostrarNavbar = !url.startsWith('/login') && !url.startsWith('/registrar');
     });
   }
 }

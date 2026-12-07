@@ -1,40 +1,61 @@
-import { Component, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectorRef, Inject, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth/auth.service';
+import { APP_VERSION } from '../../core/app-version';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './login.html',
 })
 export class LoginComponent {
+  readonly appVersion = APP_VERSION;
+
   credenciais = { username: '', password: '', mfaCode: '' };
   precisaMfa = false;
   carregando = false;
   erro = '';
+  mensagemSucesso = '';
 
   constructor(
     private authService: AuthService,
     private router: Router,
     private cdr: ChangeDetectorRef,
-  ) {}
+    @Inject(PLATFORM_ID) private platformId: Object
+  ) {
+    const nav = this.router.getCurrentNavigation();
+    const state =
+      (nav?.extras.state as { emailCadastrado?: string; mensagemSucesso?: string } | undefined) ??
+      (isPlatformBrowser(this.platformId)
+        ? (history.state as { emailCadastrado?: string; mensagemSucesso?: string } | undefined)
+        : undefined);
+
+    if (state?.emailCadastrado) {
+      this.credenciais.username = state.emailCadastrado;
+    }
+    if (state?.mensagemSucesso) {
+      this.mensagemSucesso = state.mensagemSucesso;
+    }
+  }
 
   entrar() {
-    if (!this.credenciais.username || !this.credenciais.password) {
-      this.erro = 'Preencha usuário e senha.';
+    if (!this.credenciais.username.trim() || !this.credenciais.password) {
+      this.erro = 'Preencha e-mail/usuário e senha.';
       return;
     }
 
     this.erro = '';
+    this.mensagemSucesso = '';
     this.carregando = true;
     this.cdr.detectChanges();
 
     const payload = {
       ...this.credenciais,
+      username: this.credenciais.username.trim(),
       trustToken: this.authService.obterTrustToken(),
     };
 
@@ -49,26 +70,21 @@ export class LoginComponent {
         this.router.navigate(['/']);
       },
       error: (err: HttpErrorResponse) => {
-        console.log('1. Erro interceptado do C#', err);
         this.carregando = false;
 
         let erroObj = err.error;
         if (typeof erroObj === 'string') {
           try {
             erroObj = JSON.parse(erroObj);
-          } catch (e) {
-            console.error('Falha ao ler JSON', e);
+          } catch {
+            // Mantém o texto bruto caso não seja JSON
           }
         }
 
-        console.log('2. Pacote extraído:', erroObj);
-
         if (err.status === 401 && erroObj?.requiresMfa) {
-          console.log('3. MFA acionado! O campo vai aparecer na tela.');
           this.precisaMfa = true;
           this.erro = 'MFA exigido. Insira o código do seu Authenticator.';
         } else {
-          console.log('3. Bloqueio padrão (senha errada ou código MFA inválido).');
           this.erro = erroObj?.mensagem || 'Usuário, senha ou código inválidos.';
           this.precisaMfa = false;
         }

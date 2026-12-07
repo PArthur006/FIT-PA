@@ -14,11 +14,27 @@ export interface LoginCredentials {
 export interface LoginResponse {
   token: string;
   trustToken: string;
+  setupMfaRequired?: boolean;
+}
+
+export interface TokenClaimsUsuario {
+  id: number;
+  nome: string;
+  username: string;
+  email: string | null;
+}
+
+export interface RegistroPayload {
+  nome: string;
+  email: string;
+  password: string;
 }
 
 export interface PerfilUsuario {
   id: number;
   username: string;
+  nome?: string;
+  email?: string | null;
   isMfaEnabled: boolean;
 }
 
@@ -48,6 +64,14 @@ export class AuthService {
    */
   login(credenciais: LoginCredentials): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(`${this.apiUrl}/login`, credenciais);
+  }
+
+  /*
+   * Registro
+   * Cria uma nova conta de usuário na API.
+   */
+  registrar(dados: RegistroPayload): Observable<{ mensagem: string }> {
+    return this.http.post<{ mensagem: string }>(`${this.apiUrl}/registrar`, dados);
   }
 
   /*
@@ -87,6 +111,38 @@ export class AuthService {
    */
   estaLogado(): boolean {
     return this.obterToken() !== null;
+  }
+
+  /*
+   * Claims do JWT
+   * Decodifica o payload do token localmente (Nome e E-mail) sem depender de chamada à API.
+   */
+  obterDadosDoToken(): TokenClaimsUsuario | null {
+    const token = this.obterToken();
+    if (!token || !this.isBrowser) return null;
+
+    try {
+      const partes = token.split('.');
+      if (partes.length !== 3) return null;
+
+      const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split('')
+          .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+          .join('')
+      );
+      const claims = JSON.parse(jsonPayload);
+
+      const id = Number(claims['nameid'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ?? 0);
+      const nome = claims['unique_name'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] ?? '';
+      const email = claims['email'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] ?? null;
+      const username = claims['username'] ?? nome;
+
+      return { id, nome, username, email };
+    } catch {
+      return null;
+    }
   }
 
   /*
