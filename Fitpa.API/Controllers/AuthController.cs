@@ -26,34 +26,57 @@ namespace Fitpa.API.Controllers
 
         /*
          * Registro
-         * Verifica se o usuário já existe e cria a conta com a senha criptografada.
+         * Verifica se o e-mail/usuário já existe e cria a conta com a senha criptografada via BCrypt.
          */
         [HttpPost("registrar")]
-        public async Task<IActionResult> Registrar(RegistroDto request)
+        public async Task<IActionResult> Registrar([FromBody] RegistroDto request)
         {
-            if (await _context.Usuarios.AnyAsync(u => u.Username == request.Username))
-                return BadRequest("Usuário já existe.");
-            
+            var nome = request.Nome?.Trim() ?? string.Empty;
+            var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
+            var username = string.IsNullOrWhiteSpace(request.Username)
+                ? email
+                : request.Username.Trim();
+
+            if (string.IsNullOrWhiteSpace(nome) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(request.Password))
+                return BadRequest(new { mensagem = "Preencha nome, e-mail e senha." });
+
+            if (request.Password.Length < 6)
+                return BadRequest(new { mensagem = "A senha deve ter pelo menos 6 caracteres." });
+
+            var jaExiste = await _context.Usuarios.AnyAsync(u =>
+                (u.Email != null && u.Email.ToLower() == email) ||
+                u.Username.ToLower() == username.ToLower());
+
+            if (jaExiste)
+                return BadRequest(new { mensagem = "Já existe uma conta cadastrada com este e-mail ou usuário." });
+
             var usuario = new Usuario
             {
-            Username = request.Username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password)
+                Nome = nome,
+                Email = email,
+                Username = username,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password)
             };
 
             _context.Usuarios.Add(usuario);
             await _context.SaveChangesAsync();
 
-            return Ok(new {mensagem = "Usuário registrado com sucesso."});
+            return Ok(new { mensagem = "Conta criada com sucesso! Faça login para continuar." });
         }
 
         /*
          * Login
-         * Valida credenciais, verifica MFA quando necessário e retorna os tokens.
+         * Valida credenciais (por e-mail ou username), verifica MFA quando necessário e retorna os tokens.
          */
         [HttpPost("login")]
-        public async Task<IActionResult> Login(LoginDto request)
+        public async Task<IActionResult> Login([FromBody] LoginDto request)
         {
-            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Username == request.Username);
+            var identificador = request.Username?.Trim() ?? string.Empty;
+            var identificadorLower = identificador.ToLowerInvariant();
+
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u =>
+                u.Username.ToLower() == identificadorLower ||
+                (u.Email != null && u.Email.ToLower() == identificadorLower));
 
             if (usuario == null || !BCrypt.Net.BCrypt.Verify(request.Password, usuario.PasswordHash))
                 return Unauthorized(new { mensagem = "Usuário ou senha inválidos." });
@@ -64,7 +87,9 @@ namespace Fitpa.API.Controllers
                 isDispositivoConfiavel = IsTrustTokenValido(request.TrustToken, usuario.Username);
             }
 
-            if (usuario.IsMfaEnabled && !isDispositivoConfiavel)
+            bool setupMfaRequired = !usuario.IsMfaEnabled || string.IsNullOrEmpty(usuario.TotpSecret);
+
+            if (usuario.IsMfaEnabled && !string.IsNullOrEmpty(usuario.TotpSecret) && !isDispositivoConfiavel)
             {
                 if (string.IsNullOrEmpty(request.MfaCode))
                     return Unauthorized(new { requiresMfa = true, mensagem = "Código MFA obrigatório." });
@@ -92,7 +117,7 @@ namespace Fitpa.API.Controllers
             };
             var trustToken = tokenHandler.WriteToken(tokenHandler.CreateToken(trustTokenDescriptor));
 
-            return Ok(new { token, trustToken });
+            return Ok(new { token, trustToken, setupMfaRequired });
         }
 
         /*
@@ -101,11 +126,19 @@ namespace Fitpa.API.Controllers
          */
         private string CriarTokenJwt(Usuario usuario)
         {
+            var nomeExibicao = string.IsNullOrWhiteSpace(usuario.Nome) ? usuario.Username : usuario.Nome;
+
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, usuario.Id.ToString()),
-                new Claim(ClaimTypes.Name, usuario.Username)
+                new Claim(ClaimTypes.Name, nomeExibicao),
+                new Claim("username", usuario.Username)
             };
+
+            if (!string.IsNullOrWhiteSpace(usuario.Email))
+            {
+                claims.Add(new Claim(ClaimTypes.Email, usuario.Email));
+            }
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256Signature);
@@ -144,6 +177,8 @@ namespace Fitpa.API.Controllers
             {
                 id = usuario.Id,
                 username = usuario.Username,
+                nome = string.IsNullOrWhiteSpace(usuario.Nome) ? usuario.Username : usuario.Nome,
+                email = usuario.Email,
                 isMfaEnabled = usuario.IsMfaEnabled
             });
         }

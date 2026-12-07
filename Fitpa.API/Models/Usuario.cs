@@ -6,6 +6,8 @@ namespace Fitpa.API.Models
     {
         public int Id { get; set; }
         public string Username { get; set; } = string.Empty;
+        public string? Nome { get; set; }
+        public string? Email { get; set; }
         public string PasswordHash { get; set; } = string.Empty;
 
         // Campos para o MFA

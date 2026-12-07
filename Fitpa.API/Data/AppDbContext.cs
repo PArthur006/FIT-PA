@@ -30,6 +30,11 @@ namespace Fitpa.API.Data
         {
             base.OnModelCreating(modelBuilder);
             
+            modelBuilder.Entity<Usuario>()
+                .HasIndex(u => u.Email)
+                .IsUnique()
+                .HasFilter("\"Email\" IS NOT NULL");
+
             modelBuilder.Entity<Pesagem>()
                 .Property(p => p.Id)
                 .HasColumnName("ID");

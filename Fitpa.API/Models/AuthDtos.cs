@@ -6,7 +6,9 @@ namespace Fitpa.API.Models
      */
     public class RegistroDto
     {
-        public string Username { get; set; } = string.Empty;
+        public string Nome { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string? Username { get; set; }
         public string Password { get; set; } = string.Empty;
     }
 
@@ -17,7 +19,7 @@ namespace Fitpa.API.Models
     public class LoginDto
     {
         public string Username { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;       
+        public string Password { get; set; } = string.Empty;
         public string? MfaCode { get; set; }
         public string? TrustToken { get; set; }
     }
