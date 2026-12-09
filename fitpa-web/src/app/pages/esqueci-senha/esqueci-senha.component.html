@@ -1,0 +1,84 @@
+<div class="min-h-screen bg-ultra-dark flex items-center justify-center p-4">
+
+  <!-- Card de Recuperação -->
+  <div class="bg-ultra-card border border-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md">
+
+    <!-- Logo / Título -->
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-black text-white tracking-wider mb-1">
+        FIT<span class="text-ultra-purple">PA</span>
+      </h1>
+      <p class="text-gray-400 text-sm mt-1">Recuperação de Senha</p>
+    </div>
+
+    <!-- Alerta de Erro -->
+    @if (erro) {
+      <div class="mb-6 p-3 bg-red-900/20 border border-red-500/50 text-red-400 text-sm rounded-lg text-center font-medium">
+        {{ erro }}
+      </div>
+    }
+
+    @if (!solicitacaoEnviada) {
+      <form (ngSubmit)="recuperar()" #esqueciForm="ngForm" class="space-y-5">
+        <div>
+          <label class="block text-sm font-medium text-gray-400 mb-1">E-mail cadastrado</label>
+          <input
+            type="email"
+            name="email"
+            [(ngModel)]="email"
+            [disabled]="carregando"
+            autocomplete="email"
+            class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-600 disabled:opacity-50"
+            placeholder="seu@email.com"
+            required
+          />
+        </div>
+
+        <button
+          type="submit"
+          [disabled]="carregando"
+          class="w-full bg-ultra-purple text-white font-bold py-4 rounded-xl shadow-[0_0_15px_rgba(157,0,255,0.4)] hover:scale-[1.02] transition-transform disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed"
+        >
+          {{ carregando ? 'ENVIANDO...' : 'RECUPERAR' }}
+        </button>
+      </form>
+    } @else {
+      <!-- Caixa Simulada de E-mail -->
+      <div class="bg-ultra-dark border border-gray-800 rounded-xl p-5 text-center space-y-4">
+        <div class="w-12 h-12 mx-auto rounded-full bg-ultra-purple/15 text-ultra-purple flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </div>
+
+        <p class="text-sm text-gray-300">{{ mensagem }}</p>
+
+        @if (tokenRecebido) {
+          <div class="pt-3 border-t border-gray-800">
+            <p class="text-xs text-gray-500 mb-2">Simulação de caixa de entrada (válido por 15 min):</p>
+            <a
+              [routerLink]="['/redefinir-senha']"
+              [queryParams]="{ token: tokenRecebido }"
+              class="text-ultra-purple underline font-semibold text-sm hover:brightness-125 transition"
+            >
+              Clique aqui para redefinir (Simulação de E-mail)
+            </a>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Voltar para Login -->
+    <div class="mt-6 pt-5 border-t border-gray-800 text-center">
+      <a routerLink="/login" class="text-sm text-gray-400 hover:text-white transition">
+        ← Voltar para o Login
+      </a>
+      <div>
+        <span class="inline-block mt-4 text-[11px] font-mono text-gray-600">
+          FIT-PA {{ appVersion }}
+        </span>
+      </div>
+    </div>
+
+  </div>
+</div>

@@ -20,31 +20,95 @@
   </div>
 
   <!-- Card do Usuário -->
-  <div class="bg-ultra-card border border-gray-800 rounded-2xl p-5 mb-6 shadow-lg flex items-center justify-between gap-4">
-    <div class="flex items-center gap-4 min-w-0">
-      <div class="w-14 h-14 rounded-full bg-ultra-purple/20 border border-ultra-purple/50 flex items-center justify-center text-ultra-purple text-2xl font-bold uppercase shrink-0 shadow-[0_0_15px_rgba(157,0,255,0.25)]">
-        {{ (perfil?.nome || perfil?.username) ? (perfil!.nome || perfil!.username).charAt(0) : '?' }}
-      </div>
-      <div class="min-w-0">
-        <p class="text-xs uppercase tracking-wider text-gray-500 font-semibold">Conta conectada</p>
-        <h2 class="text-xl font-bold text-white truncate">
-          {{ carregandoPerfil ? 'Carregando...' : (perfil?.nome || perfil?.username || 'Usuário') }}
-        </h2>
-        <p *ngIf="perfil?.email" class="text-xs text-gray-400 truncate mt-0.5">{{ perfil!.email }}</p>
-      </div>
-    </div>
+  <div class="bg-ultra-card border border-gray-800 rounded-2xl p-5 mb-6 shadow-lg">
+    @if (!modoEdicao) {
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-14 h-14 rounded-full bg-ultra-purple/20 border border-ultra-purple/50 flex items-center justify-center text-ultra-purple text-2xl font-bold uppercase shrink-0 shadow-[0_0_15px_rgba(157,0,255,0.25)]">
+            {{ (perfil?.nome || perfil?.username) ? (perfil!.nome || perfil!.username).charAt(0) : '?' }}
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs uppercase tracking-wider text-gray-500 font-semibold">Conta conectada</p>
+            <div class="flex items-center gap-2">
+              <h2 class="text-xl font-bold text-white truncate">
+                {{ carregandoPerfil ? 'Carregando...' : (perfil?.nome || perfil?.username || 'Usuário') }}
+              </h2>
+              @if (perfil) {
+                <button
+                  (click)="iniciarEdicaoPerfil()"
+                  title="Editar nome e e-mail"
+                  class="p-1.5 rounded-lg bg-gray-800/80 text-ultra-purple hover:bg-gray-700 transition shrink-0"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  </svg>
+                </button>
+              }
+            </div>
+            <p *ngIf="perfil?.email" class="text-xs text-gray-400 truncate mt-0.5">{{ perfil!.email }}</p>
+          </div>
+        </div>
 
-    <span
-      *ngIf="perfil"
-      [ngClass]="
-        perfil.isMfaEnabled
-          ? 'bg-ultra-green/15 text-ultra-green border-ultra-green/40'
-          : 'bg-ultra-orange/15 text-ultra-orange border-ultra-orange/40'
-      "
-      class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border shrink-0"
-    >
-      {{ perfil.isMfaEnabled ? 'MFA Ativo' : 'MFA Inativo' }}
-    </span>
+        <span
+          *ngIf="perfil"
+          [ngClass]="
+            perfil.isMfaEnabled
+              ? 'bg-ultra-green/15 text-ultra-green border-ultra-green/40'
+              : 'bg-ultra-orange/15 text-ultra-orange border-ultra-orange/40'
+          "
+          class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border shrink-0"
+        >
+          {{ perfil.isMfaEnabled ? 'MFA Ativo' : 'MFA Inativo' }}
+        </span>
+      </div>
+    } @else {
+      <!-- Formulário Inline de Edição de Perfil -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-white">Editar Dados da Conta</h2>
+          <span class="text-[11px] uppercase tracking-wider text-ultra-purple font-semibold">Atualiza JWT</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">Nome</label>
+          <input
+            type="text"
+            [(ngModel)]="editNome"
+            [disabled]="salvandoPerfil"
+            placeholder="Seu nome"
+            class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition disabled:opacity-50"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">E-mail</label>
+          <input
+            type="email"
+            [(ngModel)]="editEmail"
+            [disabled]="salvandoPerfil"
+            placeholder="seu@email.com"
+            class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition disabled:opacity-50"
+          />
+        </div>
+
+        <div class="flex gap-3 pt-1">
+          <button
+            (click)="cancelarEdicaoPerfil()"
+            [disabled]="salvandoPerfil"
+            class="flex-1 py-3 rounded-xl bg-gray-800 text-gray-300 font-semibold hover:bg-gray-700 transition text-sm"
+          >
+            Cancelar
+          </button>
+          <button
+            (click)="salvarPerfil()"
+            [disabled]="salvandoPerfil"
+            class="flex-1 py-3 rounded-xl bg-ultra-green text-black font-bold hover:brightness-110 disabled:opacity-50 transition text-sm"
+          >
+            {{ salvandoPerfil ? 'Salvando...' : 'Salvar' }}
+          </button>
+        </div>
+      </div>
+    }
   </div>
 
   <!-- Governança de MFA (TOTP) -->

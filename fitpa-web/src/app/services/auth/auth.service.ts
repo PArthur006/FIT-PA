@@ -189,4 +189,28 @@ export class AuthService {
   ativarMfa(codigo: string): Observable<{ mensagem: string }> {
     return this.http.post<{ mensagem: string }>(`${this.apiUrl}/mfa/ativar`, { codigo });
   }
+
+  /*
+   * Atualizar Perfil
+   * Atualiza nome e e-mail do usuário e retorna um novo JWT com as Claims atualizadas.
+   */
+  atualizarPerfil(dados: { nome: string; email: string }): Observable<{ mensagem: string; token: string }> {
+    return this.http.put<{ mensagem: string; token: string }>(`${this.apiUrl}/perfil`, dados);
+  }
+
+  /*
+   * Esqueci Minha Senha
+   * Solicita geração de token de recuperação de senha (fluxo simulado).
+   */
+  esqueciSenha(email: string): Observable<{ mensagem: string; token?: string }> {
+    return this.http.post<{ mensagem: string; token?: string }>(`${this.apiUrl}/esqueci-senha`, { email });
+  }
+
+  /*
+   * Redefinir Senha
+   * Valida o token de recuperação e grava a nova senha.
+   */
+  redefinirSenha(token: string, novaSenha: string): Observable<{ mensagem: string }> {
+    return this.http.post<{ mensagem: string }>(`${this.apiUrl}/redefinir-senha`, { token, novaSenha });
+  }
 }

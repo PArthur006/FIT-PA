@@ -17,6 +17,12 @@ export class PerfilComponent implements OnInit {
   perfil: PerfilUsuario | null = null;
   carregandoPerfil: boolean = false;
 
+  // Edição de Perfil
+  modoEdicao: boolean = false;
+  salvandoPerfil: boolean = false;
+  editNome: string = '';
+  editEmail: string = '';
+
   // Fluxo de Setup do MFA
   gerandoMfa: boolean = false;
   ativandoMfa: boolean = false;
@@ -66,6 +72,76 @@ export class PerfilComponent implements OnInit {
         console.error('Erro ao carregar perfil:', err);
         this.mensagemErro = 'Não foi possível carregar os dados do perfil.';
         this.carregandoPerfil = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  iniciarEdicaoPerfil() {
+    if (!this.perfil) return;
+    this.editNome = this.perfil.nome || this.perfil.username || '';
+    this.editEmail = this.perfil.email || '';
+    this.modoEdicao = true;
+    this.mensagemErro = '';
+    this.mensagemSucesso = '';
+    this.cdr.detectChanges();
+  }
+
+  cancelarEdicaoPerfil() {
+    if (this.salvandoPerfil) return;
+    this.modoEdicao = false;
+    this.mensagemErro = '';
+    this.cdr.detectChanges();
+  }
+
+  salvarPerfil() {
+    const nome = this.editNome.trim();
+    const email = this.editEmail.trim().toLowerCase();
+
+    if (!nome || !email) {
+      this.mensagemErro = 'Preencha nome e e-mail.';
+      return;
+    }
+
+    const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    if (!emailValido) {
+      this.mensagemErro = 'Informe um endereço de e-mail válido.';
+      return;
+    }
+
+    this.salvandoPerfil = true;
+    this.mensagemErro = '';
+    this.mensagemSucesso = '';
+    this.cdr.detectChanges();
+
+    this.authService.atualizarPerfil({ nome, email }).subscribe({
+      next: (res) => {
+        this.salvandoPerfil = false;
+
+        if (res?.token) {
+          this.authService.salvarToken(res.token);
+          const dadosAtualizados = this.authService.obterDadosDoToken();
+          if (dadosAtualizados) {
+            this.perfil = {
+              id: dadosAtualizados.id,
+              username: dadosAtualizados.username,
+              nome: dadosAtualizados.nome,
+              email: dadosAtualizados.email,
+              isMfaEnabled: this.perfil?.isMfaEnabled ?? false,
+            };
+          }
+        }
+
+        this.modoEdicao = false;
+        this.mensagemSucesso = res?.mensagem || 'Perfil atualizado com sucesso!';
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao atualizar perfil:', err);
+        this.salvandoPerfil = false;
+        this.mensagemErro =
+          err?.error?.mensagem ||
+          (typeof err?.error === 'string' ? err.error : 'Não foi possível atualizar o perfil.');
         this.cdr.detectChanges();
       },
     });

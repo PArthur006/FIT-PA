@@ -22,7 +22,8 @@ export class App {
       filter(event => event instanceof NavigationEnd)
     ).subscribe((event: NavigationEnd) => {
       const url = event.urlAfterRedirects || event.url;
-      this.mostrarNavbar = !url.startsWith('/login') && !url.startsWith('/registrar');
+      const rotasPublicas = ['/login', '/registrar', '/esqueci-senha', '/redefinir-senha'];
+      this.mostrarNavbar = !rotasPublicas.some((rota) => url.startsWith(rota));
     });
   }
 }

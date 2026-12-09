@@ -46,7 +46,15 @@
 
       <!-- Senha -->
       <div>
-        <label class="block text-sm font-medium text-gray-400 mb-1">Senha</label>
+        <div class="flex items-center justify-between mb-1">
+          <label class="block text-sm font-medium text-gray-400">Senha</label>
+          <a
+            routerLink="/esqueci-senha"
+            class="text-xs font-medium text-ultra-purple hover:underline"
+          >
+            Esqueci minha senha
+          </a>
+        </div>
         <input
           type="password"
           name="password"
