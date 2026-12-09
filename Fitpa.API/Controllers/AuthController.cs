@@ -184,6 +184,106 @@ namespace Fitpa.API.Controllers
         }
 
         /*
+         * Edição de Perfil
+         * Atualiza Nome e E-mail do usuário autenticado e emite um novo JWT com as Claims atualizadas.
+         */
+        [Authorize]
+        [HttpPut("perfil")]
+        public async Task<IActionResult> AtualizarPerfil([FromBody] AtualizarPerfilDto request)
+        {
+            var claimId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (claimId == null) return Unauthorized();
+            var usuarioId = int.Parse(claimId);
+
+            var nome = request.Nome?.Trim() ?? string.Empty;
+            var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(nome) || string.IsNullOrWhiteSpace(email))
+                return BadRequest(new { mensagem = "Preencha nome e e-mail." });
+
+            var usuario = await _context.Usuarios.FindAsync(usuarioId);
+            if (usuario == null) return NotFound(new { mensagem = "Usuário não encontrado." });
+
+            var emailEmUso = await _context.Usuarios.AnyAsync(u =>
+                u.Id != usuarioId &&
+                ((u.Email != null && u.Email.ToLower() == email) || u.Username.ToLower() == email));
+
+            if (emailEmUso)
+                return BadRequest(new { mensagem = "E-mail já em uso." });
+
+            usuario.Nome = nome;
+            usuario.Email = email;
+            await _context.SaveChangesAsync();
+
+            var novoToken = CriarTokenJwt(usuario);
+
+            return Ok(new
+            {
+                mensagem = "Perfil atualizado com sucesso!",
+                token = novoToken
+            });
+        }
+
+        /*
+         * Esqueci Minha Senha (Fluxo Simulado)
+         * Gera token temporário de 15 minutos e retorna na resposta para simulação de e-mail.
+         */
+        [HttpPost("esqueci-senha")]
+        public async Task<IActionResult> EsqueciSenha([FromBody] EsqueciSenhaDto request)
+        {
+            var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(email))
+                return BadRequest(new { mensagem = "Informe o e-mail cadastrado." });
+
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u =>
+                (u.Email != null && u.Email.ToLower() == email) ||
+                u.Username.ToLower() == email);
+
+            if (usuario == null)
+            {
+                // Retorna 200 OK mesmo quando não encontra para não vazar e-mails cadastrados
+                return Ok(new { mensagem = "Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação." });
+            }
+
+            usuario.ResetSenhaToken = Guid.NewGuid().ToString("N");
+            usuario.ResetSenhaExpiracao = DateTime.UtcNow.AddMinutes(15);
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                mensagem = "Link de recuperação gerado com sucesso.",
+                token = usuario.ResetSenhaToken
+            });
+        }
+
+        /*
+         * Redefinir Senha
+         * Valida o token e expiração, aplica hash BCrypt na nova senha e invalida o token.
+         */
+        [HttpPost("redefinir-senha")]
+        public async Task<IActionResult> RedefinirSenha([FromBody] RedefinirSenhaDto request)
+        {
+            var token = request.Token?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(request.NovaSenha))
+                return BadRequest(new { mensagem = "Token e nova senha são obrigatórios." });
+
+            if (request.NovaSenha.Length < 6)
+                return BadRequest(new { mensagem = "A nova senha deve ter pelo menos 6 caracteres." });
+
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.ResetSenhaToken == token);
+
+            if (usuario == null || usuario.ResetSenhaExpiracao == null || usuario.ResetSenhaExpiracao < DateTime.UtcNow)
+                return BadRequest(new { mensagem = "Token inválido ou expirado." });
+
+            usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NovaSenha);
+            usuario.ResetSenhaToken = null;
+            usuario.ResetSenhaExpiracao = null;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { mensagem = "Senha redefinida com sucesso! Faça login com sua nova senha." });
+        }
+
+        /*
          * Gerar MFA
          * Cria a chave secreta, salva no banco e devolve a URI do QR Code.
          */

@@ -226,6 +226,12 @@ namespace Fitpa.API.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("ResetSenhaExpiracao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResetSenhaToken")
+                        .HasColumnType("text");
+
                     b.Property<string>("TotpSecret")
                         .HasColumnType("text");
 
@@ -234,6 +240,10 @@ namespace Fitpa.API.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasFilter("\"Email\" IS NOT NULL");
 
                     b.ToTable("Usuarios");
                 });
