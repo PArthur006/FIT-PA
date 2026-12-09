@@ -6,7 +6,7 @@
   body {
     @apply bg-ultra-dark text-gray-200 antialiased;
   }
-  
+
   ::-webkit-scrollbar {
     width: 6px;
   }
@@ -16,5 +16,16 @@
   ::-webkit-scrollbar-thumb {
     background: #2a2a2a;
     border-radius: 10px;
+  }
+}
+
+@layer utilities {
+  .hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

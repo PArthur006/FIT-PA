@@ -43,8 +43,25 @@ export interface TreinoResponseDto {
 @Injectable({ providedIn: 'root' })
 export class TreinoService {
   private apiUrl = `${environment.apiUrl}/Treinos`;
+  private dataTreinoSelecionada: string = this.obterHojeIso();
 
   constructor(private http: HttpClient) {}
+
+  obterHojeIso(data: Date = new Date()): string {
+    const offset = data.getTimezoneOffset();
+    const dataLocal = new Date(data.getTime() - offset * 60 * 1000);
+    return dataLocal.toISOString().split('T')[0];
+  }
+
+  obterDataSelecionada(): string {
+    return this.dataTreinoSelecionada || this.obterHojeIso();
+  }
+
+  definirDataSelecionada(dataIso: string): void {
+    if (dataIso) {
+      this.dataTreinoSelecionada = dataIso;
+    }
+  }
 
   obterTreinoPorData(data: string): Observable<TreinoResponseDto | null> {
     return this.http.get<TreinoResponseDto | null>(`${this.apiUrl}/data/${data}`);

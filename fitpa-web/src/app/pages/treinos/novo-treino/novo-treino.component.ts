@@ -5,6 +5,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ExercicioService, Exercicio } from '../../../services/exercicio.service';
 import { TreinoService, TreinoCreateDto, TreinoResponseDto } from '../../../services/treino.service';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
+import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
+import { HomeCalendarComponent } from '../../../components/home-calendar/home-calendar.component';
 
 interface SerieUI {
   repeticoes: number;
@@ -22,7 +24,7 @@ interface ExercicioTreinoUI {
 @Component({
   selector: 'app-novo-treino',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HomeCalendarComponent],
   templateUrl: './novo-treino.component.html',
 })
 export class NovoTreinoComponent implements OnInit {
@@ -44,7 +46,11 @@ export class NovoTreinoComponent implements OnInit {
   treinoIdAtual: number | null = null;
   exerciciosExecutados: ExercicioTreinoUI[] = [];
   private backupExerciciosAntesEdicao: ExercicioTreinoUI[] = [];
-  dataTreino: string = this.obterDataAtualFormatada();
+  dataTreino: string = '';
+
+  // Métricas para o Calendário Expansível
+  metricas: MetricasHistoricoResponse | null = null;
+  carregandoMetricas: boolean = false;
 
   // Estados de carregamento, CRUD e modo leitura
   carregandoTreino: boolean = false;
@@ -66,11 +72,14 @@ export class NovoTreinoComponent implements OnInit {
     private exercicioService: ExercicioService,
     private treinoService: TreinoService,
     private rotinaService: RotinaService,
+    private metricaService: MetricaService,
     private route: ActivatedRoute,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
     private cdr: ChangeDetectorRef
   ) {
+    this.dataTreino = this.treinoService.obterDataSelecionada();
+
     const nav = this.router.getCurrentNavigation();
     const stateRotina = nav?.extras.state?.['rotinaBase'] as RotinaResponseDto | undefined;
     if (stateRotina) {
@@ -97,8 +106,21 @@ export class NovoTreinoComponent implements OnInit {
       : 'Registrando para data futura';
   }
 
+  get tituloDataCabecalho(): string {
+    if (!this.dataTreino || this.dataTreino === this.obterDataAtualFormatada()) {
+      return 'Treino de Hoje';
+    }
+    const partes = this.dataTreino.split('-');
+    if (partes.length === 3) {
+      return `Treino de ${partes[2]}/${partes[1]}`;
+    }
+    return 'Treino do Dia';
+  }
+
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
+      this.carregarMetricas();
+
       this.exercicioService.obterGruposMusculares().subscribe({
         next: (grupos) => {
           this.gruposMusculares = grupos;
@@ -207,6 +229,7 @@ export class NovoTreinoComponent implements OnInit {
       }
 
       this.dataTreino = dados.dataTreino || this.obterDataAtualFormatada();
+      this.treinoService.definirDataSelecionada(this.dataTreino);
       this.rotinaOrigemNome = dados.rotinaOrigemNome || '';
       this.exerciciosExecutados = dados.exerciciosExecutados;
       this.treinoIdAtual = dados.treinoIdAtual ?? null;
@@ -290,6 +313,30 @@ export class NovoTreinoComponent implements OnInit {
           nivel: isCardio ? (ex.nivel ?? null) : null,
         };
       });
+  }
+
+  carregarMetricas() {
+    this.carregandoMetricas = true;
+
+    this.metricaService.obterHistorico(112).subscribe({
+      next: (dados) => {
+        this.metricas = dados;
+        this.carregandoMetricas = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao carregar métricas do calendário:', err);
+        this.carregandoMetricas = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  aoSelecionarDataCalendario(novaDataIso: string) {
+    if (!novaDataIso || novaDataIso === this.dataTreino) return;
+    this.dataTreino = novaDataIso;
+    this.treinoService.definirDataSelecionada(novaDataIso);
+    this.aoMudarData();
   }
 
   aoMudarData() {
@@ -412,6 +459,7 @@ export class NovoTreinoComponent implements OnInit {
         this.exerciciosExecutados = [];
         this.rotinaOrigemNome = '';
         this.mensagemSucesso = 'Treino excluído com sucesso!';
+        this.carregarMetricas();
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -543,6 +591,7 @@ export class NovoTreinoComponent implements OnInit {
         this.modoEdicaoTreino = false;
         this.limparRascunho();
         this.mensagemSucesso = res.mensagem || 'Treino salvo com sucesso!';
+        this.carregarMetricas();
         this.cdr.detectChanges();
       },
       error: (err) => {

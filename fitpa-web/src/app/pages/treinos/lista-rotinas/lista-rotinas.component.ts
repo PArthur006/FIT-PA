@@ -2,6 +2,7 @@ import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angu
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
+import { TreinoService } from '../../../services/treino.service';
 
 @Component({
   selector: 'app-lista-rotinas',
@@ -20,10 +21,25 @@ export class ListaRotinasComponent implements OnInit {
 
   constructor(
     private rotinaService: RotinaService,
+    private treinoService: TreinoService,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
     private cdr: ChangeDetectorRef
   ) {}
+
+  get dataSelecionadaIso(): string {
+    return this.treinoService.obterDataSelecionada();
+  }
+
+  get isDataDiferenteDeHoje(): boolean {
+    return this.dataSelecionadaIso !== this.treinoService.obterHojeIso();
+  }
+
+  get dataSelecionadaFormatada(): string {
+    const partes = this.dataSelecionadaIso.split('-');
+    if (partes.length !== 3) return this.dataSelecionadaIso;
+    return `${partes[2]}/${partes[1]}/${partes[0]}`;
+  }
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
