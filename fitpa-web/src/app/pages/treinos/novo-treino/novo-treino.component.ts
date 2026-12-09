@@ -1,4 +1,4 @@
-import { Component, OnInit, PLATFORM_ID, Inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, PLATFORM_ID, Inject, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -26,6 +26,10 @@ interface ExercicioTreinoUI {
   templateUrl: './novo-treino.component.html',
 })
 export class NovoTreinoComponent implements OnInit {
+  private readonly CHAVE_RASCUNHO = 'fitpa_treino_rascunho';
+  private toastTimeout: ReturnType<typeof setTimeout> | null = null;
+  toastRascunho: string = '';
+
   catalogoCompleto: Exercicio[] = [];
   exerciciosFiltrados: Exercicio[] = [];
   termoPesquisa: string = '';
@@ -118,14 +122,15 @@ export class NovoTreinoComponent implements OnInit {
         },
       });
 
-      // Se veio de uma Rotina via History State, popula imediatamente!
+      // 1. Prioridade: Rotina vinda via History State ("Iniciar Treino")
       if (this.rotinaImportada && this.rotinaImportada.exercicios?.length > 0) {
         this.preencherComRotina(this.rotinaImportada);
+        this.salvarRascunho();
         this.cdr.detectChanges();
         return;
       }
 
-      // Fallback se recarregou a página com ?rotinaId= na URL
+      // 2. Fallback de URL com ?rotinaId=
       const rotinaIdParam = this.route.snapshot.queryParamMap.get('rotinaId');
       if (rotinaIdParam) {
         const rotinaId = Number(rotinaIdParam);
@@ -135,8 +140,99 @@ export class NovoTreinoComponent implements OnInit {
         }
       }
 
+      // 3. Restauração automática de rascunho salvo no localStorage
+      if (this.restaurarRascunho()) {
+        this.cdr.detectChanges();
+        return;
+      }
+
+      // 4. Fluxo padrão: busca treino salvo para a data atual
       this.carregarTreinoPorData();
     }
+  }
+
+  // --- Salvamento Automático Local (Rascunho PWA) ---
+  @HostListener('window:visibilitychange')
+  aoMudarVisibilidadePagina() {
+    if (isPlatformBrowser(this.platformId) && document.visibilityState === 'hidden') {
+      this.salvarRascunho();
+    }
+  }
+
+  @HostListener('window:pagehide')
+  aoOcultarPagina() {
+    this.salvarRascunho();
+  }
+
+  salvarRascunho(): void {
+    if (!isPlatformBrowser(this.platformId) || this.emModoSomenteLeitura) return;
+
+    if (this.exerciciosExecutados.length === 0) {
+      this.limparRascunho();
+      return;
+    }
+
+    const rascunho = {
+      dataTreino: this.dataTreino,
+      rotinaOrigemNome: this.rotinaOrigemNome,
+      exerciciosExecutados: this.exerciciosExecutados,
+      treinoIdAtual: this.treinoIdAtual,
+      modoEdicaoTreino: this.modoEdicaoTreino,
+    };
+
+    try {
+      localStorage.setItem(this.CHAVE_RASCUNHO, JSON.stringify(rascunho));
+    } catch (err) {
+      console.error('Erro ao salvar rascunho no localStorage:', err);
+    }
+  }
+
+  limparRascunho(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      localStorage.removeItem(this.CHAVE_RASCUNHO);
+    }
+  }
+
+  private restaurarRascunho(): boolean {
+    if (!isPlatformBrowser(this.platformId)) return false;
+
+    const rascunhoSalvo = localStorage.getItem(this.CHAVE_RASCUNHO);
+    if (!rascunhoSalvo) return false;
+
+    try {
+      const dados = JSON.parse(rascunhoSalvo);
+      if (!Array.isArray(dados?.exerciciosExecutados) || dados.exerciciosExecutados.length === 0) {
+        this.limparRascunho();
+        return false;
+      }
+
+      this.dataTreino = dados.dataTreino || this.obterDataAtualFormatada();
+      this.rotinaOrigemNome = dados.rotinaOrigemNome || '';
+      this.exerciciosExecutados = dados.exerciciosExecutados;
+      this.treinoIdAtual = dados.treinoIdAtual ?? null;
+      this.modoEdicaoTreino = Boolean(dados.modoEdicaoTreino);
+      this.treinoConcluido = Boolean(dados.modoEdicaoTreino);
+
+      this.exibirToastRascunho('Rascunho recuperado!');
+      return true;
+    } catch (err) {
+      console.error('Erro ao restaurar rascunho:', err);
+      this.limparRascunho();
+      return false;
+    }
+  }
+
+  private exibirToastRascunho(mensagem: string) {
+    if (this.toastTimeout) {
+      clearTimeout(this.toastTimeout);
+    }
+    this.toastRascunho = mensagem;
+    this.cdr.detectChanges();
+
+    this.toastTimeout = setTimeout(() => {
+      this.toastRascunho = '';
+      this.cdr.detectChanges();
+    }, 3500);
   }
 
   private obterDataAtualFormatada(): string {
@@ -152,6 +248,7 @@ export class NovoTreinoComponent implements OnInit {
         this.carregandoTreino = false;
         this.rotinaImportada = rotina;
         this.preencherComRotina(rotina);
+        this.salvarRascunho();
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -204,6 +301,7 @@ export class NovoTreinoComponent implements OnInit {
     // não sobrescreve a tela com GET ao trocar a data do calendário.
     const temExerciciosPendentes = !this.treinoConcluido && this.exerciciosExecutados.length > 0;
     if (temExerciciosPendentes || this.modoEdicaoTreino) {
+      this.salvarRascunho();
       this.cdr.detectChanges();
       return;
     }
@@ -284,6 +382,7 @@ export class NovoTreinoComponent implements OnInit {
     }
     this.modoEdicaoTreino = false;
     this.mensagemErro = '';
+    this.limparRascunho();
     this.cdr.detectChanges();
   }
 
@@ -365,6 +464,7 @@ export class NovoTreinoComponent implements OnInit {
         };
 
     this.exerciciosExecutados.push(novoExercicio);
+    this.salvarRascunho();
     this.fecharModalBusca();
 
     // Para Musculação, já abre o modal de edição de séries/cargas;
@@ -385,24 +485,28 @@ export class NovoTreinoComponent implements OnInit {
     this.isModalEdicaoAberto = false;
     this.exercicioAtualEdicao = null;
     this.indexEdicaoAtual = -1;
+    this.salvarRascunho();
   }
 
   // --- Lógica de Edição de Séries (Dentro do Modal) ---
   adicionarSerie() {
     if (this.exercicioAtualEdicao) {
       this.exercicioAtualEdicao.series.push({ repeticoes: 10, peso: 0 });
+      this.salvarRascunho();
     }
   }
 
   removerSerie(indexSerie: number) {
     if (this.exercicioAtualEdicao) {
       this.exercicioAtualEdicao.series.splice(indexSerie, 1);
+      this.salvarRascunho();
     }
   }
 
   removerExercicioDoTreino(index: number) {
     if (this.emModoSomenteLeitura) return;
     this.exerciciosExecutados.splice(index, 1);
+    this.salvarRascunho();
   }
 
   // --- Salvamento (POST ou PUT) ---
@@ -437,6 +541,7 @@ export class NovoTreinoComponent implements OnInit {
         this.treinoIdAtual = res.treinoId ?? this.treinoIdAtual;
         this.treinoConcluido = true;
         this.modoEdicaoTreino = false;
+        this.limparRascunho();
         this.mensagemSucesso = res.mensagem || 'Treino salvo com sucesso!';
         this.cdr.detectChanges();
       },

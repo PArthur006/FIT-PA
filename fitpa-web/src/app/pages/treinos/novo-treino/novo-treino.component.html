@@ -1,5 +1,15 @@
 <div class="max-w-3xl mx-auto p-4 lg:p-6 mb-28">
 
+  <!-- Toast Amigável de Rascunho Recuperado -->
+  @if (toastRascunho) {
+    <div class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-md bg-ultra-purple text-white font-bold px-4 py-3 rounded-xl shadow-[0_0_20px_rgba(157,0,255,0.45)] flex items-center gap-2.5">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+      </svg>
+      <span class="text-sm">{{ toastRascunho }}</span>
+    </div>
+  }
+
   <!-- Header do Treino -->
   <div class="mb-6">
     <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
@@ -159,6 +169,7 @@
                 min="0"
                 placeholder="Min"
                 [(ngModel)]="item.duracaoMinutos"
+                (ngModelChange)="salvarRascunho()"
                 class="w-full bg-ultra-dark text-white px-2 py-2.5 rounded-lg border border-gray-700 text-center font-semibold focus:outline-none focus:border-ultra-purple"
               >
             </div>
@@ -170,6 +181,7 @@
                 step="0.1"
                 placeholder="Km"
                 [(ngModel)]="item.distanciaKm"
+                (ngModelChange)="salvarRascunho()"
                 class="w-full bg-ultra-dark text-white px-2 py-2.5 rounded-lg border border-gray-700 text-center font-semibold focus:outline-none focus:border-ultra-purple"
               >
             </div>
@@ -180,6 +192,7 @@
                 min="0"
                 placeholder="Nível"
                 [(ngModel)]="item.nivel"
+                (ngModelChange)="salvarRascunho()"
                 class="w-full bg-ultra-dark text-white px-2 py-2.5 rounded-lg border border-gray-700 text-center font-semibold focus:outline-none focus:border-ultra-purple"
               >
             </div>
@@ -344,6 +357,7 @@
               type="number"
               min="1"
               [(ngModel)]="serie.repeticoes"
+              (ngModelChange)="salvarRascunho()"
               class="w-full bg-ultra-dark text-white px-2 py-3 rounded-lg border border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
             >
           </div>
@@ -355,6 +369,7 @@
               min="0"
               step="0.5"
               [(ngModel)]="serie.peso"
+              (ngModelChange)="salvarRascunho()"
               class="w-full bg-ultra-dark text-white px-2 py-3 rounded-lg border border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
             >
           </div>
