@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: 'class',
   content: [
     "./src/**/*.{html,ts}",
   ],
@@ -7,11 +8,11 @@ module.exports = {
     extend: {
       colors: {
         ultra: {
-          dark: '#0A0A0A',     // Fundo principal da tela
-          card: '#141414',     // Fundo dos cartões/modal
-          purple: '#9d00ff',   // Roxo neon
-          orange: '#ff6b00',   // Laranja estímulo
-          green: '#00e676'     // Verde sucesso
+          dark: '#0A0A0A',
+          card: '#141414',
+          purple: '#9d00ff',
+          orange: '#ff6b00',
+          green: '#00e676',
         }
       }
     },

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterOutlet, RouterLink, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { NetworkErrorService } from './services/network-error.service';
+import { ThemeService } from './services/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -16,8 +17,10 @@ export class App {
 
   constructor(
     private router: Router,
-    public networkErrorService: NetworkErrorService
+    public networkErrorService: NetworkErrorService,
+    private themeService: ThemeService
   ) {
+
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe((event: NavigationEnd) => {

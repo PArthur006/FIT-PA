@@ -2,7 +2,7 @@
 
   <!-- Alerta de Erro -->
   @if (erro) {
-    <div class="p-4 bg-red-500/10 border border-red-500/50 text-red-400 rounded-xl text-sm">
+    <div class="p-4 bg-red-500/10 border border-red-500/50 text-red-600 dark:text-red-400 rounded-xl text-sm">
       {{ erro }}
     </div>
   }
@@ -10,32 +10,31 @@
   <!-- ================================================= -->
   <!-- CARD 1: PROGRESSÃO DE CARGA POR EXERCÍCIO & PR    -->
   <!-- ================================================= -->
-  <div class="bg-ultra-card border border-gray-800 rounded-2xl p-5 shadow-lg">
+  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-lg">
     <div class="mb-4">
-      <h2 class="text-lg font-bold text-white">Progressão de Carga & PR</h2>
-      <p class="text-xs text-gray-400 mt-0.5">
+      <h2 class="text-lg font-bold text-gray-900 dark:text-white">Progressão de Carga & PR</h2>
+      <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
         Carga máxima levantada por sessão (ignora séries de aquecimento).
       </p>
     </div>
 
     @if (carregandoExercicios) {
-      <div class="h-12 bg-ultra-dark rounded-xl animate-pulse mb-4"></div>
+      <div class="h-12 bg-gray-200 dark:bg-ultra-dark rounded-xl animate-pulse mb-4"></div>
     } @else if (exerciciosPraticados.length === 0) {
-      <div class="bg-ultra-dark/60 border border-dashed border-gray-800 rounded-xl p-6 text-center">
-        <p class="text-sm text-gray-400">Nenhum exercício de musculação registrado ainda.</p>
+      <div class="bg-gray-50 dark:bg-ultra-dark/60 border border-dashed border-gray-300 dark:border-gray-800 rounded-xl p-6 text-center">
+        <p class="text-sm text-gray-600 dark:text-gray-400">Nenhum exercício de musculação registrado ainda.</p>
         <p class="text-xs text-gray-500 mt-1">Finalize treinos com cargas para acompanhar sua evolução e PRs.</p>
       </div>
     } @else {
       <!-- Seletor de Exercício -->
       <div class="mb-5">
-        <label class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
           Selecione o Exercício
         </label>
         <select
           [(ngModel)]="exercicioSelecionadoId"
           (ngModelChange)="aoTrocarExercicio()"
-          style="color-scheme: dark;"
-          class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition font-medium"
+          class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition font-medium"
         >
           @for (ex of exerciciosPraticados; track ex.exercicioId) {
             <option [ngValue]="ex.exercicioId">
@@ -49,13 +48,13 @@
       @if (progressao) {
         <div class="grid grid-cols-3 gap-2.5 mb-5">
           <!-- PR Histórico -->
-          <div class="bg-ultra-dark border border-ultra-orange/30 rounded-xl p-3">
+          <div class="bg-gray-50 dark:bg-ultra-dark border border-ultra-orange/30 rounded-xl p-3">
             <span class="block text-[10px] font-bold uppercase tracking-wider text-ultra-orange">
               PR Recorde
             </span>
             <div class="mt-1 flex items-baseline gap-1">
-              <span class="text-xl font-black text-white">{{ progressao.prHistoricoKg }}</span>
-              <span class="text-[11px] text-gray-400">kg</span>
+              <span class="text-xl font-black text-gray-900 dark:text-white">{{ progressao.prHistoricoKg }}</span>
+              <span class="text-[11px] text-gray-500 dark:text-gray-400">kg</span>
             </div>
             <span class="block text-[10px] text-gray-500 mt-0.5 truncate">
               {{ formatarDataBr(progressao.dataPrHistorico) || '--' }}
@@ -63,13 +62,13 @@
           </div>
 
           <!-- Última Carga Máxima -->
-          <div class="bg-ultra-dark border border-gray-800 rounded-xl p-3">
+          <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-3">
             <span class="block text-[10px] font-semibold uppercase tracking-wider text-gray-500">
               Último PR
             </span>
             <div class="mt-1 flex items-baseline gap-1">
               <span class="text-xl font-bold text-ultra-purple">{{ progressao.ultimoPesoMaximoKg }}</span>
-              <span class="text-[11px] text-gray-400">kg</span>
+              <span class="text-[11px] text-gray-500 dark:text-gray-400">kg</span>
             </div>
             <span class="block text-[10px] text-gray-500 mt-0.5">
               {{ progressao.totalSessoes }} {{ progressao.totalSessoes === 1 ? 'sessão' : 'sessões' }}
@@ -77,13 +76,13 @@
           </div>
 
           <!-- Última Tonagem do Exercício -->
-          <div class="bg-ultra-dark border border-gray-800 rounded-xl p-3">
+          <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-3">
             <span class="block text-[10px] font-semibold uppercase tracking-wider text-gray-500">
               Tonagem
             </span>
             <div class="mt-1 flex items-baseline gap-1">
-              <span class="text-xl font-bold text-ultra-green">{{ progressao.ultimaTonagemKg | number: '1.0-0' }}</span>
-              <span class="text-[11px] text-gray-400">kg</span>
+              <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.ultimaTonagemKg | number: '1.0-0' }}</span>
+              <span class="text-[11px] text-gray-500 dark:text-gray-400">kg</span>
             </div>
             <span class="block text-[10px] text-gray-500 mt-0.5">Última sessão</span>
           </div>
@@ -92,7 +91,7 @@
 
       <!-- Gráfico de Linha: Carga Máxima (PR do dia) -->
       @if (carregandoProgressao) {
-        <div class="h-56 bg-ultra-dark rounded-xl animate-pulse"></div>
+        <div class="h-56 bg-gray-200 dark:bg-ultra-dark rounded-xl animate-pulse"></div>
       } @else if (progressao && progressao.pontos.length > 0) {
         <div class="relative h-56 w-full">
           <canvas #graficoExercicioCanvas></canvas>
@@ -104,26 +103,26 @@
   <!-- ================================================= -->
   <!-- CARD 2: TONAGEM TOTAL DO TREINO POR DIA           -->
   <!-- ================================================= -->
-  <div class="bg-ultra-card border border-gray-800 rounded-2xl p-5 shadow-lg">
+  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-lg">
     <div class="flex items-start justify-between gap-3 mb-4">
       <div>
-        <h2 class="text-lg font-bold text-white">Tonagem Total por Treino</h2>
-        <p class="text-xs text-gray-400 mt-0.5">
+        <h2 class="text-lg font-bold text-gray-900 dark:text-white">Tonagem Total por Treino</h2>
+        <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
           Volume total levantado no dia (Séries × Repetições × Carga).
         </p>
       </div>
       @if (historico && historico.volumeMesKg > 0) {
-        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-ultra-green/15 text-ultra-green border border-ultra-green/30 shrink-0">
+        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-ultra-green/15 text-emerald-700 dark:text-ultra-green border border-ultra-green/30 shrink-0">
           Mês: {{ historico.volumeMesKg | number: '1.0-0' }} kg
         </span>
       }
     </div>
 
     @if (carregandoHistorico) {
-      <div class="h-56 bg-ultra-dark rounded-xl animate-pulse"></div>
+      <div class="h-56 bg-gray-200 dark:bg-ultra-dark rounded-xl animate-pulse"></div>
     } @else if (diasComTonagem.length === 0) {
-      <div class="h-40 bg-ultra-dark/60 border border-dashed border-gray-800 rounded-xl flex flex-col items-center justify-center text-center p-4">
-        <p class="text-sm text-gray-400">Sem volume de carga registrado nos últimos 90 dias.</p>
+      <div class="h-40 bg-gray-50 dark:bg-ultra-dark/60 border border-dashed border-gray-300 dark:border-gray-800 rounded-xl flex flex-col items-center justify-center text-center p-4">
+        <p class="text-sm text-gray-600 dark:text-gray-400">Sem volume de carga registrado nos últimos 90 dias.</p>
       </div>
     } @else {
       <div class="relative h-56 w-full">
@@ -135,10 +134,10 @@
   <!-- ================================================= -->
   <!-- CARD 3: EXPORTAÇÃO DE RELATÓRIOS (CSV)            -->
   <!-- ================================================= -->
-  <div class="bg-ultra-card border border-gray-800 rounded-2xl p-5 shadow-lg">
+  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-lg">
     <div class="mb-4">
-      <h2 class="text-lg font-bold text-white">Exportar Dados (CSV)</h2>
-      <p class="text-xs text-gray-400 mt-0.5">
+      <h2 class="text-lg font-bold text-gray-900 dark:text-white">Exportar Dados (CSV)</h2>
+      <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
         Baixe seus relatórios prontos para Excel / Google Sheets (delimitados por ponto e vírgula).
       </p>
     </div>
@@ -148,7 +147,7 @@
         type="button"
         (click)="exportarTreinosCsv()"
         [disabled]="exportandoTreinos"
-        class="w-full py-3.5 px-4 rounded-xl bg-ultra-dark border border-gray-700 hover:border-ultra-purple text-white font-bold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
+        class="w-full py-3.5 px-4 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-gray-300 dark:border-gray-700 hover:border-ultra-purple text-gray-900 dark:text-white font-bold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
       >
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-ultra-purple shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -160,9 +159,9 @@
         type="button"
         (click)="exportarPrsCsv()"
         [disabled]="exportandoPrs"
-        class="w-full py-3.5 px-4 rounded-xl bg-ultra-dark border border-gray-700 hover:border-ultra-green text-white font-bold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
+        class="w-full py-3.5 px-4 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-gray-300 dark:border-gray-700 hover:border-ultra-green text-gray-900 dark:text-white font-bold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-ultra-green shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-600 dark:text-ultra-green shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
         {{ exportandoPrs ? 'Exportando...' : 'Exportar PRs e Progressão' }}

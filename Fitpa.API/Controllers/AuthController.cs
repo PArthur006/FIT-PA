@@ -117,7 +117,9 @@ namespace Fitpa.API.Controllers
             };
             var trustToken = tokenHandler.WriteToken(tokenHandler.CreateToken(trustTokenDescriptor));
 
-            return Ok(new { token, trustToken, setupMfaRequired });
+            var temaPreferido = NormalizarTema(usuario.TemaPreferido);
+
+            return Ok(new { token, trustToken, setupMfaRequired, temaPreferido });
         }
 
         /*
@@ -179,8 +181,48 @@ namespace Fitpa.API.Controllers
                 username = usuario.Username,
                 nome = string.IsNullOrWhiteSpace(usuario.Nome) ? usuario.Username : usuario.Nome,
                 email = usuario.Email,
-                isMfaEnabled = usuario.IsMfaEnabled
+                isMfaEnabled = usuario.IsMfaEnabled,
+                temaPreferido = NormalizarTema(usuario.TemaPreferido)
             });
+        }
+
+        /*
+         * Preferência de Tema (System / Dark / Light)
+         * Persiste o tema escolhido pelo usuário no banco para sincronização entre dispositivos.
+         */
+        [Authorize]
+        [HttpPut("tema")]
+        public async Task<IActionResult> AtualizarTema([FromBody] AtualizarTemaDto request)
+        {
+            var claimId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (claimId == null) return Unauthorized();
+            var usuarioId = int.Parse(claimId);
+
+            var temaNormalizado = request.Tema?.Trim().ToLowerInvariant();
+            if (temaNormalizado != "dark" && temaNormalizado != "light" && temaNormalizado != "system")
+                return BadRequest(new { mensagem = "Tema inválido. Use 'system', 'dark' ou 'light'." });
+
+            var usuario = await _context.Usuarios.FindAsync(usuarioId);
+            if (usuario == null) return NotFound(new { mensagem = "Usuário não encontrado." });
+
+            usuario.TemaPreferido = temaNormalizado;
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                temaPreferido = usuario.TemaPreferido,
+                mensagem = "Preferência de tema atualizada."
+            });
+        }
+
+        private static string NormalizarTema(string? tema)
+        {
+            return tema?.Trim().ToLowerInvariant() switch
+            {
+                "light" => "light",
+                "dark" => "dark",
+                _ => "system"
+            };
         }
 
         /*

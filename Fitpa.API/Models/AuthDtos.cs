@@ -61,4 +61,13 @@ namespace Fitpa.API.Models
         public string Nome { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
     }
+
+    /*
+     * Preferência de Tema
+     * Transporta a escolha visual do usuário ("dark" ou "light").
+     */
+    public class AtualizarTemaDto
+    {
+        public string Tema { get; set; } = "dark";
+    }
 }

@@ -205,7 +205,7 @@ export class HomeCalendarComponent implements OnInit, OnChanges {
   obterClasseBotaoSemana(celula: CelulaCalendario): string {
     const selecionado = this.dataSelecionada === celula.dataIso;
     const baseRing = selecionado
-      ? ' ring-2 ring-white ring-offset-2 ring-offset-ultra-card'
+      ? ' ring-2 ring-gray-900 dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-ultra-card'
       : celula.hoje
         ? ' ring-1 ring-ultra-purple/70'
         : '';
@@ -215,25 +215,25 @@ export class HomeCalendarComponent implements OnInit, OnChanges {
     }
 
     if (celula.futuro) {
-      return `bg-ultra-dark/60 border-gray-800 text-gray-400 hover:border-gray-600${baseRing}`;
+      return `bg-gray-100 dark:bg-ultra-dark/60 border-gray-200 dark:border-gray-800 text-gray-400 hover:border-gray-400 dark:hover:border-gray-600${baseRing}`;
     }
 
-    return `bg-ultra-dark border-gray-700 text-gray-300 hover:border-gray-500${baseRing}`;
+    return `bg-gray-100 dark:bg-ultra-dark border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500${baseRing}`;
   }
 
   obterClasseCorGrade(celula: CelulaCalendario): string {
     const selecionadoRing =
       this.dataSelecionada === celula.dataIso
-        ? ' ring-2 ring-white ring-offset-1 ring-offset-ultra-card'
+        ? ' ring-2 ring-gray-900 dark:ring-white ring-offset-1 ring-offset-white dark:ring-offset-ultra-card'
         : celula.hoje
-          ? ' ring-1 ring-gray-400'
+          ? ' ring-1 ring-gray-500 dark:ring-gray-400'
           : '';
 
     switch (celula.nivel) {
       case 0:
         return celula.futuro
-          ? `bg-ultra-dark/40 border-gray-800/60 hover:border-gray-600${selecionadoRing}`
-          : `bg-ultra-dark border-gray-800 hover:border-gray-600${selecionadoRing}`;
+          ? `bg-gray-100 dark:bg-ultra-dark/40 border-gray-200 dark:border-gray-800/60 hover:border-gray-400 dark:hover:border-gray-600${selecionadoRing}`
+          : `bg-gray-200 dark:bg-ultra-dark border-gray-300 dark:border-gray-800 hover:border-gray-400 dark:hover:border-gray-600${selecionadoRing}`;
       case 1:
         return `bg-ultra-purple/35 border-ultra-purple/50 hover:border-ultra-purple${selecionadoRing}`;
       case 2:

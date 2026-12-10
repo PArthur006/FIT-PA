@@ -232,6 +232,10 @@ namespace Fitpa.API.Migrations
                     b.Property<string>("ResetSenhaToken")
                         .HasColumnType("text");
 
+                    b.Property<string>("TemaPreferido")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("TotpSecret")
                         .HasColumnType("text");
 

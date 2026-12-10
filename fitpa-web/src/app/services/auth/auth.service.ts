@@ -15,6 +15,7 @@ export interface LoginResponse {
   token: string;
   trustToken: string;
   setupMfaRequired?: boolean;
+  temaPreferido?: 'dark' | 'light' | 'system';
 }
 
 export interface TokenClaimsUsuario {
@@ -36,6 +37,7 @@ export interface PerfilUsuario {
   nome?: string;
   email?: string | null;
   isMfaEnabled: boolean;
+  temaPreferido?: 'dark' | 'light' | 'system';
 }
 
 export interface MfaGerarResponse {
@@ -210,7 +212,19 @@ export class AuthService {
    * Redefinir Senha
    * Valida o token de recuperação e grava a nova senha.
    */
+  /*
+   * Redefinir Senha
+   * Valida o token de recuperação e grava a nova senha.
+   */
   redefinirSenha(token: string, novaSenha: string): Observable<{ mensagem: string }> {
     return this.http.post<{ mensagem: string }>(`${this.apiUrl}/redefinir-senha`, { token, novaSenha });
+  }
+
+  /*
+   * Preferência de Tema
+   * Persiste a escolha de tema (Sistema, Dark ou Light) no banco de dados.
+   */
+  atualizarTema(tema: 'dark' | 'light' | 'system'): Observable<{ temaPreferido: 'dark' | 'light' | 'system'; mensagem: string }> {
+    return this.http.put<{ temaPreferido: 'dark' | 'light' | 'system'; mensagem: string }>(`${this.apiUrl}/tema`, { tema });
   }
 }

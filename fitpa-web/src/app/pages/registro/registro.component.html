@@ -1,20 +1,20 @@
-<div class="min-h-screen bg-ultra-dark flex items-center justify-center p-4">
+<div class="min-h-screen bg-gray-100 dark:bg-ultra-dark flex items-center justify-center p-4 transition-colors duration-200">
 
   <!-- Card de Registro -->
-  <div class="bg-ultra-card border border-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md">
+  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md">
 
     <!-- Logo / Título -->
     <div class="text-center mb-8">
-      <h1 class="text-4xl font-black text-white tracking-wider mb-1">
+      <h1 class="text-4xl font-black text-gray-900 dark:text-white tracking-wider mb-1">
         FIT<span class="text-ultra-purple">PA</span>
       </h1>
-      <p class="text-gray-400 text-sm mt-1">Criar Nova Conta</p>
+      <p class="text-gray-600 dark:text-gray-400 text-sm mt-1">Criar Nova Conta</p>
     </div>
 
     <!-- Alerta de Erro -->
     <div
       *ngIf="erro"
-      class="mb-6 p-3 bg-red-900/20 border border-red-500/50 text-red-400 text-sm rounded-lg text-center font-medium"
+      class="mb-6 p-3 bg-red-500/10 dark:bg-red-900/20 border border-red-500/50 text-red-600 dark:text-red-400 text-sm rounded-lg text-center font-medium"
     >
       {{ erro }}
     </div>
@@ -23,13 +23,13 @@
 
       <!-- Nome -->
       <div>
-        <label class="block text-sm font-medium text-gray-400 mb-1">Nome</label>
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Nome</label>
         <input
           type="text"
           name="nome"
           [(ngModel)]="formulario.nome"
           [disabled]="carregando"
-          class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-600 disabled:opacity-50"
+          class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
           placeholder="Seu nome"
           required
         />
@@ -37,14 +37,14 @@
 
       <!-- E-mail -->
       <div>
-        <label class="block text-sm font-medium text-gray-400 mb-1">E-mail</label>
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">E-mail</label>
         <input
           type="email"
           name="email"
           [(ngModel)]="formulario.email"
           [disabled]="carregando"
           autocomplete="email"
-          class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-600 disabled:opacity-50"
+          class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
           placeholder="seu@email.com"
           required
         />
@@ -52,14 +52,14 @@
 
       <!-- Senha -->
       <div>
-        <label class="block text-sm font-medium text-gray-400 mb-1">Senha</label>
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Senha</label>
         <input
           type="password"
           name="password"
           [(ngModel)]="formulario.password"
           [disabled]="carregando"
           autocomplete="new-password"
-          class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-600 disabled:opacity-50"
+          class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
           placeholder="Mínimo 6 caracteres"
           required
         />
@@ -67,14 +67,14 @@
 
       <!-- Confirmação de Senha -->
       <div>
-        <label class="block text-sm font-medium text-gray-400 mb-1">Confirmar Senha</label>
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Confirmar Senha</label>
         <input
           type="password"
           name="confirmacaoSenha"
           [(ngModel)]="formulario.confirmacaoSenha"
           [disabled]="carregando"
           autocomplete="new-password"
-          class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-600 disabled:opacity-50"
+          class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
           placeholder="Repita sua senha"
           required
         />
@@ -92,14 +92,14 @@
     </form>
 
     <!-- Voltar para Login -->
-    <div class="mt-6 pt-5 border-t border-gray-800 text-center">
-      <p class="text-sm text-gray-400">
+    <div class="mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 text-center">
+      <p class="text-sm text-gray-600 dark:text-gray-400">
         Já tem uma conta?
         <a routerLink="/login" class="text-ultra-purple font-semibold hover:underline ml-1">
           Entrar
         </a>
       </p>
-      <span class="inline-block mt-4 text-[11px] font-mono text-gray-600">
+      <span class="inline-block mt-4 text-[11px] font-mono text-gray-500 dark:text-gray-600">
         FIT-PA {{ appVersion }}
       </span>
     </div>

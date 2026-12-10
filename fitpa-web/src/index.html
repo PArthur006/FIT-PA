@@ -13,8 +13,24 @@
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192x192.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem('fitpa_theme_preference') || localStorage.getItem('fitpa_tema') || 'system';
+        var isDark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var root = document.documentElement;
+        if (isDark) {
+          root.classList.add('dark');
+        } else {
+          root.classList.remove('dark');
+        }
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', isDark ? '#0A0A0A' : '#F3F4F6');
+      } catch (e) {}
+    })();
+  </script>
 </head>
-<body class="bg-ultra-dark">
+<body class="bg-gray-100 text-gray-900 dark:bg-ultra-dark dark:text-gray-200">
   <app-root></app-root>
   <noscript>Por favor, habilite o JavaScript para continuar usando o FIT-PA.</noscript>
 </body>

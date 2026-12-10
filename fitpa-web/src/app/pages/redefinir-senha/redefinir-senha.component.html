@@ -1,26 +1,26 @@
-<div class="min-h-screen bg-ultra-dark flex items-center justify-center p-4">
+<div class="min-h-screen bg-gray-100 dark:bg-ultra-dark flex items-center justify-center p-4 transition-colors duration-200">
 
   <!-- Card de Redefinição -->
-  <div class="bg-ultra-card border border-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md">
+  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md">
 
     <!-- Logo / Título -->
     <div class="text-center mb-8">
-      <h1 class="text-4xl font-black text-white tracking-wider mb-1">
+      <h1 class="text-4xl font-black text-gray-900 dark:text-white tracking-wider mb-1">
         FIT<span class="text-ultra-purple">PA</span>
       </h1>
-      <p class="text-gray-400 text-sm mt-1">Definir Nova Senha</p>
+      <p class="text-gray-600 dark:text-gray-400 text-sm mt-1">Definir Nova Senha</p>
     </div>
 
     <!-- Alerta de Sucesso -->
     @if (sucesso) {
-      <div class="mb-6 p-4 bg-ultra-green/10 border border-ultra-green text-ultra-green text-sm rounded-xl text-center font-semibold">
+      <div class="mb-6 p-4 bg-ultra-green/10 border border-ultra-green text-emerald-700 dark:text-ultra-green text-sm rounded-xl text-center font-semibold">
         {{ sucesso }}
       </div>
     }
 
     <!-- Alerta de Erro -->
     @if (erro) {
-      <div class="mb-6 p-3 bg-red-900/20 border border-red-500/50 text-red-400 text-sm rounded-lg text-center font-medium">
+      <div class="mb-6 p-3 bg-red-500/10 dark:bg-red-900/20 border border-red-500/50 text-red-600 dark:text-red-400 text-sm rounded-lg text-center font-medium">
         {{ erro }}
       </div>
     }
@@ -28,28 +28,28 @@
     @if (!sucesso) {
       <form (ngSubmit)="redefinir()" #redefinirForm="ngForm" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-400 mb-1">Nova Senha</label>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Nova Senha</label>
           <input
             type="password"
             name="novaSenha"
             [(ngModel)]="novaSenha"
             [disabled]="carregando || !token"
             autocomplete="new-password"
-            class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-600 disabled:opacity-50"
+            class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
             placeholder="Mínimo 6 caracteres"
             required
           />
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-400 mb-1">Confirmar Nova Senha</label>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Confirmar Nova Senha</label>
           <input
             type="password"
             name="confirmarNovaSenha"
             [(ngModel)]="confirmarNovaSenha"
             [disabled]="carregando || !token"
             autocomplete="new-password"
-            class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-600 disabled:opacity-50"
+            class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
             placeholder="Repita a nova senha"
             required
           />
@@ -66,12 +66,12 @@
     }
 
     <!-- Voltar para Login -->
-    <div class="mt-6 pt-5 border-t border-gray-800 text-center">
-      <a routerLink="/login" class="text-sm text-gray-400 hover:text-white transition">
+    <div class="mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 text-center">
+      <a routerLink="/login" class="text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition">
         ← Voltar para o Login
       </a>
       <div>
-        <span class="inline-block mt-4 text-[11px] font-mono text-gray-600">
+        <span class="inline-block mt-4 text-[11px] font-mono text-gray-500 dark:text-gray-600">
           FIT-PA {{ appVersion }}
         </span>
       </div>

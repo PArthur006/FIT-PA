@@ -18,6 +18,9 @@ namespace Fitpa.API.Models
         public string? ResetSenhaToken { get; set; }
         public DateTime? ResetSenhaExpiracao { get; set; }
 
+        // Preferência de Tema ("system", "dark" ou "light")
+        public string TemaPreferido { get; set; } = "system";
+
         // Relação 1:N com as pesagens
         [JsonIgnore] // Evita referência circular durante a serialização
         public ICollection<Pesagem> Pesagens { get; set; } = new List<Pesagem>();

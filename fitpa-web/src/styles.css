@@ -2,9 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
 @layer base {
   body {
-    @apply bg-ultra-dark text-gray-200 antialiased;
+    @apply bg-gray-100 text-gray-900 dark:bg-ultra-dark dark:text-gray-200 antialiased transition-colors duration-200;
   }
 
   ::-webkit-scrollbar {
@@ -14,8 +22,11 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #2a2a2a;
+    background: #cbd5e1;
     border-radius: 10px;
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background: #2a2a2a;
   }
 }
 

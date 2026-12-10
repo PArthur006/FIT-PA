@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth/auth.service';
+import { ThemeService } from '../../services/theme.service';
 import { APP_VERSION } from '../../core/app-version';
 
 @Component({
@@ -23,6 +24,7 @@ export class LoginComponent {
 
   constructor(
     private authService: AuthService,
+    private themeService: ThemeService,
     private router: Router,
     private cdr: ChangeDetectorRef,
     @Inject(PLATFORM_ID) private platformId: Object
@@ -64,6 +66,9 @@ export class LoginComponent {
         this.authService.salvarToken(res.token);
         if (res.trustToken) {
           this.authService.salvarTrustToken(res.trustToken);
+        }
+        if (res.temaPreferido) {
+          this.themeService.aplicarTemaLocal(res.temaPreferido);
         }
 
         this.carregando = false;

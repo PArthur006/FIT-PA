@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import QRCode from 'qrcode';
 import { AuthService, PerfilUsuario } from '../../services/auth/auth.service';
+import { ThemeService, ThemePreference } from '../../services/theme.service';
 import { AnalyticsTreinosComponent } from '../../components/analytics-treinos/analytics-treinos.component';
 import { APP_VERSION } from '../../core/app-version';
 
@@ -39,6 +40,7 @@ export class PerfilComponent implements OnInit {
 
   constructor(
     private authService: AuthService,
+    public themeService: ThemeService,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
     private cdr: ChangeDetectorRef
@@ -67,6 +69,9 @@ export class PerfilComponent implements OnInit {
     this.authService.obterPerfil().subscribe({
       next: (dados) => {
         this.perfil = dados;
+        if (dados.temaPreferido) {
+          this.themeService.aplicarTemaLocal(dados.temaPreferido);
+        }
         this.carregandoPerfil = false;
         this.cdr.detectChanges();
       },
@@ -230,6 +235,11 @@ export class PerfilComponent implements OnInit {
         this.cdr.detectChanges();
       }, 2000);
     });
+  }
+
+  selecionarTema(tema: ThemePreference) {
+    this.themeService.setTema(tema);
+    this.cdr.detectChanges();
   }
 
   logout() {

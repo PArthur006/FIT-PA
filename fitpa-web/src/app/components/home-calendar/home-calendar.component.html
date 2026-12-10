@@ -1,11 +1,11 @@
-<div class="bg-ultra-card border border-gray-800 rounded-2xl p-4 shadow-lg mb-5">
+<div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-4 shadow-lg mb-5">
 
   <!-- Topo: Texto Dinâmico + Sequência + Voltar para Hoje -->
   <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
     <div>
-      <p class="text-xs text-gray-400 font-medium">
+      <p class="text-xs text-gray-600 dark:text-gray-400 font-medium">
         Não quebre a corrente — faltam
-        <span class="text-white font-bold">{{ semanasRestantes }}</span>
+        <span class="text-gray-900 dark:text-white font-bold">{{ semanasRestantes }}</span>
         {{ semanasRestantes === 1 ? 'semana' : 'semanas' }} no ano
       </p>
     </div>
@@ -15,7 +15,7 @@
         <button
           type="button"
           (click)="voltarParaHoje()"
-          class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-gray-800 text-gray-200 hover:bg-gray-700 transition"
+          class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-700 transition"
         >
           Ir para Hoje
         </button>
@@ -55,30 +55,30 @@
   <!-- ================================================= -->
   <div
     class="overflow-hidden transition-all duration-300 ease-in-out"
-    [ngClass]="expandido ? 'max-h-[520px] opacity-100 mt-4 pt-4 border-t border-gray-800' : 'max-h-0 opacity-0 mt-0 pt-0 border-t-0'"
+    [ngClass]="expandido ? 'max-h-[520px] opacity-100 mt-4 pt-4 border-t border-gray-200 dark:border-gray-800' : 'max-h-0 opacity-0 mt-0 pt-0 border-t-0'"
   >
     <!-- KPIs Rápidos -->
     @if (metricas) {
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-        <div class="bg-ultra-dark border border-gray-800 rounded-xl p-2.5">
+        <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-2.5">
           <span class="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Sequência</span>
           <span class="text-base font-bold text-ultra-orange">{{ metricas.sequenciaAtualDias }} dias</span>
           <span class="block text-[10px] text-gray-500">Recorde: {{ metricas.maiorSequenciaDias }}d</span>
         </div>
 
-        <div class="bg-ultra-dark border border-gray-800 rounded-xl p-2.5">
+        <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-2.5">
           <span class="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Na Semana</span>
-          <span class="text-base font-bold text-white">{{ metricas.treinosNaSemana }}</span>
+          <span class="text-base font-bold text-gray-900 dark:text-white">{{ metricas.treinosNaSemana }}</span>
           <span class="block text-[10px] text-gray-500">{{ formatarVolume(metricas.volumeSemanaKg) }}</span>
         </div>
 
-        <div class="bg-ultra-dark border border-gray-800 rounded-xl p-2.5">
+        <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-2.5">
           <span class="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold">No Mês</span>
-          <span class="text-base font-bold text-white">{{ metricas.treinosNoMes }}</span>
+          <span class="text-base font-bold text-gray-900 dark:text-white">{{ metricas.treinosNoMes }}</span>
           <span class="block text-[10px] text-gray-500">{{ formatarVolume(metricas.volumeMesKg) }}</span>
         </div>
 
-        <div class="bg-ultra-dark border border-gray-800 rounded-xl p-2.5">
+        <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-2.5">
           <span class="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Total</span>
           <span class="text-base font-bold text-ultra-purple">{{ metricas.totalTreinos }}</span>
           <span class="block text-[10px] text-gray-500">{{ formatarVolume(metricas.volumeTotalHistoricoKg) }}</span>
@@ -132,22 +132,22 @@
       </div>
 
       <!-- Detalhes do Dia Selecionado + Legenda -->
-      <div class="mt-2 pt-2.5 border-t border-gray-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="mt-2 pt-2.5 border-t border-gray-200 dark:border-gray-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         @if (celulaSelecionada) {
-          <div class="text-xs text-gray-300 flex flex-wrap items-center gap-1.5">
-            <span class="font-bold text-white">{{ celulaSelecionada.dataFormatada }}</span>
-            <span class="text-gray-600">•</span>
+          <div class="text-xs text-gray-700 dark:text-gray-300 flex flex-wrap items-center gap-1.5">
+            <span class="font-bold text-gray-900 dark:text-white">{{ celulaSelecionada.dataFormatada }}</span>
+            <span class="text-gray-400 dark:text-gray-600">•</span>
             @if (celulaSelecionada.quantidadeTreinos > 0) {
               <span class="text-ultra-purple font-semibold">
                 {{ celulaSelecionada.quantidadeTreinos }} {{ celulaSelecionada.quantidadeTreinos === 1 ? 'treino' : 'treinos' }}
               </span>
               @if (celulaSelecionada.volumeTotalKg > 0) {
-                <span class="text-gray-600">•</span>
-                <span class="text-ultra-green font-semibold">{{ celulaSelecionada.volumeTotalKg | number: '1.0-0' }} kg</span>
+                <span class="text-gray-400 dark:text-gray-600">•</span>
+                <span class="text-emerald-600 dark:text-ultra-green font-semibold">{{ celulaSelecionada.volumeTotalKg | number: '1.0-0' }} kg</span>
               }
               @if (celulaSelecionada.minutosCardio > 0) {
-                <span class="text-gray-600">•</span>
-                <span class="text-cyan-400 font-semibold">{{ celulaSelecionada.minutosCardio }} min cardio</span>
+                <span class="text-gray-400 dark:text-gray-600">•</span>
+                <span class="text-cyan-600 dark:text-cyan-400 font-semibold">{{ celulaSelecionada.minutosCardio }} min cardio</span>
               }
             } @else {
               <span class="text-gray-500">
@@ -159,7 +159,7 @@
 
         <div class="flex items-center gap-1.5 text-[10px] text-gray-500 shrink-0 self-end sm:self-auto">
           <span>Menos</span>
-          <span class="w-3 h-3 rounded-[3px] bg-ultra-dark border border-gray-800"></span>
+          <span class="w-3 h-3 rounded-[3px] bg-gray-200 dark:bg-ultra-dark border border-gray-300 dark:border-gray-800"></span>
           <span class="w-3 h-3 rounded-[3px] bg-ultra-purple/35 border border-ultra-purple/50"></span>
           <span class="w-3 h-3 rounded-[3px] bg-ultra-purple/60 border border-ultra-purple/75"></span>
           <span class="w-3 h-3 rounded-[3px] bg-ultra-purple/85 border border-ultra-purple"></span>
@@ -177,7 +177,7 @@
       (click)="alternarExpansao()"
       [attr.aria-expanded]="expandido"
       [title]="expandido ? 'Recolher calendário completo' : 'Expandir calendário completo'"
-      class="w-full py-1 flex items-center justify-center gap-1.5 text-gray-400 hover:text-ultra-purple transition rounded-lg hover:bg-ultra-dark/50"
+      class="w-full py-1 flex items-center justify-center gap-1.5 text-gray-500 dark:text-gray-400 hover:text-ultra-purple transition rounded-lg hover:bg-gray-100 dark:hover:bg-ultra-dark/50"
     >
       <span class="text-[10px] font-semibold uppercase tracking-wider">
         {{ expandido ? 'Recolher histórico' : 'Ver consistência completa' }}
