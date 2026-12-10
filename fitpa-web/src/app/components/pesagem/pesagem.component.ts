@@ -13,6 +13,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Chart, registerables } from 'chart.js';
 import { PesagemService } from '../../services/pesagem.service';
+import { MetricaService } from '../../services/metrica.service';
 import { Pesagem } from '../../models/pesagem.model';
 
 Chart.register(...registerables);
@@ -44,6 +45,8 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
   dataPesoAtual: string = '';
   variacaoTotal: number | null = null;
   temDadosNoPeriodo: boolean = false;
+  exportandoCsv: boolean = false;
+  erroExportacao: string = '';
 
   private chart: Chart | null = null;
   private viewInicializada: boolean = false;
@@ -51,10 +54,34 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
 
   constructor(
     private pesagemService: PesagemService,
+    private metricaService: MetricaService,
     @Inject(PLATFORM_ID) platformId: Object,
     private cdr: ChangeDetectorRef
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
+  }
+
+  exportarHistoricoPesagem(): void {
+    if (!this.isBrowser || this.exportandoCsv) return;
+
+    this.exportandoCsv = true;
+    this.erroExportacao = '';
+    this.cdr.detectChanges();
+
+    this.metricaService.exportarPesagemCsv().subscribe({
+      next: (blob) => {
+        const hoje = this.obterDataAtualFormatada();
+        this.metricaService.baixarArquivo(blob, `fitpa-pesagem-${hoje}.csv`);
+        this.exportandoCsv = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao exportar histórico de pesagem:', err);
+        this.erroExportacao = 'Não foi possível exportar o histórico de pesagem. Verifique se a API está atualizada.';
+        this.exportandoCsv = false;
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   /*

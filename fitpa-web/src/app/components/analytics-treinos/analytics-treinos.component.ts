@@ -38,6 +38,8 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
   carregandoExercicios = false;
   carregandoProgressao = false;
   carregandoHistorico = false;
+  exportandoTreinos = false;
+  exportandoPrs = false;
   erro = '';
 
   private chartExercicio: Chart | null = null;
@@ -143,6 +145,52 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
       error: (err) => {
         console.error('Erro ao carregar histórico de tonagem:', err);
         this.carregandoHistorico = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  exportarTreinosCsv(): void {
+    if (!this.isBrowser || this.exportandoTreinos) return;
+
+    this.exportandoTreinos = true;
+    this.erro = '';
+    this.cdr.detectChanges();
+
+    this.metricaService.exportarTreinosCsv().subscribe({
+      next: (blob) => {
+        const hoje = new Date().toISOString().slice(0, 10);
+        this.metricaService.baixarArquivo(blob, `fitpa-treinos-${hoje}.csv`);
+        this.exportandoTreinos = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao exportar histórico de treinos:', err);
+        this.erro = 'Não foi possível exportar o histórico de treinos.';
+        this.exportandoTreinos = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  exportarPrsCsv(): void {
+    if (!this.isBrowser || this.exportandoPrs) return;
+
+    this.exportandoPrs = true;
+    this.erro = '';
+    this.cdr.detectChanges();
+
+    this.metricaService.exportarPrsCsv().subscribe({
+      next: (blob) => {
+        const hoje = new Date().toISOString().slice(0, 10);
+        this.metricaService.baixarArquivo(blob, `fitpa-prs-progressao-${hoje}.csv`);
+        this.exportandoPrs = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao exportar PRs e progressão:', err);
+        this.erro = 'Não foi possível exportar o relatório de PRs e progressão.';
+        this.exportandoPrs = false;
         this.cdr.detectChanges();
       },
     });
