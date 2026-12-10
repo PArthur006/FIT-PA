@@ -1,4 +1,4 @@
-import { Component, OnInit, PLATFORM_ID, Inject, ChangeDetectorRef, HostListener } from '@angular/core';
+import { Component, OnInit, PLATFORM_ID, Inject, ChangeDetectorRef, HostListener, ViewChild } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -12,6 +12,7 @@ import {
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
 import { HomeCalendarComponent } from '../../../components/home-calendar/home-calendar.component';
+import { RestTimerComponent } from '../../../components/rest-timer/rest-timer.component';
 
 interface SerieUI {
   repeticoes: number;
@@ -29,10 +30,12 @@ interface ExercicioTreinoUI {
 @Component({
   selector: 'app-novo-treino',
   standalone: true,
-  imports: [CommonModule, FormsModule, HomeCalendarComponent],
+  imports: [CommonModule, FormsModule, HomeCalendarComponent, RestTimerComponent],
   templateUrl: './novo-treino.component.html',
 })
 export class NovoTreinoComponent implements OnInit {
+  @ViewChild(RestTimerComponent) restTimer?: RestTimerComponent;
+
   private readonly CHAVE_RASCUNHO = 'fitpa_treino_rascunho';
   private toastTimeout: ReturnType<typeof setTimeout> | null = null;
   toastRascunho: string = '';
@@ -412,6 +415,10 @@ export class NovoTreinoComponent implements OnInit {
   alternarInfoModal() {
     this.infoHistoricoModalAberta = !this.infoHistoricoModalAberta;
     this.cdr.detectChanges();
+  }
+
+  iniciarDescansoRapido(segundos?: number, abrirPainel: boolean = false) {
+    this.restTimer?.iniciarDescanso(segundos, abrirPainel);
   }
 
   aoSelecionarDataCalendario(novaDataIso: string) {

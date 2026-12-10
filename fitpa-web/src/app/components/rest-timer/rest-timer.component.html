@@ -1,0 +1,251 @@
+<!-- ================================================= -->
+<!-- BOTÃO / PILL FLUTUANTE DO CRONÔMETRO DE DESCANSO  -->
+<!-- ================================================= -->
+<div class="fixed right-4 bottom-36 lg:bottom-6 z-50 flex items-center gap-2">
+  @if (rodando || pausado) {
+    <div
+      class="flex items-center gap-1.5 bg-white dark:bg-ultra-card border-2 rounded-full pl-3.5 pr-1.5 py-1.5 shadow-2xl transition-all"
+      [ngClass]="
+        rodando
+          ? 'border-ultra-purple shadow-[0_0_18px_rgba(157,0,255,0.45)]'
+          : 'border-ultra-orange shadow-[0_0_14px_rgba(255,107,0,0.35)]'
+      "
+    >
+      <button
+        type="button"
+        (click)="abrirSheet()"
+        class="flex items-center gap-2 pr-1"
+        title="Abrir cronômetro de descanso"
+      >
+        <span
+          class="w-2 h-2 rounded-full"
+          [ngClass]="rodando ? 'bg-ultra-purple animate-pulse' : 'bg-ultra-orange'"
+        ></span>
+        <span class="font-mono tabular-nums font-black text-base text-gray-900 dark:text-white tracking-tight">
+          {{ tempoFormatado }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        (click)="alternarPlayPause()"
+        [title]="rodando ? 'Pausar descanso' : 'Retomar descanso'"
+        class="w-8 h-8 rounded-full flex items-center justify-center text-white transition"
+        [ngClass]="rodando ? 'bg-ultra-orange hover:brightness-110' : 'bg-ultra-purple hover:brightness-110'"
+      >
+        @if (rodando) {
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+          </svg>
+        } @else {
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+          </svg>
+        }
+      </button>
+    </div>
+  } @else if (concluido) {
+    <button
+      type="button"
+      (click)="abrirSheet()"
+      class="flex items-center gap-2 bg-ultra-green text-black font-bold px-4 py-2.5 rounded-full shadow-[0_0_20px_rgba(0,230,118,0.55)] animate-bounce"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+      </svg>
+      <span class="text-xs uppercase tracking-wider">Descanso OK!</span>
+    </button>
+  } @else {
+    <button
+      type="button"
+      (click)="abrirSheet()"
+      title="Abrir cronômetro de descanso"
+      class="flex items-center gap-2 bg-white dark:bg-ultra-card border border-gray-300 dark:border-gray-700 hover:border-ultra-purple text-gray-900 dark:text-white px-3.5 py-2.5 rounded-full shadow-xl transition-all active:scale-95"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-ultra-purple" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span class="text-xs font-bold">{{ tempoPadraoSegundos }}s</span>
+    </button>
+  }
+</div>
+
+<!-- ================================================= -->
+<!-- BOTTOM SHEET DO CRONÔMETRO (BACKDROP BLUR)        -->
+<!-- ================================================= -->
+@if (sheetAberto) {
+  <div
+    class="fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+    (click)="fecharSheet()"
+  >
+    <div
+      class="bg-white dark:bg-ultra-card w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-gray-200 dark:border-gray-800 shadow-2xl p-6 space-y-5"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Handle Mobile + Cabeçalho -->
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-ultra-purple">
+            Cronômetro de Descanso
+          </span>
+          <h3 class="text-lg font-bold text-gray-900 dark:text-white">
+            {{ concluido ? 'Tempo esgotado!' : rodando ? 'Descansando...' : pausado ? 'Pausado' : 'Pronto para iniciar' }}
+          </h3>
+        </div>
+
+        <button
+          type="button"
+          (click)="fecharSheet()"
+          class="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Mostrador Circular SVG -->
+      <div class="flex flex-col items-center justify-center py-2">
+        <div class="relative w-40 h-40 flex items-center justify-center">
+          <svg class="w-40 h-40 -rotate-90" viewBox="0 0 120 120">
+            <!-- Trilha de fundo -->
+            <circle
+              cx="60"
+              cy="60"
+              r="54"
+              fill="none"
+              stroke-width="8"
+              class="stroke-gray-200 dark:stroke-gray-800"
+            />
+            <!-- Progresso -->
+            <circle
+              cx="60"
+              cy="60"
+              r="54"
+              fill="none"
+              stroke-width="8"
+              stroke-linecap="round"
+              [attr.stroke-dasharray]="circunferencia"
+              [attr.stroke-dashoffset]="strokeDashoffset"
+              class="transition-all duration-200"
+              [ngClass]="
+                concluido
+                  ? 'stroke-ultra-green'
+                  : pausado
+                    ? 'stroke-ultra-orange'
+                    : 'stroke-ultra-purple'
+              "
+            />
+          </svg>
+
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span
+              class="font-mono tabular-nums text-4xl font-black tracking-tight"
+              [ngClass]="concluido ? 'text-emerald-600 dark:text-ultra-green' : 'text-gray-900 dark:text-white'"
+            >
+              {{ tempoFormatado }}
+            </span>
+            <span class="text-[11px] font-semibold text-gray-500 uppercase mt-0.5">
+              Meta: {{ duracaoTotalSegundos }}s
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Presets Rápidos -->
+      <div>
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-2">
+          Tempo de descanso
+        </p>
+        <div class="grid grid-cols-5 gap-1.5">
+          @for (preset of presets; track preset.segundos) {
+            <button
+              type="button"
+              (click)="selecionarPreset(preset.segundos)"
+              [ngClass]="
+                tempoPadraoSegundos === preset.segundos
+                  ? 'bg-ultra-purple text-white border-ultra-purple shadow-[0_0_10px_rgba(157,0,255,0.35)]'
+                  : 'bg-gray-100 dark:bg-ultra-dark text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-800 hover:border-ultra-purple/60'
+              "
+              class="py-2 rounded-xl text-xs font-bold border transition"
+            >
+              {{ preset.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Ajustes Rápidos (-15s / +15s) + Controles Principais -->
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="ajustarTempo(-15)"
+          class="px-3.5 py-3.5 rounded-xl bg-gray-100 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 font-bold text-xs hover:border-ultra-purple transition"
+        >
+          -15s
+        </button>
+
+        <button
+          type="button"
+          (click)="alternarPlayPause()"
+          [ngClass]="
+            rodando
+              ? 'bg-ultra-orange text-black shadow-[0_0_15px_rgba(255,107,0,0.35)]'
+              : 'bg-ultra-purple text-white shadow-[0_0_15px_rgba(157,0,255,0.4)]'
+          "
+          class="flex-1 py-3.5 rounded-xl font-bold text-sm hover:brightness-110 transition"
+        >
+          {{ rodando ? 'PAUSAR' : pausado ? 'RETOMAR' : 'INICIAR' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="ajustarTempo(15)"
+          class="px-3.5 py-3.5 rounded-xl bg-gray-100 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 font-bold text-xs hover:border-ultra-purple transition"
+        >
+          +15s
+        </button>
+      </div>
+
+      <!-- Rodapé: Reiniciar + Bip + Notificação PWA -->
+      <div class="pt-3 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between gap-2 flex-wrap">
+        <button
+          type="button"
+          (click)="reiniciar()"
+          class="text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 transition"
+        >
+          Reiniciar
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="alternarSom()"
+            [ngClass]="
+              somAtivo
+                ? 'bg-ultra-green/15 text-emerald-700 dark:text-ultra-green border-ultra-green/40'
+                : 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-200 dark:border-gray-700'
+            "
+            class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg border transition"
+          >
+            {{ somAtivo ? 'Bip: ON' : 'Bip: OFF' }}
+          </button>
+
+          @if (notificacaoStatus === 'default') {
+            <button
+              type="button"
+              (click)="solicitarPermissaoNotificacao()"
+              class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-ultra-purple/40 text-ultra-purple hover:bg-ultra-purple/10 transition"
+            >
+              Ativar Notificação
+            </button>
+          } @else if (notificacaoStatus === 'granted') {
+            <span class="text-[11px] font-semibold text-emerald-600 dark:text-ultra-green">
+              Notificação OK
+            </span>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}
