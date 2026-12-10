@@ -158,6 +158,108 @@ namespace Fitpa.API.Controllers
             return Ok(response);
         }
 
+        /*
+         * Exercícios Praticados pelo Usuário (Musculação)
+         * Lista os exercícios já executados em treinos salvos, com PR histórico e total de sessões.
+         */
+        [HttpGet("exercicios-praticados")]
+        public async Task<ActionResult<List<ExercicioPraticadoResumoDto>>> ObterExerciciosPraticados()
+        {
+            var usuarioId = ObterUsuarioIdLogado();
+
+            var registros = await _context.TreinosExercicios
+                .AsNoTracking()
+                .Where(te => te.Treino.UsuarioId == usuarioId && te.Series.Any())
+                .Select(te => new
+                {
+                    te.ExercicioId,
+                    Nome = te.Exercicio.Nome,
+                    GrupoMuscular = te.Exercicio.GrupoMuscular,
+                    CargaMaxima = te.Series.Max(s => (double?)s.Peso) ?? 0.0
+                })
+                .ToListAsync();
+
+            var resumo = registros
+                .GroupBy(r => new { r.ExercicioId, r.Nome, r.GrupoMuscular })
+                .Select(g => new ExercicioPraticadoResumoDto
+                {
+                    ExercicioId = g.Key.ExercicioId,
+                    Nome = g.Key.Nome,
+                    GrupoMuscular = g.Key.GrupoMuscular,
+                    PrKg = Math.Round(g.Max(x => x.CargaMaxima), 2),
+                    TotalSessoes = g.Count()
+                })
+                .OrderByDescending(x => x.TotalSessoes)
+                .ThenBy(x => x.Nome)
+                .ToList();
+
+            return Ok(resumo);
+        }
+
+        /*
+         * Progressão de Exercício + PR (Personal Record) + Tonagem
+         * Calcula a carga máxima por sessão (ignorando aquecimento) e a tonagem (Reps * Kg) ao longo do tempo.
+         */
+        [HttpGet("exercicio/{exercicioId}")]
+        public async Task<ActionResult<ExercicioProgressaoResponseDto>> ObterProgressaoExercicio(int exercicioId)
+        {
+            var usuarioId = ObterUsuarioIdLogado();
+
+            var exercicio = await _context.Exercicios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Id == exercicioId);
+
+            if (exercicio == null)
+                return NotFound(new { mensagem = "Exercício não encontrado." });
+
+            var execucoes = await _context.TreinosExercicios
+                .AsNoTracking()
+                .Where(te => te.Treino.UsuarioId == usuarioId && te.ExercicioId == exercicioId && te.Series.Any())
+                .Select(te => new
+                {
+                    Data = te.Treino.Data,
+                    Series = te.Series.Select(s => new { s.Repeticoes, s.Peso }).ToList()
+                })
+                .ToListAsync();
+
+            var pontos = execucoes
+                .GroupBy(e => e.Data.Date.ToString("yyyy-MM-dd"))
+                .OrderBy(g => g.Key)
+                .Select(g =>
+                {
+                    var todasSeriesDoDia = g.SelectMany(x => x.Series).ToList();
+                    var cargaMaxDia = todasSeriesDoDia.Count > 0 ? todasSeriesDoDia.Max(s => s.Peso) : 0.0;
+                    var tonagemDia = todasSeriesDoDia.Sum(s => s.Peso * s.Repeticoes);
+
+                    return new ExercicioProgressaoPontoDto
+                    {
+                        Data = g.Key,
+                        CargaMaximaKg = Math.Round(cargaMaxDia, 2),
+                        TonagemKg = Math.Round(tonagemDia, 2),
+                        TotalSeries = todasSeriesDoDia.Count
+                    };
+                })
+                .ToList();
+
+            var pontoPr = pontos.OrderByDescending(p => p.CargaMaximaKg).ThenByDescending(p => p.Data).FirstOrDefault();
+            var ultimoPonto = pontos.LastOrDefault();
+
+            var response = new ExercicioProgressaoResponseDto
+            {
+                ExercicioId = exercicio.Id,
+                NomeExercicio = exercicio.Nome,
+                GrupoMuscular = exercicio.GrupoMuscular,
+                PrHistoricoKg = pontoPr?.CargaMaximaKg ?? 0,
+                DataPrHistorico = pontoPr?.Data,
+                UltimoPesoMaximoKg = ultimoPonto?.CargaMaximaKg ?? 0,
+                UltimaTonagemKg = ultimoPonto?.TonagemKg ?? 0,
+                TotalSessoes = pontos.Count,
+                Pontos = pontos
+            };
+
+            return Ok(response);
+        }
+
         private static (int SequenciaAtual, int MaiorSequencia) CalcularSequencias(List<DateOnly> diasOrdenados, DateOnly hoje)
         {
             if (diasOrdenados.Count == 0) return (0, 0);
