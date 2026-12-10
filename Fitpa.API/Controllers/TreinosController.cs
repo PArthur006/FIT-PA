@@ -65,6 +65,86 @@ namespace Fitpa.API.Controllers
             return Ok(treino);
         }
 
+        /*
+         * Histórico de Pesos (Última Execução por Exercício)
+         * Retorna a execução mais recente de cada exercício para o usuário autenticado.
+         * Opcionalmente exclui um treino específico (ex: o treino atualmente em edição).
+         */
+        [HttpGet("ultimas-execucoes")]
+        public async Task<IActionResult> ObterUltimasExecucoes([FromQuery] int? excluirTreinoId = null)
+        {
+            var usuarioIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(usuarioIdClaim)) return Unauthorized();
+
+            int usuarioId = int.Parse(usuarioIdClaim);
+
+            var query = _context.TreinosExercicios
+                .AsNoTracking()
+                .Where(te => te.Treino.UsuarioId == usuarioId);
+
+            if (excluirTreinoId.HasValue)
+            {
+                query = query.Where(te => te.TreinoId != excluirTreinoId.Value);
+            }
+
+            var registros = await query
+                .OrderByDescending(te => te.Treino.Data)
+                .ThenByDescending(te => te.TreinoId)
+                .ThenByDescending(te => te.Id)
+                .Select(te => new
+                {
+                    te.ExercicioId,
+                    Data = te.Treino.Data,
+                    te.DuracaoMinutos,
+                    te.DistanciaKm,
+                    te.Nivel,
+                    Series = te.Series
+                        .Select(s => new
+                        {
+                            s.Id,
+                            repeticoes = s.Repeticoes,
+                            peso = s.Peso
+                        })
+                        .ToList()
+                })
+                .ToListAsync();
+
+            var resultado = registros
+                .GroupBy(r => r.ExercicioId)
+                .Select(g =>
+                {
+                    var ultimo = g.First();
+                    var seriesOrdenadas = ultimo.Series
+                        .OrderBy(s => s.Id)
+                        .Select(s => new
+                        {
+                            s.repeticoes,
+                            s.peso
+                        })
+                        .ToList();
+
+                    var serieDestaque = seriesOrdenadas
+                        .OrderByDescending(s => s.peso)
+                        .ThenByDescending(s => s.repeticoes)
+                        .FirstOrDefault();
+
+                    return new
+                    {
+                        exercicioId = ultimo.ExercicioId,
+                        data = ultimo.Data.Date.ToString("yyyy-MM-dd"),
+                        pesoDestaque = serieDestaque?.peso ?? 0.0,
+                        repeticoesDestaque = serieDestaque?.repeticoes ?? 0,
+                        series = seriesOrdenadas,
+                        duracaoMinutos = ultimo.DuracaoMinutos,
+                        distanciaKm = ultimo.DistanciaKm,
+                        nivel = ultimo.Nivel
+                    };
+                })
+                .ToList();
+
+            return Ok(resultado);
+        }
+
         [HttpPost]
         public async Task<IActionResult> RegistrarTreino([FromBody] TreinoCreateDto dto)
         {

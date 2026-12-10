@@ -135,9 +135,28 @@
             }
           </div>
           <h3 class="text-gray-900 dark:text-white font-semibold text-lg truncate">{{ item.exercicio.nome }}</h3>
-          @if (item.exercicio.tipo !== 'Cardio') {
-            <p class="text-gray-500 text-sm mt-0.5">{{ item.series.length }} {{ item.series.length === 1 ? 'série' : 'séries' }}</p>
-          }
+          <div class="flex items-center gap-2 flex-wrap mt-0.5">
+            @if (item.exercicio.tipo !== 'Cardio') {
+              <p class="text-gray-500 text-sm">{{ item.series.length }} {{ item.series.length === 1 ? 'série' : 'séries' }}</p>
+            }
+
+            @if (!emModoSomenteLeitura && obterResumoUltimoExercicio(item.exercicio.id, item.exercicio.tipo)) {
+              <span class="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                @if (item.exercicio.tipo !== 'Cardio') {
+                  <span class="text-gray-300 dark:text-gray-700">•</span>
+                }
+                <span>{{ obterResumoUltimoExercicio(item.exercicio.id, item.exercicio.tipo) }}</span>
+                <button
+                  type="button"
+                  (click)="alternarInfoHistorico(item.exercicio.id)"
+                  title="Ver detalhes da última execução"
+                  class="inline-flex items-center justify-center w-4 h-4 rounded-full border border-gray-400 dark:border-gray-600 text-[10px] font-bold text-gray-500 dark:text-gray-400 hover:border-ultra-purple hover:text-ultra-purple transition"
+                >
+                  i
+                </button>
+              </span>
+            }
+          </div>
         </div>
 
         <div *ngIf="!emModoSomenteLeitura" class="flex items-center gap-3 shrink-0">
@@ -157,6 +176,53 @@
           </button>
         </div>
       </div>
+
+      <!-- Popover Inline: Detalhes da Última Execução do Exercício -->
+      @if (infoHistoricoAbertaId === item.exercicio.id && obterUltimaExecucao(item.exercicio.id); as ultimo) {
+        <div class="mt-3 p-3 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-ultra-purple/30 text-xs space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-ultra-purple">
+              Última execução ({{ formatarDataBr(ultimo.data) }})
+            </span>
+            <button
+              type="button"
+              (click)="alternarInfoHistorico(item.exercicio.id)"
+              class="text-gray-400 hover:text-gray-700 dark:hover:text-white text-[11px] font-bold"
+            >
+              ✕
+            </button>
+          </div>
+
+          @if (item.exercicio.tipo === 'Cardio') {
+            <div class="flex flex-wrap gap-2 text-gray-700 dark:text-gray-300">
+              @if (ultimo.duracaoMinutos != null) {
+                <span class="px-2 py-0.5 rounded bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800">
+                  Tempo: <strong class="text-emerald-600 dark:text-ultra-green">{{ ultimo.duracaoMinutos }} min</strong>
+                </span>
+              }
+              @if (ultimo.distanciaKm != null) {
+                <span class="px-2 py-0.5 rounded bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800">
+                  Distância: <strong class="text-cyan-600 dark:text-cyan-400">{{ ultimo.distanciaKm }} km</strong>
+                </span>
+              }
+              @if (ultimo.nivel != null) {
+                <span class="px-2 py-0.5 rounded bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800">
+                  Nível: <strong class="text-ultra-orange">{{ ultimo.nivel }}</strong>
+                </span>
+              }
+            </div>
+          } @else {
+            <div class="flex flex-wrap gap-1.5">
+              @for (s of ultimo.series; track $index) {
+                <span class="px-2 py-1 rounded-lg bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300">
+                  <span class="text-gray-500">S{{ $index + 1 }}:</span>
+                  {{ s.repeticoes }} reps × <strong class="text-emerald-600 dark:text-ultra-green">{{ s.peso }}kg</strong>
+                </span>
+              }
+            </div>
+          }
+        </div>
+      }
 
       <!-- Bloco Dinâmico por Tipo de Exercício (@if) -->
       @if (item.exercicio.tipo === 'Cardio') {
@@ -324,14 +390,55 @@
     <div class="bg-white dark:bg-ultra-card w-full sm:max-w-md h-[90vh] sm:h-auto sm:max-h-[85vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800">
 
       <!-- Cabeçalho Modal Edição -->
-      <div class="p-4 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50 rounded-t-2xl">
-        <div>
-          <span class="text-ultra-orange text-xs font-bold uppercase">{{ exercicioAtualEdicao.exercicio.grupoMuscular }}</span>
-          <h2 class="text-gray-900 dark:text-white font-bold text-xl">{{ exercicioAtualEdicao.exercicio.nome }}</h2>
+      <div class="p-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 rounded-t-2xl space-y-2.5">
+        <div class="flex justify-between items-center">
+          <div>
+            <span class="text-ultra-orange text-xs font-bold uppercase">{{ exercicioAtualEdicao.exercicio.grupoMuscular }}</span>
+            <h2 class="text-gray-900 dark:text-white font-bold text-xl">{{ exercicioAtualEdicao.exercicio.nome }}</h2>
+          </div>
+          <button (click)="fecharModalEdicao()" class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white bg-gray-200 dark:bg-gray-800 p-2 rounded-full">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+          </button>
         </div>
-        <button (click)="fecharModalEdicao()" class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white bg-gray-200 dark:bg-gray-800 p-2 rounded-full">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-        </button>
+
+        <!-- Referência da Última Execução + Botão (i) -->
+        @if (obterUltimaExecucao(exercicioAtualEdicao.exercicio.id); as ultimoModal) {
+          <div class="rounded-xl bg-white dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 px-3 py-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs text-gray-600 dark:text-gray-400">
+                <span class="font-semibold text-gray-800 dark:text-gray-200">Último ({{ formatarDataBr(ultimoModal.data) }}):</span>
+                {{ ultimoModal.pesoDestaque }}kg - {{ ultimoModal.repeticoesDestaque }} reps
+              </span>
+              <button
+                type="button"
+                (click)="alternarInfoModal()"
+                title="Ver todas as séries do último treino"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-ultra-purple/40 text-[11px] font-bold text-ultra-purple hover:bg-ultra-purple/10 transition shrink-0"
+              >
+                <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full border border-ultra-purple text-[9px]">i</span>
+                {{ infoHistoricoModalAberta ? 'Ocultar' : 'Séries' }}
+              </button>
+            </div>
+
+            @if (infoHistoricoModalAberta && ultimoModal.series.length > 0) {
+              <div class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-800 flex flex-wrap gap-1.5">
+                @for (s of ultimoModal.series; track $index) {
+                  <span class="text-[11px] px-2 py-0.5 rounded-md bg-gray-100 dark:bg-ultra-card text-gray-700 dark:text-gray-300">
+                    S{{ $index + 1 }}: {{ s.repeticoes }}×<strong>{{ s.peso }}kg</strong>
+                  </span>
+                }
+              </div>
+            }
+          </div>
+        } @else if (carregandoUltimasExecucoes) {
+          <div class="rounded-xl bg-white dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 px-3 py-2 text-xs text-gray-500 animate-pulse">
+            Buscando histórico da última carga...
+          </div>
+        } @else if (historicoCarregado) {
+          <div class="rounded-xl bg-white dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+            Sem histórico anterior para este exercício.
+          </div>
+        }
       </div>
 
       <!-- Tabela de Séries -->
@@ -344,41 +451,50 @@
           <div class="col-span-2"></div>
         </div>
 
-        <div *ngFor="let serie of exercicioAtualEdicao.series; let i = index" class="grid grid-cols-12 gap-3 items-center">
-          <!-- Número Série -->
-          <div class="col-span-2 text-center text-gray-600 dark:text-gray-400 font-bold bg-gray-100 dark:bg-gray-800/50 rounded-lg py-3">
-            {{ i + 1 }}
+        <div *ngFor="let serie of exercicioAtualEdicao.series; let i = index" class="space-y-1">
+          <div class="grid grid-cols-12 gap-3 items-center">
+            <!-- Número Série -->
+            <div class="col-span-2 text-center text-gray-600 dark:text-gray-400 font-bold bg-gray-100 dark:bg-gray-800/50 rounded-lg py-3">
+              {{ i + 1 }}
+            </div>
+
+            <!-- Input Reps -->
+            <div class="col-span-4">
+              <input
+                type="number"
+                min="1"
+                [(ngModel)]="serie.repeticoes"
+                (ngModelChange)="salvarRascunho()"
+                class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-2 py-3 rounded-lg border border-gray-300 dark:border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
+              >
+            </div>
+
+            <!-- Input Peso -->
+            <div class="col-span-4">
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                [(ngModel)]="serie.peso"
+                (ngModelChange)="salvarRascunho()"
+                class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-2 py-3 rounded-lg border border-gray-300 dark:border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
+              >
+            </div>
+
+            <!-- Lixeira Série -->
+            <div class="col-span-2 flex justify-center">
+              <button (click)="removerSerie(i)" class="text-gray-500 hover:text-red-500 p-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
           </div>
 
-          <!-- Input Reps -->
-          <div class="col-span-4">
-            <input
-              type="number"
-              min="1"
-              [(ngModel)]="serie.repeticoes"
-              (ngModelChange)="salvarRascunho()"
-              class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-2 py-3 rounded-lg border border-gray-300 dark:border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
-            >
-          </div>
-
-          <!-- Input Peso -->
-          <div class="col-span-4">
-            <input
-              type="number"
-              min="0"
-              step="0.5"
-              [(ngModel)]="serie.peso"
-              (ngModelChange)="salvarRascunho()"
-              class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-2 py-3 rounded-lg border border-gray-300 dark:border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
-            >
-          </div>
-
-          <!-- Lixeira Série -->
-          <div class="col-span-2 flex justify-center">
-            <button (click)="removerSerie(i)" class="text-gray-500 hover:text-red-500 p-2">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-          </div>
+          <!-- Texto Mudo da Última Série (referência direta junto ao input de Kg) -->
+          @if (obterResumoUltimaSerie(exercicioAtualEdicao.exercicio.id, i); as resumoSerie) {
+            <div class="pl-[18%] pr-10 text-[11px] text-gray-500 dark:text-gray-400 flex items-center justify-end gap-1">
+              <span>{{ resumoSerie }}</span>
+            </div>
+          }
         </div>
 
         <!-- Botão Mais Série -->

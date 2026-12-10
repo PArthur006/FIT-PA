@@ -3,7 +3,12 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ExercicioService, Exercicio } from '../../../services/exercicio.service';
-import { TreinoService, TreinoCreateDto, TreinoResponseDto } from '../../../services/treino.service';
+import {
+  TreinoService,
+  TreinoCreateDto,
+  TreinoResponseDto,
+  UltimaExecucaoExercicioDto,
+} from '../../../services/treino.service';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
 import { HomeCalendarComponent } from '../../../components/home-calendar/home-calendar.component';
@@ -51,6 +56,13 @@ export class NovoTreinoComponent implements OnInit {
   // Métricas para o Calendário Expansível
   metricas: MetricasHistoricoResponse | null = null;
   carregandoMetricas: boolean = false;
+
+  // Histórico da última execução por exercício (para consulta rápida durante o treino)
+  ultimasExecucoes: Record<number, UltimaExecucaoExercicioDto> = {};
+  carregandoUltimasExecucoes: boolean = false;
+  historicoCarregado: boolean = false;
+  infoHistoricoAbertaId: number | null = null;
+  infoHistoricoModalAberta: boolean = false;
 
   // Estados de carregamento, CRUD e modo leitura
   carregandoTreino: boolean = false;
@@ -120,6 +132,7 @@ export class NovoTreinoComponent implements OnInit {
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
       this.carregarMetricas();
+      this.carregarUltimasExecucoes();
 
       this.exercicioService.obterGruposMusculares().subscribe({
         next: (grupos) => {
@@ -332,6 +345,75 @@ export class NovoTreinoComponent implements OnInit {
     });
   }
 
+  carregarUltimasExecucoes(excluirTreinoId?: number | null) {
+    this.carregandoUltimasExecucoes = true;
+    const idParaExcluir = excluirTreinoId !== undefined ? excluirTreinoId : (this.modoEdicaoTreino ? this.treinoIdAtual : null);
+
+    this.treinoService.obterUltimasExecucoes(idParaExcluir).subscribe({
+      next: (lista) => {
+        const mapa: Record<number, UltimaExecucaoExercicioDto> = {};
+        for (const item of lista ?? []) {
+          mapa[item.exercicioId] = item;
+        }
+        this.ultimasExecucoes = mapa;
+        this.carregandoUltimasExecucoes = false;
+        this.historicoCarregado = true;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao carregar histórico de últimas execuções:', err);
+        this.carregandoUltimasExecucoes = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  obterUltimaExecucao(exercicioId: number): UltimaExecucaoExercicioDto | null {
+    return this.ultimasExecucoes[exercicioId] ?? null;
+  }
+
+  obterResumoUltimoExercicio(exercicioId: number, tipo?: string): string {
+    const ultimo = this.ultimasExecucoes[exercicioId];
+    if (!ultimo) return '';
+
+    if (tipo === 'Cardio') {
+      const partes: string[] = [];
+      if (ultimo.duracaoMinutos != null) partes.push(`${ultimo.duracaoMinutos} min`);
+      if (ultimo.distanciaKm != null) partes.push(`${ultimo.distanciaKm} km`);
+      if (ultimo.nivel != null) partes.push(`Nível ${ultimo.nivel}`);
+      return partes.length > 0 ? `Último: ${partes.join(' · ')}` : '';
+    }
+
+    if (!ultimo.series || ultimo.series.length === 0) return '';
+    return `Último: ${ultimo.pesoDestaque}kg - ${ultimo.repeticoesDestaque} reps`;
+  }
+
+  obterResumoUltimaSerie(exercicioId: number, indexSerie: number): string {
+    const ultimo = this.ultimasExecucoes[exercicioId];
+    if (!ultimo || !ultimo.series || ultimo.series.length === 0) return '';
+
+    const serieRef = ultimo.series[indexSerie] ?? ultimo.series[ultimo.series.length - 1];
+    if (!serieRef) return '';
+    return `Último: ${serieRef.peso}kg - ${serieRef.repeticoes} reps`;
+  }
+
+  formatarDataBr(dataIso: string | undefined | null): string {
+    if (!dataIso) return '';
+    const partes = dataIso.slice(0, 10).split('-');
+    if (partes.length !== 3) return dataIso;
+    return `${partes[2]}/${partes[1]}/${partes[0]}`;
+  }
+
+  alternarInfoHistorico(exercicioId: number) {
+    this.infoHistoricoAbertaId = this.infoHistoricoAbertaId === exercicioId ? null : exercicioId;
+    this.cdr.detectChanges();
+  }
+
+  alternarInfoModal() {
+    this.infoHistoricoModalAberta = !this.infoHistoricoModalAberta;
+    this.cdr.detectChanges();
+  }
+
   aoSelecionarDataCalendario(novaDataIso: string) {
     if (!novaDataIso || novaDataIso === this.dataTreino) return;
     this.dataTreino = novaDataIso;
@@ -343,6 +425,7 @@ export class NovoTreinoComponent implements OnInit {
     if (!this.dataTreino) return;
     this.mensagemSucesso = '';
     this.mensagemErro = '';
+    this.carregarUltimasExecucoes();
 
     // Proteção de estado: se há rotina importada ou exercícios não salvos/em edição,
     // não sobrescreve a tela com GET ao trocar a data do calendário.
@@ -420,6 +503,7 @@ export class NovoTreinoComponent implements OnInit {
     this.modoEdicaoTreino = true;
     this.mensagemSucesso = '';
     this.mensagemErro = '';
+    this.carregarUltimasExecucoes(this.treinoIdAtual);
     this.cdr.detectChanges();
   }
 
@@ -430,6 +514,7 @@ export class NovoTreinoComponent implements OnInit {
     this.modoEdicaoTreino = false;
     this.mensagemErro = '';
     this.limparRascunho();
+    this.carregarUltimasExecucoes(null);
     this.cdr.detectChanges();
   }
 
@@ -460,6 +545,7 @@ export class NovoTreinoComponent implements OnInit {
         this.rotinaOrigemNome = '';
         this.mensagemSucesso = 'Treino excluído com sucesso!';
         this.carregarMetricas();
+        this.carregarUltimasExecucoes();
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -526,13 +612,19 @@ export class NovoTreinoComponent implements OnInit {
     if (this.emModoSomenteLeitura || exUI.exercicio.tipo === 'Cardio') return;
     this.exercicioAtualEdicao = exUI;
     this.indexEdicaoAtual = index;
+    this.infoHistoricoModalAberta = false;
     this.isModalEdicaoAberto = true;
+
+    if (!this.historicoCarregado && !this.carregandoUltimasExecucoes) {
+      this.carregarUltimasExecucoes();
+    }
   }
 
   fecharModalEdicao() {
     this.isModalEdicaoAberto = false;
     this.exercicioAtualEdicao = null;
     this.indexEdicaoAtual = -1;
+    this.infoHistoricoModalAberta = false;
     this.salvarRascunho();
   }
 
@@ -592,6 +684,7 @@ export class NovoTreinoComponent implements OnInit {
         this.limparRascunho();
         this.mensagemSucesso = res.mensagem || 'Treino salvo com sucesso!';
         this.carregarMetricas();
+        this.carregarUltimasExecucoes();
         this.cdr.detectChanges();
       },
       error: (err) => {

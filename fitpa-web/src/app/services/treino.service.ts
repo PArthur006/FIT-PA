@@ -40,6 +40,17 @@ export interface TreinoResponseDto {
   exerciciosExecutados: TreinoExercicioResponseDto[];
 }
 
+export interface UltimaExecucaoExercicioDto {
+  exercicioId: number;
+  data: string; // YYYY-MM-DD
+  pesoDestaque: number;
+  repeticoesDestaque: number;
+  series: TreinoSerieDto[];
+  duracaoMinutos?: number | null;
+  distanciaKm?: number | null;
+  nivel?: number | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TreinoService {
   private apiUrl = `${environment.apiUrl}/Treinos`;
@@ -65,6 +76,11 @@ export class TreinoService {
 
   obterTreinoPorData(data: string): Observable<TreinoResponseDto | null> {
     return this.http.get<TreinoResponseDto | null>(`${this.apiUrl}/data/${data}`);
+  }
+
+  obterUltimasExecucoes(excluirTreinoId?: number | null): Observable<UltimaExecucaoExercicioDto[]> {
+    const query = excluirTreinoId ? `?excluirTreinoId=${excluirTreinoId}` : '';
+    return this.http.get<UltimaExecucaoExercicioDto[]>(`${this.apiUrl}/ultimas-execucoes${query}`);
   }
 
   registrarTreino(treino: TreinoCreateDto): Observable<{ mensagem: string; treinoId: number }> {
