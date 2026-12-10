@@ -3,7 +3,9 @@ using Fitpa.API.Models.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 using System.Security.Claims;
+using System.Text;
 
 namespace Fitpa.API.Controllers
 {
@@ -258,6 +260,240 @@ namespace Fitpa.API.Controllers
             };
 
             return Ok(response);
+        }
+
+        /*
+         * Exportação CSV: Histórico de Pesagem
+         * Colunas: Data;Peso
+         */
+        [HttpGet("exportar/pesagem")]
+        public async Task<IActionResult> ExportarPesagemCsv()
+        {
+            var usuarioId = ObterUsuarioIdLogado();
+            var ptBr = new CultureInfo("pt-BR");
+
+            var pesagens = await _context.Pesagens
+                .AsNoTracking()
+                .Where(p => p.UsuarioId == usuarioId)
+                .OrderByDescending(p => p.Data)
+                .Select(p => new { p.Data, p.Peso })
+                .ToListAsync();
+
+            var sb = new StringBuilder();
+            sb.AppendLine("Data;Peso");
+
+            foreach (var p in pesagens)
+            {
+                sb.AppendLine($"{p.Data:dd/MM/yyyy};{p.Peso.ToString("0.00", ptBr)}");
+            }
+
+            var bytes = GerarBytesCsvUtf8Bom(sb.ToString());
+            return File(bytes, "text/csv; charset=utf-8", $"fitpa-pesagem-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }
+
+        /*
+         * Exportação CSV: Histórico Completo de Treinos
+         * Colunas: Data;Exercício;Série;Reps;Peso
+         */
+        [HttpGet("exportar/treinos")]
+        public async Task<IActionResult> ExportarTreinosCsv()
+        {
+            var usuarioId = ObterUsuarioIdLogado();
+            var ptBr = new CultureInfo("pt-BR");
+
+            var treinos = await _context.Treinos
+                .AsNoTracking()
+                .Where(t => t.UsuarioId == usuarioId)
+                .OrderByDescending(t => t.Data)
+                .Select(t => new
+                {
+                    t.Data,
+                    Exercicios = t.ExerciciosPraticados
+                        .OrderBy(te => te.Ordem)
+                        .Select(te => new
+                        {
+                            Nome = te.Exercicio.Nome,
+                            te.DuracaoMinutos,
+                            te.DistanciaKm,
+                            te.Nivel,
+                            Series = te.Series
+                                .OrderBy(s => s.Id)
+                                .Select(s => new { s.Repeticoes, s.Peso })
+                                .ToList()
+                        })
+                        .ToList()
+                })
+                .ToListAsync();
+
+            var sb = new StringBuilder();
+            sb.AppendLine("Data;Exercício;Série;Reps;Peso");
+
+            foreach (var treino in treinos)
+            {
+                var dataStr = treino.Data.Date.ToString("dd/MM/yyyy");
+
+                foreach (var ex in treino.Exercicios)
+                {
+                    var nomeSeguro = EscaparCsv(ex.Nome);
+
+                    if (ex.Series.Count > 0)
+                    {
+                        for (int i = 0; i < ex.Series.Count; i++)
+                        {
+                            var serie = ex.Series[i];
+                            sb.AppendLine($"{dataStr};{nomeSeguro};{i + 1};{serie.Repeticoes};{serie.Peso.ToString("0.##", ptBr)}");
+                        }
+                    }
+                    else
+                    {
+                        var tempoStr = ex.DuracaoMinutos.HasValue ? $"{ex.DuracaoMinutos} min" : "-";
+                        var distNivel = ex.DistanciaKm.HasValue
+                            ? $"{ex.DistanciaKm.Value.ToString("0.##", ptBr)} km"
+                            : (ex.Nivel.HasValue ? $"Nível {ex.Nivel}" : "-");
+                        sb.AppendLine($"{dataStr};{nomeSeguro};Cardio;{tempoStr};{distNivel}");
+                    }
+                }
+            }
+
+            var bytes = GerarBytesCsvUtf8Bom(sb.ToString());
+            return File(bytes, "text/csv; charset=utf-8", $"fitpa-treinos-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }
+
+        /*
+         * Exportação CSV: PRs, Progressão por Exercício e Top 5 Treinos com Maior Tonagem
+         */
+        [HttpGet("exportar/prs")]
+        public async Task<IActionResult> ExportarPrsCsv()
+        {
+            var usuarioId = ObterUsuarioIdLogado();
+            var ptBr = new CultureInfo("pt-BR");
+
+            var execucoes = await _context.TreinosExercicios
+                .AsNoTracking()
+                .Where(te => te.Treino.UsuarioId == usuarioId && te.Series.Any())
+                .Select(te => new
+                {
+                    te.ExercicioId,
+                    Nome = te.Exercicio.Nome,
+                    GrupoMuscular = te.Exercicio.GrupoMuscular,
+                    Data = te.Treino.Data,
+                    Series = te.Series.Select(s => new { s.Repeticoes, s.Peso }).ToList()
+                })
+                .ToListAsync();
+
+            var resumoExercicios = execucoes
+                .GroupBy(e => new { e.ExercicioId, e.Nome, e.GrupoMuscular })
+                .Select(grupoEx =>
+                {
+                    var sessoes = grupoEx
+                        .GroupBy(x => x.Data.Date.ToString("yyyy-MM-dd"))
+                        .OrderBy(g => g.Key)
+                        .Select(g =>
+                        {
+                            var seriesDia = g.SelectMany(x => x.Series).ToList();
+                            return new
+                            {
+                                DataIso = g.Key,
+                                CargaMax = seriesDia.Max(s => s.Peso),
+                                Tonagem = seriesDia.Sum(s => s.Peso * s.Repeticoes)
+                            };
+                        })
+                        .ToList();
+
+                    var melhorPr = sessoes.OrderByDescending(s => s.CargaMax).ThenByDescending(s => s.DataIso).First();
+                    var ultimo = sessoes.Last();
+                    var maiorTonagem = sessoes.Max(s => s.Tonagem);
+
+                    return new
+                    {
+                        grupoEx.Key.Nome,
+                        grupoEx.Key.GrupoMuscular,
+                        PrRecordeKg = Math.Round(melhorPr.CargaMax, 2),
+                        DataPrRecorde = FormatarIsoParaBr(melhorPr.DataIso),
+                        UltimoPrKg = Math.Round(ultimo.CargaMax, 2),
+                        DataUltimoTreino = FormatarIsoParaBr(ultimo.DataIso),
+                        MaiorTonagemKg = Math.Round(maiorTonagem, 2),
+                        TotalSessoes = sessoes.Count
+                    };
+                })
+                .OrderByDescending(x => x.PrRecordeKg)
+                .ThenBy(x => x.Nome)
+                .ToList();
+
+            var treinosComTonagem = await _context.Treinos
+                .AsNoTracking()
+                .Where(t => t.UsuarioId == usuarioId)
+                .Select(t => new
+                {
+                    t.Data,
+                    TotalExercicios = t.ExerciciosPraticados.Count,
+                    TotalSeries = t.ExerciciosPraticados.SelectMany(te => te.Series).Count(),
+                    TonagemTotalKg = t.ExerciciosPraticados
+                        .SelectMany(te => te.Series)
+                        .Sum(s => (double?)(s.Peso * s.Repeticoes)) ?? 0.0
+                })
+                .ToListAsync();
+
+            var top5Treinos = treinosComTonagem
+                .Where(t => t.TonagemTotalKg > 0)
+                .OrderByDescending(t => t.TonagemTotalKg)
+                .Take(5)
+                .ToList();
+
+            var sb = new StringBuilder();
+            sb.AppendLine("PRs E PROGRESSÃO POR EXERCÍCIO");
+            sb.AppendLine("Exercício;Grupo Muscular;PR Recorde (kg);Data PR Recorde;Último PR (kg);Data Último Treino;Maior Tonagem no Exercício (kg);Total de Sessões");
+
+            foreach (var item in resumoExercicios)
+            {
+                sb.AppendLine(
+                    $"{EscaparCsv(item.Nome)};{EscaparCsv(item.GrupoMuscular)};" +
+                    $"{item.PrRecordeKg.ToString("0.##", ptBr)};{item.DataPrRecorde};" +
+                    $"{item.UltimoPrKg.ToString("0.##", ptBr)};{item.DataUltimoTreino};" +
+                    $"{item.MaiorTonagemKg.ToString("0.##", ptBr)};{item.TotalSessoes}");
+            }
+
+            sb.AppendLine();
+            sb.AppendLine("TOP 5 TREINOS COM MAIOR TONAGEM TOTAL");
+            sb.AppendLine("Ranking;Data do Treino;Tonagem Total (kg);Total de Exercícios;Total de Séries");
+
+            for (int i = 0; i < top5Treinos.Count; i++)
+            {
+                var t = top5Treinos[i];
+                sb.AppendLine(
+                    $"#{i + 1};{t.Data.Date:dd/MM/yyyy};" +
+                    $"{Math.Round(t.TonagemTotalKg, 2).ToString("0.##", ptBr)};" +
+                    $"{t.TotalExercicios};{t.TotalSeries}");
+            }
+
+            var bytes = GerarBytesCsvUtf8Bom(sb.ToString());
+            return File(bytes, "text/csv; charset=utf-8", $"fitpa-prs-progressao-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }
+
+        private static byte[] GerarBytesCsvUtf8Bom(string conteudo)
+        {
+            var bom = Encoding.UTF8.GetPreamble();
+            var corpo = Encoding.UTF8.GetBytes(conteudo);
+            var resultado = new byte[bom.Length + corpo.Length];
+            Buffer.BlockCopy(bom, 0, resultado, 0, bom.Length);
+            Buffer.BlockCopy(corpo, 0, resultado, bom.Length, corpo.Length);
+            return resultado;
+        }
+
+        private static string EscaparCsv(string valor)
+        {
+            if (string.IsNullOrEmpty(valor)) return string.Empty;
+            if (valor.Contains(';') || valor.Contains('"') || valor.Contains('\n'))
+            {
+                return $"\"{valor.Replace("\"", "\"\"")}\"";
+            }
+            return valor;
+        }
+
+        private static string FormatarIsoParaBr(string dataIso)
+        {
+            var partes = dataIso.Split('-');
+            return partes.Length == 3 ? $"{partes[2]}/{partes[1]}/{partes[0]}" : dataIso;
         }
 
         private static (int SequenciaAtual, int MaiorSequencia) CalcularSequencias(List<DateOnly> diasOrdenados, DateOnly hoje)
