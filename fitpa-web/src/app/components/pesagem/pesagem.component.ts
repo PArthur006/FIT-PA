@@ -1,8 +1,23 @@
-import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  AfterViewInit,
+  Inject,
+  PLATFORM_ID,
+  ChangeDetectorRef,
+  ViewChild,
+  ElementRef,
+} from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Chart, registerables } from 'chart.js';
 import { PesagemService } from '../../services/pesagem.service';
 import { Pesagem } from '../../models/pesagem.model';
+
+Chart.register(...registerables);
+
+export type PeriodoPesagem = 'semanal' | 'mensal' | 'trimestral';
 
 @Component({
   selector: 'app-pesagem',
@@ -10,18 +25,34 @@ import { Pesagem } from '../../models/pesagem.model';
   imports: [CommonModule, FormsModule],
   templateUrl: './pesagem.component.html',
 })
-export class PesagemComponent implements OnInit {
+export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
+  @ViewChild('graficoPesagemCanvas') graficoCanvas?: ElementRef<HTMLCanvasElement>;
+
   pesagens: Pesagem[] = [];
   novoPeso: number | null = null;
   dataSelecionada: string = '';
   dataMaxima: string = '';
   pesagemEmEdicao: Pesagem | null = null;
+
+  // Dashboard Temporal & KPIs
+  periodoSelecionado: PeriodoPesagem = 'mensal';
+  pesoInicial: number | null = null;
+  dataPesoInicial: string = '';
+  pesoMedioMensal: number | null = null;
+  labelPesoMedio: string = 'Mês atual';
+  pesoAtual: number | null = null;
+  dataPesoAtual: string = '';
+  variacaoTotal: number | null = null;
+  temDadosNoPeriodo: boolean = false;
+
+  private chart: Chart | null = null;
+  private viewInicializada: boolean = false;
   private isBrowser: boolean;
 
   constructor(
     private pesagemService: PesagemService,
     @Inject(PLATFORM_ID) platformId: Object,
-    private cdr: ChangeDetectorRef,
+    private cdr: ChangeDetectorRef
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
   }
@@ -39,27 +70,47 @@ export class PesagemComponent implements OnInit {
     }
   }
 
-  /*
-   * Data atual
-   * Retorna a data do dia no formato compatível com input date.
-   */
-  obterDataAtualFormatada(): string {
-    const agora = new Date();
-    agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
-    return agora.toISOString().slice(0, 10);
+  ngAfterViewInit(): void {
+    this.viewInicializada = true;
+    if (this.isBrowser && this.pesagens.length > 0) {
+      this.atualizarGrafico();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.destruirGrafico();
   }
 
   /*
-   * Data para edição
-   * Extrai a parte da data usada pelo campo de formulário.
+   * Data atual
+   * Retorna a data do dia no formato compatível com input date (YYYY-MM-DD local).
    */
+  obterDataAtualFormatada(): string {
+    const agora = new Date();
+    const offset = agora.getTimezoneOffset();
+    const dataLocal = new Date(agora.getTime() - offset * 60 * 1000);
+    return dataLocal.toISOString().slice(0, 10);
+  }
+
   private extrairDataParaInput(data: string): string {
     return data.slice(0, 10);
   }
 
+  private formatarDataBr(dataIso: string): string {
+    const partes = dataIso.slice(0, 10).split('-');
+    if (partes.length !== 3) return dataIso;
+    return `${partes[2]}/${partes[1]}/${partes[0]}`;
+  }
+
+  private formatarDataCurta(dataIso: string): string {
+    const partes = dataIso.slice(0, 10).split('-');
+    if (partes.length !== 3) return dataIso;
+    return `${partes[2]}/${partes[1]}`;
+  }
+
   /*
    * Carregamento
-   * Busca as pesagens da API e atualiza a lista exibida.
+   * Busca as pesagens da API, recalcula KPIs e renderiza o gráfico temporal.
    */
   carregarPesagens(): void {
     if (!this.isBrowser) return;
@@ -67,10 +118,210 @@ export class PesagemComponent implements OnInit {
     this.pesagemService.getPesagens().subscribe({
       next: (dados) => {
         this.pesagens = dados;
+        this.calcularMetricasResumo();
         this.cdr.detectChanges();
+        this.atualizarGrafico();
       },
       error: (err) => console.error('Erro ao buscar pesagens:', err),
     });
+  }
+
+  selecionarPeriodo(periodo: PeriodoPesagem): void {
+    if (this.periodoSelecionado === periodo) return;
+    this.periodoSelecionado = periodo;
+    this.atualizarGrafico();
+    this.cdr.detectChanges();
+  }
+
+  private calcularMetricasResumo(): void {
+    if (this.pesagens.length === 0) {
+      this.pesoInicial = null;
+      this.dataPesoInicial = '';
+      this.pesoMedioMensal = null;
+      this.pesoAtual = null;
+      this.dataPesoAtual = '';
+      this.variacaoTotal = null;
+      return;
+    }
+
+    // Ordenação cronológica crescente por string ISO YYYY-MM-DD
+    const ordenadas = [...this.pesagens].sort((a, b) =>
+      this.extrairDataParaInput(a.data).localeCompare(this.extrairDataParaInput(b.data))
+    );
+
+    const maisAntiga = ordenadas[0];
+    const maisRecente = ordenadas[ordenadas.length - 1];
+
+    this.pesoInicial = maisAntiga.peso;
+    this.dataPesoInicial = this.formatarDataBr(maisAntiga.data);
+
+    this.pesoAtual = maisRecente.peso;
+    this.dataPesoAtual = this.formatarDataBr(maisRecente.data);
+
+    this.variacaoTotal = Number((maisRecente.peso - maisAntiga.peso).toFixed(2));
+
+    // Média mensal: tenta mês calendário atual; se vazio, usa últimos 30 dias
+    const hojeIso = this.obterDataAtualFormatada();
+    const prefixoMesAtual = hojeIso.slice(0, 7); // YYYY-MM
+
+    let registrosMes = ordenadas.filter((p) =>
+      this.extrairDataParaInput(p.data).startsWith(prefixoMesAtual)
+    );
+
+    if (registrosMes.length > 0) {
+      this.labelPesoMedio = 'Mês atual';
+    } else {
+      const limite30Dias = this.obterDataDeslocadaIso(-30);
+      registrosMes = ordenadas.filter((p) => this.extrairDataParaInput(p.data) >= limite30Dias);
+      this.labelPesoMedio = 'Últimos 30d';
+    }
+
+    if (registrosMes.length > 0) {
+      const soma = registrosMes.reduce((acc, p) => acc + Number(p.peso), 0);
+      this.pesoMedioMensal = Number((soma / registrosMes.length).toFixed(2));
+    } else {
+      this.pesoMedioMensal = null;
+    }
+  }
+
+  private obterDataDeslocadaIso(deltaDias: number): string {
+    const base = new Date();
+    base.setDate(base.getDate() + deltaDias);
+    const offset = base.getTimezoneOffset();
+    const local = new Date(base.getTime() - offset * 60 * 1000);
+    return local.toISOString().slice(0, 10);
+  }
+
+  private obterPesagensDoPeriodo(): Pesagem[] {
+    const dias =
+      this.periodoSelecionado === 'semanal'
+        ? 7
+        : this.periodoSelecionado === 'mensal'
+          ? 30
+          : 90;
+
+    const dataLimiteIso = this.obterDataDeslocadaIso(-(dias - 1));
+
+    return [...this.pesagens]
+      .filter((p) => this.extrairDataParaInput(p.data) >= dataLimiteIso)
+      .sort((a, b) =>
+        this.extrairDataParaInput(a.data).localeCompare(this.extrairDataParaInput(b.data))
+      );
+  }
+
+  private atualizarGrafico(): void {
+    if (!this.isBrowser || !this.viewInicializada) return;
+
+    const dadosPeriodo = this.obterPesagensDoPeriodo();
+    this.temDadosNoPeriodo = dadosPeriodo.length > 0;
+    this.cdr.detectChanges();
+
+    this.destruirGrafico();
+
+    if (!this.temDadosNoPeriodo || !this.graficoCanvas?.nativeElement) {
+      return;
+    }
+
+    const canvas = this.graficoCanvas.nativeElement;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const labels = dadosPeriodo.map((p) => this.formatarDataCurta(p.data));
+    const valores = dadosPeriodo.map((p) => Number(p.peso));
+    const datasCompletas = dadosPeriodo.map((p) => this.formatarDataBr(p.data));
+
+    const minPeso = Math.min(...valores);
+    const maxPeso = Math.max(...valores);
+    const margem = Math.max(0.5, Number(((maxPeso - minPeso) * 0.25).toFixed(1)));
+
+    const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
+    gradiente.addColorStop(0, 'rgba(157, 0, 255, 0.35)');
+    gradiente.addColorStop(1, 'rgba(157, 0, 255, 0.0)');
+
+    this.chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Peso (kg)',
+            data: valores,
+            borderColor: '#9d00ff',
+            backgroundColor: gradiente,
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.35,
+            pointBackgroundColor: '#c084fc',
+            pointBorderColor: '#0A0A0A',
+            pointBorderWidth: 2,
+            pointRadius: dadosPeriodo.length > 20 ? 3 : 5,
+            pointHoverRadius: 7,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false,
+        },
+        plugins: {
+          legend: {
+            display: false,
+          },
+          tooltip: {
+            backgroundColor: '#141414',
+            titleColor: '#9ca3af',
+            bodyColor: '#ffffff',
+            borderColor: '#9d00ff',
+            borderWidth: 1,
+            padding: 10,
+            displayColors: false,
+            callbacks: {
+              title: (items) => {
+                const idx = items[0]?.dataIndex ?? 0;
+                return datasCompletas[idx] ?? '';
+              },
+              label: (item) => `${Number(item.parsed.y).toFixed(2)} kg`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: {
+              color: 'rgba(255, 255, 255, 0.04)',
+            },
+            ticks: {
+              color: '#9ca3af',
+              font: { size: 11 },
+              maxRotation: 0,
+              autoSkip: true,
+              maxTicksLimit: 7,
+            },
+          },
+          y: {
+            suggestedMin: Number((minPeso - margem).toFixed(1)),
+            suggestedMax: Number((maxPeso + margem).toFixed(1)),
+            grid: {
+              color: 'rgba(255, 255, 255, 0.06)',
+            },
+            ticks: {
+              color: '#9ca3af',
+              font: { size: 11 },
+              callback: (value) => `${value} kg`,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  private destruirGrafico(): void {
+    if (this.chart) {
+      this.chart.destroy();
+      this.chart = null;
+    }
   }
 
   /*
@@ -81,7 +332,7 @@ export class PesagemComponent implements OnInit {
     if (!this.novoPeso || !this.dataSelecionada) return;
 
     const dataJaExiste = this.pesagens.some((p) => {
-      const mesmaData = p.data === this.dataSelecionada;
+      const mesmaData = this.extrairDataParaInput(p.data) === this.dataSelecionada;
       const isMesmoRegistro = this.pesagemEmEdicao && this.pesagemEmEdicao.id === p.id;
       return mesmaData && !isMesmoRegistro;
     });
@@ -126,10 +377,6 @@ export class PesagemComponent implements OnInit {
     }
   }
 
-  /*
-   * Edição
-   * Carrega o item selecionado nos campos do formulário.
-   */
   editarPeso(p: Pesagem): void {
     this.pesagemEmEdicao = p;
     this.novoPeso = p.peso;
@@ -137,10 +384,6 @@ export class PesagemComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
-  /*
-   * Exclusão
-   * Remove uma pesagem após confirmação do usuário.
-   */
   deletarPeso(id: number | undefined): void {
     if (!id) return;
 
@@ -155,10 +398,6 @@ export class PesagemComponent implements OnInit {
     }
   }
 
-  /*
-   * Cancelamento
-   * Limpa o estado de edição e restaura os campos da tela.
-   */
   cancelarEdicao(): void {
     this.pesagemEmEdicao = null;
     this.novoPeso = null;

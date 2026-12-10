@@ -1,0 +1,135 @@
+<div class="space-y-6">
+
+  <!-- Alerta de Erro -->
+  @if (erro) {
+    <div class="p-4 bg-red-500/10 border border-red-500/50 text-red-400 rounded-xl text-sm">
+      {{ erro }}
+    </div>
+  }
+
+  <!-- ================================================= -->
+  <!-- CARD 1: PROGRESSÃO DE CARGA POR EXERCÍCIO & PR    -->
+  <!-- ================================================= -->
+  <div class="bg-ultra-card border border-gray-800 rounded-2xl p-5 shadow-lg">
+    <div class="mb-4">
+      <h2 class="text-lg font-bold text-white">Progressão de Carga & PR</h2>
+      <p class="text-xs text-gray-400 mt-0.5">
+        Carga máxima levantada por sessão (ignora séries de aquecimento).
+      </p>
+    </div>
+
+    @if (carregandoExercicios) {
+      <div class="h-12 bg-ultra-dark rounded-xl animate-pulse mb-4"></div>
+    } @else if (exerciciosPraticados.length === 0) {
+      <div class="bg-ultra-dark/60 border border-dashed border-gray-800 rounded-xl p-6 text-center">
+        <p class="text-sm text-gray-400">Nenhum exercício de musculação registrado ainda.</p>
+        <p class="text-xs text-gray-500 mt-1">Finalize treinos com cargas para acompanhar sua evolução e PRs.</p>
+      </div>
+    } @else {
+      <!-- Seletor de Exercício -->
+      <div class="mb-5">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
+          Selecione o Exercício
+        </label>
+        <select
+          [(ngModel)]="exercicioSelecionadoId"
+          (ngModelChange)="aoTrocarExercicio()"
+          style="color-scheme: dark;"
+          class="w-full bg-ultra-dark text-white px-4 py-3 rounded-xl border border-gray-700 focus:outline-none focus:border-ultra-purple transition font-medium"
+        >
+          @for (ex of exerciciosPraticados; track ex.exercicioId) {
+            <option [ngValue]="ex.exercicioId">
+              {{ ex.nome }} ({{ ex.grupoMuscular }}) — PR: {{ ex.prKg }} kg
+            </option>
+          }
+        </select>
+      </div>
+
+      <!-- KPIs do Exercício Selecionado (PR Histórico / Último PR / Última Tonagem) -->
+      @if (progressao) {
+        <div class="grid grid-cols-3 gap-2.5 mb-5">
+          <!-- PR Histórico -->
+          <div class="bg-ultra-dark border border-ultra-orange/30 rounded-xl p-3">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-ultra-orange">
+              PR Recorde
+            </span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-xl font-black text-white">{{ progressao.prHistoricoKg }}</span>
+              <span class="text-[11px] text-gray-400">kg</span>
+            </div>
+            <span class="block text-[10px] text-gray-500 mt-0.5 truncate">
+              {{ formatarDataBr(progressao.dataPrHistorico) || '--' }}
+            </span>
+          </div>
+
+          <!-- Última Carga Máxima -->
+          <div class="bg-ultra-dark border border-gray-800 rounded-xl p-3">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+              Último PR
+            </span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-xl font-bold text-ultra-purple">{{ progressao.ultimoPesoMaximoKg }}</span>
+              <span class="text-[11px] text-gray-400">kg</span>
+            </div>
+            <span class="block text-[10px] text-gray-500 mt-0.5">
+              {{ progressao.totalSessoes }} {{ progressao.totalSessoes === 1 ? 'sessão' : 'sessões' }}
+            </span>
+          </div>
+
+          <!-- Última Tonagem do Exercício -->
+          <div class="bg-ultra-dark border border-gray-800 rounded-xl p-3">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+              Tonagem
+            </span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-xl font-bold text-ultra-green">{{ progressao.ultimaTonagemKg | number: '1.0-0' }}</span>
+              <span class="text-[11px] text-gray-400">kg</span>
+            </div>
+            <span class="block text-[10px] text-gray-500 mt-0.5">Última sessão</span>
+          </div>
+        </div>
+      }
+
+      <!-- Gráfico de Linha: Carga Máxima (PR do dia) -->
+      @if (carregandoProgressao) {
+        <div class="h-56 bg-ultra-dark rounded-xl animate-pulse"></div>
+      } @else if (progressao && progressao.pontos.length > 0) {
+        <div class="relative h-56 w-full">
+          <canvas #graficoExercicioCanvas></canvas>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- ================================================= -->
+  <!-- CARD 2: TONAGEM TOTAL DO TREINO POR DIA           -->
+  <!-- ================================================= -->
+  <div class="bg-ultra-card border border-gray-800 rounded-2xl p-5 shadow-lg">
+    <div class="flex items-start justify-between gap-3 mb-4">
+      <div>
+        <h2 class="text-lg font-bold text-white">Tonagem Total por Treino</h2>
+        <p class="text-xs text-gray-400 mt-0.5">
+          Volume total levantado no dia (Séries × Repetições × Carga).
+        </p>
+      </div>
+      @if (historico && historico.volumeMesKg > 0) {
+        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-ultra-green/15 text-ultra-green border border-ultra-green/30 shrink-0">
+          Mês: {{ historico.volumeMesKg | number: '1.0-0' }} kg
+        </span>
+      }
+    </div>
+
+    @if (carregandoHistorico) {
+      <div class="h-56 bg-ultra-dark rounded-xl animate-pulse"></div>
+    } @else if (diasComTonagem.length === 0) {
+      <div class="h-40 bg-ultra-dark/60 border border-dashed border-gray-800 rounded-xl flex flex-col items-center justify-center text-center p-4">
+        <p class="text-sm text-gray-400">Sem volume de carga registrado nos últimos 90 dias.</p>
+      </div>
+    } @else {
+      <div class="relative h-56 w-full">
+        <canvas #graficoTonagemCanvas></canvas>
+      </div>
+    }
+  </div>
+
+</div>

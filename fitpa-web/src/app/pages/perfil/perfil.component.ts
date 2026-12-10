@@ -4,16 +4,18 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import QRCode from 'qrcode';
 import { AuthService, PerfilUsuario } from '../../services/auth/auth.service';
+import { AnalyticsTreinosComponent } from '../../components/analytics-treinos/analytics-treinos.component';
 import { APP_VERSION } from '../../core/app-version';
 
 @Component({
   selector: 'app-perfil',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AnalyticsTreinosComponent],
   templateUrl: './perfil.component.html',
 })
 export class PerfilComponent implements OnInit {
   readonly appVersion = APP_VERSION;
+  abaAtiva: 'conta' | 'analytics' = 'conta';
   perfil: PerfilUsuario | null = null;
   carregandoPerfil: boolean = false;
 

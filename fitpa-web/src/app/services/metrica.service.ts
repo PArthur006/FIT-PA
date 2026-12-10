@@ -37,6 +37,33 @@ export interface MetricasHistoricoResponse {
   volumePorTreino: VolumeTreinoMetrica[];
 }
 
+export interface ExercicioPraticadoResumo {
+  exercicioId: number;
+  nome: string;
+  grupoMuscular: string;
+  prKg: number;
+  totalSessoes: number;
+}
+
+export interface ExercicioProgressaoPonto {
+  data: string; // YYYY-MM-DD
+  cargaMaximaKg: number;
+  tonagemKg: number;
+  totalSeries: number;
+}
+
+export interface ExercicioProgressaoResponse {
+  exercicioId: number;
+  nomeExercicio: string;
+  grupoMuscular: string;
+  prHistoricoKg: number;
+  dataPrHistorico: string | null;
+  ultimoPesoMaximoKg: number;
+  ultimaTonagemKg: number;
+  totalSessoes: number;
+  pontos: ExercicioProgressaoPonto[];
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -49,5 +76,13 @@ export class MetricaService {
     return this.http.get<MetricasHistoricoResponse>(`${this.apiUrl}/historico`, {
       params: { dias: dias.toString() },
     });
+  }
+
+  obterExerciciosPraticados(): Observable<ExercicioPraticadoResumo[]> {
+    return this.http.get<ExercicioPraticadoResumo[]>(`${this.apiUrl}/exercicios-praticados`);
+  }
+
+  obterProgressaoExercicio(exercicioId: number): Observable<ExercicioProgressaoResponse> {
+    return this.http.get<ExercicioProgressaoResponse>(`${this.apiUrl}/exercicio/${exercicioId}`);
   }
 }
