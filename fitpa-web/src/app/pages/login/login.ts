@@ -86,6 +86,7 @@ export class LoginComponent {
           }
         }
 
+        /* [MFA STANDBY] Verificação de código MFA desativada temporariamente
         if (err.status === 401 && erroObj?.requiresMfa) {
           this.precisaMfa = true;
           this.erro = 'MFA exigido. Insira o código do seu Authenticator.';
@@ -93,6 +94,9 @@ export class LoginComponent {
           this.erro = erroObj?.mensagem || 'Usuário, senha ou código inválidos.';
           this.precisaMfa = false;
         }
+        */
+        this.erro = erroObj?.mensagem || 'Usuário ou senha inválidos.';
+        this.precisaMfa = false;
 
         this.cdr.detectChanges();
       },

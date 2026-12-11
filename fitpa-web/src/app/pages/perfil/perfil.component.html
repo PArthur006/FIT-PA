@@ -91,6 +91,7 @@
           </div>
         </div>
 
+        <!-- [MFA STANDBY] Badge de status MFA desativado temporariamente
         <span
           *ngIf="perfil"
           [ngClass]="
@@ -102,6 +103,7 @@
         >
           {{ perfil.isMfaEnabled ? 'MFA Ativo' : 'MFA Inativo' }}
         </span>
+        -->
       </div>
     } @else {
       <!-- Formulário Inline de Edição de Perfil -->
@@ -230,7 +232,7 @@
     </div>
   </div>
 
-  <!-- Governança de MFA (TOTP) -->
+  <!-- [MFA STANDBY] Governança de MFA (TOTP) desativada temporariamente
   <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 mb-6 shadow-lg">
     <div class="flex items-start gap-3 mb-4">
       <div class="p-2.5 rounded-xl bg-ultra-purple/15 text-ultra-purple shrink-0">
@@ -246,7 +248,6 @@
       </div>
     </div>
 
-    <!-- Caso MFA já esteja ativo -->
     <div *ngIf="perfil?.isMfaEnabled" class="bg-ultra-green/10 border border-ultra-green/30 rounded-xl p-4 flex items-center gap-3">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-600 dark:text-ultra-green shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -257,7 +258,6 @@
       </div>
     </div>
 
-    <!-- Caso MFA esteja inativo e ainda não tenha gerado QR Code -->
     <div *ngIf="perfil && !perfil.isMfaEnabled && !chaveManual">
       <button
         (click)="iniciarConfiguracaoMfa()"
@@ -268,7 +268,6 @@
       </button>
     </div>
 
-    <!-- Fluxo de QR Code + Validação do Código de 6 dígitos -->
     <div *ngIf="chaveManual && !perfil?.isMfaEnabled" class="mt-4 space-y-5 border-t border-gray-200 dark:border-gray-800 pt-5 animate-expand-in">
       <div class="flex flex-col items-center text-center">
         <p class="text-sm text-gray-700 dark:text-gray-300 mb-3">
@@ -279,7 +278,6 @@
         </div>
       </div>
 
-      <!-- Chave Manual -->
       <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-3.5">
         <div class="flex items-center justify-between gap-2 mb-1">
           <span class="text-[11px] uppercase tracking-wider font-semibold text-gray-500">Chave manual (Base32)</span>
@@ -293,7 +291,6 @@
         <code class="text-sm text-gray-900 dark:text-gray-200 font-mono break-all select-all">{{ chaveManual }}</code>
       </div>
 
-      <!-- Input do Código TOTP -->
       <div class="space-y-3">
         <label class="block text-sm text-gray-700 dark:text-gray-300">
           2. Digite o código de 6 dígitos gerado pelo aplicativo:
@@ -316,6 +313,7 @@
       </div>
     </div>
   </div>
+  -->
 
   <!-- Botão de Logoff -->
   <button

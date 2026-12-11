@@ -2,7 +2,7 @@ import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angu
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import QRCode from 'qrcode';
+// [MFA STANDBY] import QRCode from 'qrcode';
 import { AuthService, PerfilUsuario } from '../../services/auth/auth.service';
 import { ThemeService, ThemePreference } from '../../services/theme.service';
 import { AnalyticsTreinosComponent } from '../../components/analytics-treinos/analytics-treinos.component';
@@ -154,6 +154,7 @@ export class PerfilComponent implements OnInit {
     });
   }
 
+  /* [MFA STANDBY] Fluxo de Setup do MFA desativado temporariamente
   iniciarConfiguracaoMfa() {
     if (this.gerandoMfa) return;
 
@@ -236,6 +237,7 @@ export class PerfilComponent implements OnInit {
       }, 2000);
     });
   }
+  */
 
   selecionarTema(tema: ThemePreference) {
     this.themeService.setTema(tema);
