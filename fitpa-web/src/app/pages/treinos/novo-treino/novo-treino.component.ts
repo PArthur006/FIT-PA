@@ -13,6 +13,7 @@ import { RotinaService, RotinaResponseDto } from '../../../services/rotina.servi
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
 import { HomeCalendarComponent } from '../../../components/home-calendar/home-calendar.component';
 import { RestTimerComponent } from '../../../components/rest-timer/rest-timer.component';
+import { SwipeToDeleteDirective } from '../../../directives/swipe-to-delete.directive';
 
 interface SerieUI {
   repeticoes: number;
@@ -30,7 +31,7 @@ interface ExercicioTreinoUI {
 @Component({
   selector: 'app-novo-treino',
   standalone: true,
-  imports: [CommonModule, FormsModule, HomeCalendarComponent, RestTimerComponent],
+  imports: [CommonModule, FormsModule, HomeCalendarComponent, RestTimerComponent, SwipeToDeleteDirective],
   templateUrl: './novo-treino.component.html',
 })
 export class NovoTreinoComponent implements OnInit {
@@ -38,7 +39,9 @@ export class NovoTreinoComponent implements OnInit {
 
   private readonly CHAVE_RASCUNHO = 'fitpa_treino_rascunho';
   private toastTimeout: ReturnType<typeof setTimeout> | null = null;
+  private undoTimeout: ReturnType<typeof setTimeout> | null = null;
   toastRascunho: string = '';
+  exercicioRemovidoUndo: { item: ExercicioTreinoUI; index: number } | null = null;
 
   catalogoCompleto: Exercicio[] = [];
   exerciciosFiltrados: Exercicio[] = [];
@@ -660,8 +663,39 @@ export class NovoTreinoComponent implements OnInit {
 
   removerExercicioDoTreino(index: number) {
     if (this.emModoSomenteLeitura) return;
-    this.exerciciosExecutados.splice(index, 1);
+    if (index < 0 || index >= this.exerciciosExecutados.length) return;
+
+    const [removido] = this.exerciciosExecutados.splice(index, 1);
+    if (removido) {
+      this.exercicioRemovidoUndo = { item: removido, index };
+      if (this.undoTimeout) {
+        clearTimeout(this.undoTimeout);
+      }
+      this.undoTimeout = setTimeout(() => {
+        this.exercicioRemovidoUndo = null;
+        this.cdr.detectChanges();
+      }, 5000);
+    }
+
     this.salvarRascunho();
+    this.cdr.detectChanges();
+  }
+
+  desfazerRemocaoExercicio() {
+    if (!this.exercicioRemovidoUndo) return;
+
+    const { item, index } = this.exercicioRemovidoUndo;
+    const posicaoSegura = Math.min(index, this.exerciciosExecutados.length);
+    this.exerciciosExecutados.splice(posicaoSegura, 0, item);
+
+    if (this.undoTimeout) {
+      clearTimeout(this.undoTimeout);
+      this.undoTimeout = null;
+    }
+    this.exercicioRemovidoUndo = null;
+
+    this.salvarRascunho();
+    this.cdr.detectChanges();
   }
 
   // --- Substituição por Exercício Similar (apenas para o treino do dia) ---

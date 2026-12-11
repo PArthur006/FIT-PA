@@ -26,8 +26,14 @@
     </button>
   </div>
   
-  <!-- Área Dinâmica (Telas com Transição Animada) -->
-  <main class="flex-1 overflow-y-auto overflow-x-hidden pb-24">
+  <!-- Área Dinâmica (Telas com Transição Animada e Swipe entre Abas) -->
+  <main
+    appTabSwipeNav
+    [tabSwipeDisabled]="!mostrarNavbar"
+    (swipeNext)="navegarAbaPorSwipe(1)"
+    (swipePrev)="navegarAbaPorSwipe(-1)"
+    class="flex-1 overflow-y-auto overflow-x-hidden pb-24"
+  >
     <div class="relative min-h-full" [@routeAnimations]="prepararRota(outlet)">
       <router-outlet #outlet="outlet"></router-outlet>
     </div>

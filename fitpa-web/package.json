@@ -22,8 +22,10 @@
     "@angular/router": "^21.2.0",
     "@angular/service-worker": "^21.2.18",
     "@angular/ssr": "^21.2.19",
+    "@types/hammerjs": "^2.0.46",
     "chart.js": "^4.6.3",
     "express": "^5.1.0",
+    "hammerjs": "^2.0.10",
     "qrcode": "^1.5.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
