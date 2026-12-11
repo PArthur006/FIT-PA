@@ -16,16 +16,17 @@ import { guestGuard } from './guards/guest-guard';
 export const routes: Routes = [
   { path: '', redirectTo: 'novo-treino', pathMatch: 'full' },
 
-  { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
-  { path: 'registrar', component: RegistroComponent, canActivate: [guestGuard] },
-  { path: 'esqueci-senha', component: EsqueciSenhaComponent, canActivate: [guestGuard] },
-  { path: 'redefinir-senha', component: RedefinirSenhaComponent, canActivate: [guestGuard] },
+  { path: 'login', component: LoginComponent, canActivate: [guestGuard], data: { animation: 'Login' } },
+  { path: 'registrar', component: RegistroComponent, canActivate: [guestGuard], data: { animation: 'Registro' } },
+  { path: 'esqueci-senha', component: EsqueciSenhaComponent, canActivate: [guestGuard], data: { animation: 'EsqueciSenha' } },
+  { path: 'redefinir-senha', component: RedefinirSenhaComponent, canActivate: [guestGuard], data: { animation: 'RedefinirSenha' } },
 
-  { path: 'pesagem', component: PesagemComponent, canActivate: [authGuard] },
-  { path: 'exercicios', component: CatalogoComponent, canActivate: [authGuard] },
-  { path: 'nova-rotina', component: RotinasComponent, canActivate: [authGuard] },
-  { path: 'nova-rotina/:id', component: RotinasComponent, canActivate: [authGuard] },
-  { path: 'novo-treino', component: NovoTreinoComponent, canActivate: [authGuard] },
-  { path: 'lista-rotinas', component: ListaRotinasComponent, canActivate: [authGuard] },
-  { path: 'perfil', component: PerfilComponent, canActivate: [authGuard] },
+  { path: 'pesagem', component: PesagemComponent, canActivate: [authGuard], data: { animation: 'Pesagem' } },
+  { path: 'exercicios', component: CatalogoComponent, canActivate: [authGuard], data: { animation: 'Exercicios' } },
+  { path: 'nova-rotina', component: RotinasComponent, canActivate: [authGuard], data: { animation: 'NovaRotina' } },
+  { path: 'nova-rotina/:id', component: RotinasComponent, canActivate: [authGuard], data: { animation: 'EditarRotina' } },
+  { path: 'novo-treino', component: NovoTreinoComponent, canActivate: [authGuard], data: { animation: 'NovoTreino' } },
+  { path: 'lista-rotinas', component: ListaRotinasComponent, canActivate: [authGuard], data: { animation: 'ListaRotinas' } },
+  { path: 'perfil', component: PerfilComponent, canActivate: [authGuard], data: { animation: 'Perfil' } },
+  { path: '**', redirectTo: 'novo-treino' },
 ];
