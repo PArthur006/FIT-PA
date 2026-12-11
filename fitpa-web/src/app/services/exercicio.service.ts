@@ -10,6 +10,11 @@ export interface Exercicio {
   nome: string;
   grupoMuscular: string;
   tipo: TipoExercicio;
+  tags?: string[];
+}
+
+export interface ExercicioSimilar extends Exercicio {
+  tagsEmComum?: string[];
 }
 
 @Injectable({
@@ -26,5 +31,9 @@ export class ExercicioService {
 
   obterGruposMusculares(): Observable<string[]> {
     return this.http.get<string[]>(`${this.apiUrl}/grupos`);
+  }
+
+  buscarSimilares(exercicioId: number): Observable<ExercicioSimilar[]> {
+    return this.http.get<ExercicioSimilar[]>(`${this.apiUrl}/${exercicioId}/similares`);
   }
 }

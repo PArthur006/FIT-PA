@@ -2,7 +2,7 @@ import { Component, OnInit, PLATFORM_ID, Inject, ChangeDetectorRef, HostListener
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ExercicioService, Exercicio } from '../../../services/exercicio.service';
+import { ExercicioService, Exercicio, ExercicioSimilar } from '../../../services/exercicio.service';
 import {
   TreinoService,
   TreinoCreateDto,
@@ -82,6 +82,14 @@ export class NovoTreinoComponent implements OnInit {
   isModalExcluirTreinoAberto: boolean = false;
   exercicioAtualEdicao: ExercicioTreinoUI | null = null;
   indexEdicaoAtual: number = -1;
+
+  // Modal de Substituição por Exercícios Similares
+  isModalSimilaresAberto: boolean = false;
+  carregandoSimilares: boolean = false;
+  erroSimilares: string = '';
+  indexParaSubstituir: number = -1;
+  exercicioAlvoSubstituicao: Exercicio | null = null;
+  exerciciosSimilares: ExercicioSimilar[] = [];
 
   constructor(
     private exercicioService: ExercicioService,
@@ -654,6 +662,64 @@ export class NovoTreinoComponent implements OnInit {
     if (this.emModoSomenteLeitura) return;
     this.exerciciosExecutados.splice(index, 1);
     this.salvarRascunho();
+  }
+
+  // --- Substituição por Exercício Similar (apenas para o treino do dia) ---
+  abrirModalSimilares(item: ExercicioTreinoUI, index: number) {
+    if (this.emModoSomenteLeitura) return;
+
+    this.indexParaSubstituir = index;
+    this.exercicioAlvoSubstituicao = item.exercicio;
+    this.exerciciosSimilares = [];
+    this.erroSimilares = '';
+    this.carregandoSimilares = true;
+    this.isModalSimilaresAberto = true;
+    this.cdr.detectChanges();
+
+    this.exercicioService.buscarSimilares(item.exercicio.id).subscribe({
+      next: (lista) => {
+        this.exerciciosSimilares = lista ?? [];
+        this.carregandoSimilares = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao buscar exercícios similares:', err);
+        this.erroSimilares = 'Não foi possível buscar exercícios similares no momento.';
+        this.carregandoSimilares = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  fecharModalSimilares() {
+    this.isModalSimilaresAberto = false;
+    this.indexParaSubstituir = -1;
+    this.exercicioAlvoSubstituicao = null;
+    this.exerciciosSimilares = [];
+    this.erroSimilares = '';
+    this.carregandoSimilares = false;
+    this.cdr.detectChanges();
+  }
+
+  substituirExercicioPorSimilar(similar: ExercicioSimilar) {
+    if (this.indexParaSubstituir < 0 || this.indexParaSubstituir >= this.exerciciosExecutados.length) {
+      return;
+    }
+
+    const itemAtual = this.exerciciosExecutados[this.indexParaSubstituir];
+    const novoTipo = similar.tipo === 'Cardio' ? 'Cardio' : 'Musculacao';
+
+    itemAtual.exercicio = {
+      id: similar.id,
+      nome: similar.nome,
+      grupoMuscular: similar.grupoMuscular,
+      tipo: novoTipo,
+      tags: similar.tags ?? [],
+    };
+
+    this.salvarRascunho();
+    this.fecharModalSimilares();
+    this.exibirToastRascunho(`Substituído por ${similar.nome} no treino de hoje!`);
   }
 
   // --- Salvamento (POST ou PUT) ---

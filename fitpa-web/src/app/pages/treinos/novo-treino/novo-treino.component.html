@@ -159,17 +159,29 @@
           </div>
         </div>
 
-        <div *ngIf="!emModoSomenteLeitura" class="flex items-center gap-3 shrink-0">
+        <div *ngIf="!emModoSomenteLeitura" class="flex items-center gap-2 shrink-0">
+          <!-- Substituir por Exercício Similar (Setas Circulares) -->
+          <button
+            type="button"
+            (click)="abrirModalSimilares(item, i)"
+            title="Buscar exercício similar"
+            class="p-2.5 sm:p-3 bg-gray-100 dark:bg-gray-800 text-amber-600 dark:text-ultra-orange rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+
           <!-- Lápis de Edição de Séries (Apenas Musculação) -->
           @if (item.exercicio.tipo !== 'Cardio') {
-            <button (click)="abrirModalEdicao(item, i)" class="p-3 bg-gray-100 dark:bg-gray-800 text-ultra-purple rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition">
+            <button (click)="abrirModalEdicao(item, i)" title="Editar séries e cargas" class="p-2.5 sm:p-3 bg-gray-100 dark:bg-gray-800 text-ultra-purple rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
               </svg>
             </button>
           }
           <!-- Lixeira -->
-          <button (click)="removerExercicioDoTreino(i)" class="p-3 bg-gray-100 dark:bg-gray-800 text-red-500 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition">
+          <button (click)="removerExercicioDoTreino(i)" title="Remover exercício" class="p-2.5 sm:p-3 bg-gray-100 dark:bg-gray-800 text-red-500 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
@@ -578,6 +590,96 @@
       </div>
     </div>
   </div>
+
+  <!-- ========================================= -->
+  <!-- MODAL 4: BUSCAR EXERCÍCIOS SIMILARES      -->
+  <!-- ========================================= -->
+  @if (isModalSimilaresAberto && exercicioAlvoSubstituicao) {
+    <div
+      class="fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all"
+      (click)="fecharModalSimilares()"
+    >
+      <div
+        class="bg-white dark:bg-ultra-card w-full sm:max-w-lg h-[82vh] sm:h-auto sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800"
+        (click)="$event.stopPropagation()"
+      >
+        <!-- Cabeçalho -->
+        <div class="p-4 border-b border-gray-200 dark:border-gray-800 flex justify-between items-start gap-3 bg-gray-50 dark:bg-gray-900/50 rounded-t-2xl">
+          <div class="min-w-0">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ultra-orange">
+              Substituir apenas hoje
+            </span>
+            <h2 class="text-gray-900 dark:text-white font-bold text-lg truncate">
+              Similares a {{ exercicioAlvoSubstituicao.nome }}
+            </h2>
+          </div>
+          <button
+            type="button"
+            (click)="fecharModalSimilares()"
+            class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white bg-gray-200 dark:bg-gray-800 p-2 rounded-full shrink-0"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Lista de Similares -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
+          @if (carregandoSimilares) {
+            @for (s of [1, 2, 3, 4]; track s) {
+              <div class="p-4 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 animate-pulse">
+                <div class="h-4 bg-gray-200 dark:bg-gray-800 rounded w-2/3 mb-2"></div>
+                <div class="h-3 bg-gray-200 dark:bg-gray-800 rounded w-1/3"></div>
+              </div>
+            }
+          } @else if (erroSimilares) {
+            <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-600 dark:text-red-400 text-sm text-center">
+              {{ erroSimilares }}
+            </div>
+          } @else if (exerciciosSimilares.length === 0) {
+            <div class="p-8 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-dashed border-gray-300 dark:border-gray-800 text-center">
+              <p class="text-sm text-gray-600 dark:text-gray-400 font-medium">
+                Nenhum exercício similar encontrado no catálogo.
+              </p>
+            </div>
+          } @else {
+            @for (sim of exerciciosSimilares; track sim.id) {
+              <button
+                type="button"
+                (click)="substituirExercicioPorSimilar(sim)"
+                class="w-full p-4 bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl hover:border-ultra-purple transition text-left space-y-2"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-gray-900 dark:text-white font-semibold truncate">{{ sim.nome }}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 bg-gray-200 dark:bg-gray-800 text-ultra-orange rounded-full shrink-0">
+                    {{ sim.grupoMuscular }}
+                  </span>
+                </div>
+
+                @if (sim.tags && sim.tags.length > 0) {
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (tag of sim.tags; track tag) {
+                      <span
+                        [ngClass]="
+                          sim.tagsEmComum?.includes(tag)
+                            ? 'bg-ultra-purple/15 text-ultra-purple border-ultra-purple/40 font-semibold'
+                            : 'bg-white dark:bg-ultra-card text-gray-600 dark:text-gray-400 border-gray-300 dark:border-gray-700'
+                        "
+                        class="text-[11px] px-2 py-0.5 rounded-full border"
+                      >
+                        {{ tag }}
+                      </span>
+                    }
+                  </div>
+                }
+              </button>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  }
 
   <!-- Cronômetro de Descanso Flutuante / BottomSheet (apenas durante treino ativo/edição) -->
   @if (!emModoSomenteLeitura) {
