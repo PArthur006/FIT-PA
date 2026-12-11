@@ -3,7 +3,7 @@
   <!-- Toast de Sucesso Flutuante (Ultra Green) -->
   <div
     *ngIf="toastSucesso"
-    class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-md bg-ultra-green text-black font-bold px-4 py-3.5 rounded-xl shadow-[0_0_25px_rgba(0,230,118,0.45)] flex items-center gap-3"
+    class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-md bg-ultra-green text-black font-bold px-4 py-3.5 rounded-xl shadow-[0_0_25px_rgba(0,230,118,0.45)] flex items-center gap-3 animate-toast-down"
   >
     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor">
       <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
@@ -100,7 +100,7 @@
         <button
           *ngFor="let ex of secao.exercicios"
           (click)="abrirDetalhes(ex)"
-          class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 hover:border-ultra-purple/60 rounded-xl p-4 text-left transition-all flex items-center justify-between gap-3 group shadow-sm"
+          class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 hover:border-ultra-purple/60 rounded-xl p-4 text-left active:scale-[0.98] transition-all duration-150 flex items-center justify-between gap-3 group shadow-sm"
         >
           <div class="min-w-0">
             <h3 class="text-gray-900 dark:text-white font-semibold group-hover:text-ultra-purple transition truncate">
@@ -123,9 +123,9 @@
   <!-- ================================================= -->
   <div
     *ngIf="exercicioSelecionado"
-    class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+    class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-in"
   >
-    <div class="bg-white dark:bg-ultra-card w-full sm:max-w-md max-h-[88vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl p-6">
+    <div class="bg-white dark:bg-ultra-card w-full sm:max-w-md max-h-[88vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl p-6 animate-sheet-up">
 
       <!-- Cabeçalho do Modal -->
       <div class="flex items-start justify-between gap-4 mb-5">
@@ -199,7 +199,7 @@
         </button>
 
         <!-- Painel de Seleção de Rotina -->
-        <div *ngIf="mostrarSeletorRotina" class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-4 space-y-3">
+        <div *ngIf="mostrarSeletorRotina" class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-4 space-y-3 animate-expand-in">
           <ng-container *ngIf="rotinasDisponiveis.length > 0; else semRotinasDisponiveis">
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">

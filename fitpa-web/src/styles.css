@@ -30,6 +30,84 @@ html.dark {
   }
 }
 
+/* =========================================================
+ * Animações Nativas Mobile (GPU-accelerated: transform/opacity)
+ * ========================================================= */
+@keyframes fitpaBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fitpaSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fitpaModalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes fitpaToastDown {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes fitpaToastUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fitpaFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fitpaExpandIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
 @layer utilities {
   .hide-scrollbar {
     -ms-overflow-style: none;
@@ -38,5 +116,52 @@ html.dark {
 
   .hide-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  .animate-backdrop-in {
+    animation: fitpaBackdropIn 180ms ease-out both;
+  }
+
+  .animate-sheet-up {
+    animation: fitpaSheetUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .animate-modal-pop {
+    animation: fitpaModalPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .animate-toast-down {
+    animation: fitpaToastDown 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .animate-toast-up {
+    animation: fitpaToastUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .animate-fade-slide-up {
+    animation: fitpaFadeSlideUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .animate-expand-in {
+    animation: fitpaExpandIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: top center;
+    will-change: transform, opacity;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-backdrop-in,
+  .animate-sheet-up,
+  .animate-modal-pop,
+  .animate-toast-down,
+  .animate-toast-up,
+  .animate-fade-slide-up,
+  .animate-expand-in {
+    animation: none !important;
   }
 }

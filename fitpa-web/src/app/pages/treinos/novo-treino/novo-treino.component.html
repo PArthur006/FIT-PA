@@ -2,7 +2,7 @@
 
   <!-- Toast Amigável de Rascunho Recuperado -->
   @if (toastRascunho) {
-    <div class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-md bg-ultra-purple text-white font-bold px-4 py-3 rounded-xl shadow-[0_0_20px_rgba(157,0,255,0.45)] flex items-center gap-2.5">
+    <div class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-md bg-ultra-purple text-white font-bold px-4 py-3 rounded-xl shadow-[0_0_20px_rgba(157,0,255,0.45)] flex items-center gap-2.5 animate-toast-down">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
       </svg>
@@ -91,7 +91,7 @@
   </div>
 
   <!-- Alerta Sucesso -->
-  <div *ngIf="mensagemSucesso" class="mb-4 p-4 bg-ultra-green/10 border border-ultra-green text-emerald-700 dark:text-ultra-green rounded-lg flex items-center gap-2">
+  <div *ngIf="mensagemSucesso" class="mb-4 p-4 bg-ultra-green/10 border border-ultra-green text-emerald-700 dark:text-ultra-green rounded-lg flex items-center gap-2 animate-fade-slide-up">
     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor">
       <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
     </svg>
@@ -99,7 +99,7 @@
   </div>
 
   <!-- Alerta Erro -->
-  <div *ngIf="mensagemErro" class="mb-4 p-4 bg-red-500/10 border border-red-500/50 text-red-600 dark:text-red-400 rounded-lg text-sm">
+  <div *ngIf="mensagemErro" class="mb-4 p-4 bg-red-500/10 border border-red-500/50 text-red-600 dark:text-red-400 rounded-lg text-sm animate-fade-slide-up">
     {{ mensagemErro }}
   </div>
 
@@ -122,7 +122,7 @@
     <!-- Cards dos Exercícios (com suporte a Swipe lateral para excluir) -->
     <div
       *ngFor="let item of exerciciosExecutados; let i = index"
-      class="relative overflow-hidden rounded-xl shadow-md"
+      class="relative overflow-hidden rounded-xl shadow-md animate-fade-slide-up"
     >
       <!-- Fundo Vermelho (estilo Gmail) revelado durante o gesto de Swipe -->
       @if (!emModoSomenteLeitura) {
@@ -207,7 +207,7 @@
 
       <!-- Popover Inline: Detalhes da Última Execução do Exercício -->
       @if (infoHistoricoAbertaId === item.exercicio.id && obterUltimaExecucao(item.exercicio.id); as ultimo) {
-        <div class="mt-3 p-3 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-ultra-purple/30 text-xs space-y-2">
+        <div class="mt-3 p-3 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-ultra-purple/30 text-xs space-y-2 animate-expand-in">
           <div class="flex items-center justify-between gap-2">
             <span class="font-semibold text-ultra-purple">
               Última execução ({{ formatarDataBr(ultimo.data) }})
@@ -348,7 +348,7 @@
           ? 'bg-ultra-purple text-white shadow-[0_0_15px_rgba(157,0,255,0.4)]'
           : 'bg-ultra-green text-black shadow-[0_0_15px_rgba(0,230,118,0.3)]'
       "
-      class="w-full font-bold py-4 rounded-xl disabled:opacity-50 disabled:shadow-none transition"
+      class="w-full font-bold py-4 rounded-xl disabled:opacity-50 disabled:shadow-none active:scale-[0.98] transition-all"
     >
       {{
         emModoSomenteLeitura
@@ -365,8 +365,8 @@
   <!-- ========================================= -->
   <!-- MODAL 1: BUSCA DO CATÁLOGO (BLUR)         -->
   <!-- ========================================= -->
-  <div *ngIf="isModalBuscaAberto" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all">
-    <div class="bg-white dark:bg-ultra-card w-full sm:max-w-lg h-[85vh] sm:h-auto sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800">
+  <div *ngIf="isModalBuscaAberto" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-in">
+    <div class="bg-white dark:bg-ultra-card w-full sm:max-w-lg h-[85vh] sm:h-auto sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800 animate-sheet-up">
 
       <!-- Cabeçalho Modal Busca -->
       <div class="p-4 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50 rounded-t-2xl">
@@ -415,8 +415,8 @@
   <!-- ========================================= -->
   <!-- MODAL 2: EDIÇÃO DE SÉRIES (BLUR)          -->
   <!-- ========================================= -->
-  <div *ngIf="isModalEdicaoAberto && exercicioAtualEdicao" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all">
-    <div class="bg-white dark:bg-ultra-card w-full sm:max-w-md h-[90vh] sm:h-auto sm:max-h-[85vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800">
+  <div *ngIf="isModalEdicaoAberto && exercicioAtualEdicao" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-in">
+    <div class="bg-white dark:bg-ultra-card w-full sm:max-w-md h-[90vh] sm:h-auto sm:max-h-[85vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800 animate-sheet-up">
 
       <!-- Cabeçalho Modal Edição -->
       <div class="p-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 rounded-t-2xl space-y-2.5">
@@ -450,7 +450,7 @@
             </div>
 
             @if (infoHistoricoModalAberta && ultimoModal.series.length > 0) {
-              <div class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-800 flex flex-wrap gap-1.5">
+              <div class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-800 flex flex-wrap gap-1.5 animate-expand-in">
                 @for (s of ultimoModal.series; track $index) {
                   <span class="text-[11px] px-2 py-0.5 rounded-md bg-gray-100 dark:bg-ultra-card text-gray-700 dark:text-gray-300">
                     S{{ $index + 1 }}: {{ s.repeticoes }}×<strong>{{ s.peso }}kg</strong>
@@ -582,9 +582,9 @@
   <!-- ========================================= -->
   <div
     *ngIf="isModalExcluirTreinoAberto"
-    class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in"
   >
-    <div class="bg-white dark:bg-ultra-card w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl p-6">
+    <div class="bg-white dark:bg-ultra-card w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl p-6 animate-modal-pop">
       <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">Excluir treino do dia?</h3>
       <p class="text-gray-600 dark:text-gray-400 text-sm mb-6">
         Todos os exercícios e séries registrados nesta data serão removidos permanentemente.
@@ -613,11 +613,11 @@
   <!-- ========================================= -->
   @if (isModalSimilaresAberto && exercicioAlvoSubstituicao) {
     <div
-      class="fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all"
+      class="fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-in"
       (click)="fecharModalSimilares()"
     >
       <div
-        class="bg-white dark:bg-ultra-card w-full sm:max-w-lg h-[82vh] sm:h-auto sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800"
+        class="bg-white dark:bg-ultra-card w-full sm:max-w-lg h-[82vh] sm:h-auto sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800 animate-sheet-up"
         (click)="$event.stopPropagation()"
       >
         <!-- Cabeçalho -->
@@ -700,7 +700,7 @@
 
   <!-- Snackbar Temporário de Desfazer Remoção (estilo Gmail) -->
   @if (exercicioRemovidoUndo) {
-    <div class="fixed bottom-36 left-4 right-24 lg:bottom-6 lg:left-1/2 lg:-translate-x-1/2 lg:right-auto lg:w-full lg:max-w-md z-[70] bg-gray-900 dark:bg-ultra-card text-white border border-gray-700 dark:border-ultra-purple/50 rounded-xl px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
+    <div class="fixed bottom-36 left-4 right-24 lg:bottom-6 lg:left-1/2 lg:-translate-x-1/2 lg:right-auto lg:w-full lg:max-w-md z-[70] bg-gray-900 dark:bg-ultra-card text-white border border-gray-700 dark:border-ultra-purple/50 rounded-xl px-4 py-3 shadow-2xl flex items-center justify-between gap-3 animate-toast-up">
       <span class="text-xs sm:text-sm font-medium truncate">
         <strong class="text-gray-100">{{ exercicioRemovidoUndo.item.exercicio.nome }}</strong> removido
       </span>

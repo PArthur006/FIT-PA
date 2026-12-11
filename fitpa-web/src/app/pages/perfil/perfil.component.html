@@ -42,8 +42,11 @@
   </div>
 
   @if (abaAtiva === 'analytics') {
-    <app-analytics-treinos></app-analytics-treinos>
+    <div class="animate-fade-slide-up">
+      <app-analytics-treinos></app-analytics-treinos>
+    </div>
   } @else {
+  <div class="animate-fade-slide-up">
 
   <!-- Alerta Sucesso -->
   <div *ngIf="mensagemSucesso" class="mb-6 p-4 bg-ultra-green/10 border border-ultra-green text-emerald-700 dark:text-ultra-green rounded-xl flex items-center gap-2">
@@ -102,7 +105,7 @@
       </div>
     } @else {
       <!-- Formulário Inline de Edição de Perfil -->
-      <div class="space-y-4">
+      <div class="space-y-4 animate-expand-in">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-bold text-gray-900 dark:text-white">Editar Dados da Conta</h2>
           <span class="text-[11px] uppercase tracking-wider text-ultra-purple font-semibold">Atualiza JWT</span>
@@ -266,7 +269,7 @@
     </div>
 
     <!-- Fluxo de QR Code + Validação do Código de 6 dígitos -->
-    <div *ngIf="chaveManual && !perfil?.isMfaEnabled" class="mt-4 space-y-5 border-t border-gray-200 dark:border-gray-800 pt-5">
+    <div *ngIf="chaveManual && !perfil?.isMfaEnabled" class="mt-4 space-y-5 border-t border-gray-200 dark:border-gray-800 pt-5 animate-expand-in">
       <div class="flex flex-col items-center text-center">
         <p class="text-sm text-gray-700 dark:text-gray-300 mb-3">
           1. Escaneie o QR Code abaixo no seu aplicativo Authenticator:
@@ -324,6 +327,7 @@
     </svg>
     SAIR DA CONTA
   </button>
+  </div>
   }
 
   <!-- Versão do Aplicativo -->
