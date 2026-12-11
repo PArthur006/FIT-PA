@@ -39,6 +39,13 @@ namespace Fitpa.API.Data
                 .Property(p => p.Id)
                 .HasColumnName("ID");
 
+            modelBuilder.Entity<Pesagem>()
+                .HasIndex(p => new { p.UsuarioId, p.Data })
+                .IsUnique();
+
+            modelBuilder.Entity<Treino>()
+                .HasIndex(t => new { t.UsuarioId, t.Data });
+
             // Configura a relação 1:N
             modelBuilder.Entity<Pesagem>()
                 .HasOne(p => p.Usuario)

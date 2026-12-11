@@ -1,4 +1,6 @@
-namespace Fitpa.API.Models
+using System.ComponentModel.DataAnnotations;
+
+namespace Fitpa.API.Models.DTOs
 {
     /*
      * Registro
@@ -6,26 +8,40 @@ namespace Fitpa.API.Models
      */
     public class RegistroDto
     {
+        [Required(ErrorMessage = "O nome é obrigatório.")]
+        [StringLength(120, MinimumLength = 2, ErrorMessage = "O nome deve ter entre 2 e 120 caracteres.")]
         public string Nome { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "O e-mail é obrigatório.")]
+        [EmailAddress(ErrorMessage = "Informe um endereço de e-mail válido.")]
         public string Email { get; set; } = string.Empty;
+
         public string? Username { get; set; }
+
+        [Required(ErrorMessage = "A senha é obrigatória.")]
+        [MinLength(6, ErrorMessage = "A senha deve ter pelo menos 6 caracteres.")]
         public string Password { get; set; } = string.Empty;
     }
 
     /*
      * Login
-     * Transporta os dados usados na autenticação e no fluxo de MFA.
+     * Transporta os dados usados na autenticação (campos de MFA mantidos opcionais em standby).
      */
     public class LoginDto
     {
+        [Required(ErrorMessage = "Informe seu e-mail ou usuário.")]
         public string Username { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Informe sua senha.")]
         public string Password { get; set; } = string.Empty;
+
+        // [MFA STANDBY] Mantidos opcionais para compatibilidade futura sem quebrar clientes
         public string? MfaCode { get; set; }
         public string? TrustToken { get; set; }
     }
 
     /*
-     * Ativação de MFA
+     * [MFA STANDBY] Ativação de MFA
      * Transporta o código informado pelo aplicativo autenticador.
      */
     public class MfaAtivarDto
@@ -39,6 +55,8 @@ namespace Fitpa.API.Models
      */
     public class EsqueciSenhaDto
     {
+        [Required(ErrorMessage = "Informe o e-mail cadastrado.")]
+        [EmailAddress(ErrorMessage = "Informe um e-mail válido.")]
         public string Email { get; set; } = string.Empty;
     }
 
@@ -48,7 +66,11 @@ namespace Fitpa.API.Models
      */
     public class RedefinirSenhaDto
     {
+        [Required(ErrorMessage = "O token de recuperação é obrigatório.")]
         public string Token { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "A nova senha é obrigatória.")]
+        [MinLength(6, ErrorMessage = "A nova senha deve ter pelo menos 6 caracteres.")]
         public string NovaSenha { get; set; } = string.Empty;
     }
 
@@ -58,16 +80,22 @@ namespace Fitpa.API.Models
      */
     public class AtualizarPerfilDto
     {
+        [Required(ErrorMessage = "O nome é obrigatório.")]
+        [StringLength(120, MinimumLength = 2, ErrorMessage = "O nome deve ter entre 2 e 120 caracteres.")]
         public string Nome { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "O e-mail é obrigatório.")]
+        [EmailAddress(ErrorMessage = "Informe um e-mail válido.")]
         public string Email { get; set; } = string.Empty;
     }
 
     /*
      * Preferência de Tema
-     * Transporta a escolha visual do usuário ("dark" ou "light").
+     * Transporta a escolha visual do usuário ("system", "dark" ou "light").
      */
     public class AtualizarTemaDto
     {
-        public string Tema { get; set; } = "dark";
+        [Required]
+        public string Tema { get; set; } = "system";
     }
 }

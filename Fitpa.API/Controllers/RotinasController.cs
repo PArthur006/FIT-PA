@@ -1,14 +1,14 @@
 using Fitpa.API.Data;
+using Fitpa.API.Extensions;
 using Fitpa.API.Models;
 using Fitpa.API.Models.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
 
 namespace Fitpa.API.Controllers
 {
-    [Authorize] 
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class RotinasController : ControllerBase
@@ -20,21 +20,13 @@ namespace Fitpa.API.Controllers
             _context = context;
         }
 
-        private int ObterUsuarioIdLogado()
-        {
-            var claim = User.FindFirst(ClaimTypes.NameIdentifier) 
-                        ?? User.FindFirst("id") 
-                        ?? User.FindFirst(ClaimTypes.Name); 
-            return int.Parse(claim!.Value);
-        }
-
         [HttpGet]
         public async Task<IActionResult> ListarRotinas()
         {
-            var usuarioId = ObterUsuarioIdLogado();
+            var usuarioId = User.ObterUsuarioId();
 
-            // Lemos a tabela rotina, mas puxamos os vínculos manualmente
             var rotinas = await _context.Rotinas
+                .AsNoTracking()
                 .Where(r => r.UsuarioId == usuarioId)
                 .Select(r => new RotinaResponseDto
                 {
@@ -65,9 +57,10 @@ namespace Fitpa.API.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> ObterRotinaPorId(int id)
         {
-            var usuarioId = ObterUsuarioIdLogado();
+            var usuarioId = User.ObterUsuarioId();
 
             var rotina = await _context.Rotinas
+                .AsNoTracking()
                 .Where(r => r.Id == id && r.UsuarioId == usuarioId)
                 .Select(r => new RotinaResponseDto
                 {
@@ -92,25 +85,24 @@ namespace Fitpa.API.Controllers
                 })
                 .FirstOrDefaultAsync();
 
-            if (rotina == null) return NotFound("Rotina não encontrada.");
+            if (rotina == null) return NotFound(new { mensagem = "Rotina não encontrada." });
 
             return Ok(rotina);
         }
 
         [HttpPost]
-        public async Task<IActionResult> CriarRotina(RotinaCreateDto request)
+        public async Task<IActionResult> CriarRotina([FromBody] RotinaCreateDto request)
         {
             var rotina = new Rotina
             {
                 Nome = request.Nome,
                 DiaDaSemana = request.DiaDaSemana,
-                UsuarioId = ObterUsuarioIdLogado()
+                UsuarioId = User.ObterUsuarioId()
             };
-            
-            _context.Rotinas.Add(rotina);
-            await _context.SaveChangesAsync(); // Precisa salvar a rotina primeiro para ter um Id gerado
 
-            // Agora inserimos as informações na tabela intermediária manualmente
+            _context.Rotinas.Add(rotina);
+            await _context.SaveChangesAsync();
+
             var vinculos = request.Exercicios.Select(dto => new RotinaExercicio
             {
                 RotinaId = rotina.Id,
@@ -129,14 +121,14 @@ namespace Fitpa.API.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> AtualizarRotina(int id, RotinaCreateDto request)
+        public async Task<IActionResult> AtualizarRotina(int id, [FromBody] RotinaCreateDto request)
         {
-            var usuarioId = ObterUsuarioIdLogado();
+            var usuarioId = User.ObterUsuarioId();
 
             var rotina = await _context.Rotinas
                 .FirstOrDefaultAsync(r => r.Id == id && r.UsuarioId == usuarioId);
 
-            if (rotina == null) return NotFound("Rotina não encontrada.");
+            if (rotina == null) return NotFound(new { mensagem = "Rotina não encontrada." });
 
             rotina.Nome = request.Nome;
             rotina.DiaDaSemana = request.DiaDaSemana;
@@ -168,9 +160,9 @@ namespace Fitpa.API.Controllers
         public async Task<IActionResult> DeletarRotina(int id)
         {
             var rotina = await _context.Rotinas
-                .FirstOrDefaultAsync(r => r.Id == id && r.UsuarioId == ObterUsuarioIdLogado());
-            
-            if (rotina == null) return NotFound("Rotina não encontrada.");
+                .FirstOrDefaultAsync(r => r.Id == id && r.UsuarioId == User.ObterUsuarioId());
+
+            if (rotina == null) return NotFound(new { mensagem = "Rotina não encontrada." });
 
             _context.Rotinas.Remove(rotina);
             await _context.SaveChangesAsync();
@@ -181,7 +173,7 @@ namespace Fitpa.API.Controllers
         [HttpPost("{rotinaId}/exercicios")]
         public async Task<IActionResult> AdicionarExercicioARotina(int rotinaId, [FromBody] RotinaAdicionarExercicioDto request)
         {
-            var usuarioId = ObterUsuarioIdLogado();
+            var usuarioId = User.ObterUsuarioId();
 
             var rotina = await _context.Rotinas
                 .FirstOrDefaultAsync(r => r.Id == rotinaId && r.UsuarioId == usuarioId);

@@ -72,7 +72,8 @@ namespace Fitpa.API.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UsuarioId");
+                    b.HasIndex("UsuarioId", "Data")
+                        .IsUnique();
 
                     b.ToTable("Pesagens");
                 });
@@ -147,6 +148,8 @@ namespace Fitpa.API.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "Data");
 
                     b.ToTable("Treinos");
                 });

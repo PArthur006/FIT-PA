@@ -1,10 +1,10 @@
 using Fitpa.API.Data;
+using Fitpa.API.Extensions;
 using Fitpa.API.Models;
 using Fitpa.API.Models.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
 
 namespace Fitpa.API.Controllers
 {
@@ -23,13 +23,10 @@ namespace Fitpa.API.Controllers
         [HttpGet("data/{data}")]
         public async Task<IActionResult> ObterTreinoPorData(string data)
         {
-            var usuarioIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(usuarioIdClaim)) return Unauthorized();
+            var usuarioId = User.ObterUsuarioId();
 
             if (!DateOnly.TryParse(data, out var dataAlvo))
                 return BadRequest(new { mensagem = "Data inválida. Use o formato YYYY-MM-DD." });
-
-            int usuarioId = int.Parse(usuarioIdClaim);
 
             var inicioDia = DateTime.SpecifyKind(dataAlvo.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
             var fimDia = inicioDia.AddDays(1);
@@ -73,10 +70,7 @@ namespace Fitpa.API.Controllers
         [HttpGet("ultimas-execucoes")]
         public async Task<IActionResult> ObterUltimasExecucoes([FromQuery] int? excluirTreinoId = null)
         {
-            var usuarioIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(usuarioIdClaim)) return Unauthorized();
-
-            int usuarioId = int.Parse(usuarioIdClaim);
+            int usuarioId = User.ObterUsuarioId();
 
             var query = _context.TreinosExercicios
                 .AsNoTracking()
@@ -148,10 +142,7 @@ namespace Fitpa.API.Controllers
         [HttpPost]
         public async Task<IActionResult> RegistrarTreino([FromBody] TreinoCreateDto dto)
         {
-            var usuarioIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(usuarioIdClaim)) return Unauthorized();
-
-            int usuarioId = int.Parse(usuarioIdClaim);
+            int usuarioId = User.ObterUsuarioId();
 
             var novoTreino = new Treino
             {
@@ -189,10 +180,7 @@ namespace Fitpa.API.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> AtualizarTreino(int id, [FromBody] TreinoCreateDto dto)
         {
-            var usuarioIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(usuarioIdClaim)) return Unauthorized();
-
-            int usuarioId = int.Parse(usuarioIdClaim);
+            int usuarioId = User.ObterUsuarioId();
 
             var treino = await _context.Treinos
                 .Include(t => t.ExerciciosPraticados)
@@ -240,10 +228,7 @@ namespace Fitpa.API.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeletarTreino(int id)
         {
-            var usuarioIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(usuarioIdClaim)) return Unauthorized();
-
-            int usuarioId = int.Parse(usuarioIdClaim);
+            int usuarioId = User.ObterUsuarioId();
 
             var treino = await _context.Treinos
                 .FirstOrDefaultAsync(t => t.Id == id && t.UsuarioId == usuarioId);

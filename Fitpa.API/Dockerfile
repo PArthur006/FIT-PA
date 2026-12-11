@@ -10,12 +10,15 @@ RUN dotnet restore
 COPY . ./
 RUN dotnet publish -c Release -o out
 
-# Etapa de Execução (Runtime leve)
+# Etapa de Execução (Runtime leve e seguro non-root)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/out ./
 
 # A porta padrão do Render
 ENV ASPNETCORE_HTTP_PORTS=8080
+
+# Executa o container como usuário não-root (padrão .NET 10)
+USER $APP_UID
 
 ENTRYPOINT ["dotnet", "Fitpa.API.dll"]

@@ -1,9 +1,10 @@
 using Fitpa.API.Data;
+using Fitpa.API.Extensions;
 using Fitpa.API.Models;
+using Fitpa.API.Models.DTOs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Fitpa.API.Controllers
 {
@@ -21,130 +22,134 @@ namespace Fitpa.API.Controllers
 
         /*
          * Consulta
-         * Retorna todas as pesagens em ordem decrescente de data.
+         * Retorna todas as pesagens do usuário em ordem decrescente de data (AsNoTracking + DTO).
          */
         [HttpGet]
-        public async Task<ActionResult<List<Pesagem>>> GetPesagens()
+        public async Task<ActionResult<List<PesagemResponseDto>>> GetPesagens()
         {
-            var usuarioId = ObterUsuarioIdDoToken();
-            return await _context.Pesagens
+            var usuarioId = User.ObterUsuarioId();
+            var pesagens = await _context.Pesagens
+                .AsNoTracking()
                 .Where(p => p.UsuarioId == usuarioId)
                 .OrderByDescending(p => p.Data)
+                .Select(p => new PesagemResponseDto
+                {
+                    Id = p.Id,
+                    Data = p.Data,
+                    Peso = p.Peso
+                })
                 .ToListAsync();
+
+            return Ok(pesagens);
         }
 
         /*
          * Criação
-         * Valida data futura e impede duplicidade de registro para a mesma data.
+         * Usa DTO dedicado (protege contra overposting), valida data futura com tolerância de fuso UTC
+         * e impede duplicidade assincronamente.
          */
         [HttpPost]
-        public async Task<IActionResult> RegistrarPesagem([FromBody] Pesagem pesagem)
+        public async Task<IActionResult> RegistrarPesagem([FromBody] PesagemCreateDto dto)
         {
-            var usuarioId = ObterUsuarioIdDoToken();
-            pesagem.UsuarioId = usuarioId;
-            var hoje = DateOnly.FromDateTime(DateTime.Now);
-            if (pesagem.Data > hoje)
+            var usuarioId = User.ObterUsuarioId();
+            var limiteHoje = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+
+            if (dto.Data > limiteHoje)
             {
-                return BadRequest("Não é possível registrar uma pesagem para uma data futura.");
+                return BadRequest(new { mensagem = "Não é possível registrar uma pesagem para uma data futura." });
             }
 
-            /*
-             * Regra de unicidade
-             * Cada data pode ter apenas um registro de pesagem.
-             */
-            if (_context.Pesagens.Any(p => p.Data == pesagem.Data && p.UsuarioId == usuarioId))
+            var jaExiste = await _context.Pesagens
+                .AnyAsync(p => p.Data == dto.Data && p.UsuarioId == usuarioId);
+
+            if (jaExiste)
             {
-                return BadRequest("Já existe uma pesagem registrada para esta data.");
+                return BadRequest(new { mensagem = "Já existe uma pesagem registrada para esta data." });
             }
+
+            var pesagem = new Pesagem
+            {
+                Data = dto.Data,
+                Peso = dto.Peso,
+                UsuarioId = usuarioId
+            };
 
             _context.Pesagens.Add(pesagem);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetPesagens), new { id = pesagem.Id }, pesagem);
+            var response = new PesagemResponseDto
+            {
+                Id = pesagem.Id,
+                Data = pesagem.Data,
+                Peso = pesagem.Peso
+            };
+
+            return CreatedAtAction(nameof(GetPesagens), new { id = pesagem.Id }, response);
         }
 
         /*
          * Atualização
-         * Confere data futura, consistência do Id e duplicidade de data antes de salvar.
+         * Usa DTO dedicado, verifica propriedade do registro e valida duplicidade assincronamente.
          */
         [HttpPut("{id}")]
-        public async Task<IActionResult> AtualizarPesagem(int id, [FromBody] Pesagem pesagemAtualizada)
+        public async Task<IActionResult> AtualizarPesagem(int id, [FromBody] PesagemUpdateDto dto)
         {
-            var hoje = DateOnly.FromDateTime(DateTime.Now);
-            if (pesagemAtualizada.Data > hoje)
+            var limiteHoje = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+            if (dto.Data > limiteHoje)
             {
-                return BadRequest("Não é possível atualizar uma pesagem para uma data futura.");
-            }
-            if (id != pesagemAtualizada.Id)
-            {
-                return BadRequest("O ID da URL não corresponde ao ID do objeto.");
-            }
-            var usuarioId = ObterUsuarioIdDoToken();
-            if (!await _context.Pesagens.AnyAsync(p => p.Id == id && p.UsuarioId == usuarioId))
-            {
-                return Forbid(); // Retorna 403 (Proibido) se tentar mexer na pesagem de outro
+                return BadRequest(new { mensagem = "Não é possível atualizar uma pesagem para uma data futura." });
             }
 
-            pesagemAtualizada.UsuarioId = usuarioId; // Usa o ID do usuário autenticado
-
-            /*
-             * Proteção contra conflito
-             * Evita que a nova data colida com outro registro já existente.
-             */
-            if (_context.Pesagens.Any(p => p.Data == pesagemAtualizada.Data && p.Id != id && p.UsuarioId == usuarioId))
+            if (dto.Id != 0 && id != dto.Id)
             {
-                return BadRequest("Já existe uma pesagem registrada para esta data.");
+                return BadRequest(new { mensagem = "O ID da URL não corresponde ao ID do objeto." });
             }
 
-            _context.Entry(pesagemAtualizada).State = EntityState.Modified;
+            var usuarioId = User.ObterUsuarioId();
+            var pesagem = await _context.Pesagens
+                .FirstOrDefaultAsync(p => p.Id == id && p.UsuarioId == usuarioId);
 
-            try
+            if (pesagem == null)
             {
-                await _context.SaveChangesAsync();
+                return NotFound(new { mensagem = "Pesagem não encontrada." });
             }
-            catch (DbUpdateConcurrencyException)
+
+            var conflitoData = await _context.Pesagens
+                .AnyAsync(p => p.Data == dto.Data && p.Id != id && p.UsuarioId == usuarioId);
+
+            if (conflitoData)
             {
-                if (!_context.Pesagens.Any(e => e.Id == id))
-                {
-                    return NotFound("Pesagem não encontrada.");
-                }
-                else
-                {
-                    throw;
-                }
+                return BadRequest(new { mensagem = "Já existe uma pesagem registrada para esta data." });
             }
+
+            pesagem.Data = dto.Data;
+            pesagem.Peso = dto.Peso;
+
+            await _context.SaveChangesAsync();
 
             return NoContent();
         }
 
         /*
          * Exclusão
-         * Localiza o registro pelo Id e remove se ele existir.
+         * Remove o registro garantindo isolamento multi-usuário.
          */
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeletarPesagem(int id)
         {
-            var pesagem = await _context.Pesagens.FindAsync(id);
+            var usuarioId = User.ObterUsuarioId();
+            var pesagem = await _context.Pesagens
+                .FirstOrDefaultAsync(p => p.Id == id && p.UsuarioId == usuarioId);
+
             if (pesagem == null)
             {
-                return NotFound("Pesagem não encontrada.");
-            }
-            var usuarioId = ObterUsuarioIdDoToken();
-            if (!await _context.Pesagens.AnyAsync(p => p.Id == id && p.UsuarioId == usuarioId))
-            {
-                return Forbid(); // Retorna 403 (Proibido) se tentar mexer na pesagem de outro
+                return NotFound(new { mensagem = "Pesagem não encontrada." });
             }
 
             _context.Pesagens.Remove(pesagem);
             await _context.SaveChangesAsync();
 
             return NoContent();
-        }
-
-        private int ObterUsuarioIdDoToken()
-        {
-            var claimId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            return int.Parse(claimId!);
         }
     }
 }

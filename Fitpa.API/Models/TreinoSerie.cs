@@ -4,7 +4,7 @@ namespace Fitpa.API.Models
     {
         public int Id { get; set; }
         public int TreinoExercicioId { get; set; }
-        public TreinoExercicio TreinoExercicio { get; set; }
+        public TreinoExercicio TreinoExercicio { get; set; } = null!;
         public int Repeticoes { get; set; }
         public double Peso { get; set; }
     }

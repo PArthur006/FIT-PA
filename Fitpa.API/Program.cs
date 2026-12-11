@@ -1,15 +1,20 @@
-using Microsoft.EntityFrameworkCore;
 using Fitpa.API.Data;
-using Microsoft.OpenApi.Models;
+using Fitpa.API.Middleware;
+using Fitpa.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 using System.Text;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
 /*
  * Política de CORS
- * Libera o front-end da Vercel (produção e previews) e ambientes locais (PC e rede Wi-Fi).
+ * Em Development libera a rede local; em Production restringe ao domínio oficial,
+ * previews do próprio projeto (fit-pa-*.vercel.app) e origens extras via configuração.
  */
 builder.Services.AddCors(options =>
 {
@@ -30,10 +35,20 @@ builder.Services.AddCors(options =>
                 "http://192.168.1.205:4200"
             };
 
+            var origensExtras = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+            if (origensExtras != null)
+            {
+                foreach (var origem in origensExtras.Where(o => !string.IsNullOrWhiteSpace(o)))
+                {
+                    origensPermitidas.Add(origem.Trim());
+                }
+            }
+
             policy.SetIsOriginAllowed(origin =>
                 origensPermitidas.Contains(origin) ||
                 (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
                  uri.Scheme == Uri.UriSchemeHttps &&
+                 uri.Host.StartsWith("fit-pa-", StringComparison.OrdinalIgnoreCase) &&
                  uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase)))
                   .AllowAnyHeader()
                   .AllowAnyMethod();
@@ -42,22 +57,62 @@ builder.Services.AddCors(options =>
 });
 
 /*
+ * Rate Limiting (Proteção contra força bruta em rotas públicas de Auth)
+ */
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            mensagem = "Muitas tentativas em sequência. Aguarde um minuto e tente novamente.",
+            statusCode = StatusCodes.Status429TooManyRequests
+        }, cancellationToken);
+    };
+
+    options.AddPolicy("AuthLimit", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
+
+/*
+ * Tratamento Global de Exceções (IExceptionHandler)
+ */
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
+
+/*
  * Persistência
- * Configura o contexto do banco com PostgreSQL.
+ * Configura o contexto do banco com PostgreSQL (Neon / Local).
  */
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 /*
- * Autenticação JWT
- * Configura a validação dos tokens usados pela API.
+ * Serviços de Domínio / Aplicação (Arquitetura em Camadas)
+ */
+builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IMetricasService, MetricasService>();
+
+/*
+ * Autenticação JWT (UTF-8 padronizado com TokenService)
  */
 var jwtKey = builder.Configuration["Jwt:Key"];
-var keyBytes = Encoding.ASCII.GetBytes(jwtKey!);
+var keyBytes = Encoding.UTF8.GetBytes(jwtKey!);
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false; 
+    options.RequireHttpsMetadata = false;
     options.SaveToken = true;
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -74,16 +129,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 
 /*
  * API MVC
- * Registra os controllers e os metadados necessários.
  */
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
 /*
  * Swagger (Swashbuckle) com suporte a JWT
- * Expõe a documentação interativa com autenticação via Bearer token.
  */
-builder.Services.AddSwaggerGen(c => 
+builder.Services.AddSwaggerGen(c =>
 {
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
@@ -115,7 +168,7 @@ var app = builder.Build();
 
 /*
  * Migrations
- * Garante que o schema do PostgreSQL esteja atualizado (ex: Render).
+ * Garante que o schema do PostgreSQL esteja atualizado no startup (ex: Render).
  */
 using (var scope = app.Services.CreateScope())
 {
@@ -131,21 +184,28 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-/*
- * Interface visual do Swagger
- * Exibe a documentação apenas no ambiente de desenvolvimento.
- */
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// CORS sempre ativo fora de ifs de ambiente e antes de Auth/Controllers
+// CORS sempre ativo fora de ifs de ambiente e antes de RateLimiter/Auth/Controllers
 app.UseCors("PermitirFrontEnd");
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Health Check leve para monitoramento e keep-alive no Render
+app.MapGet("/health", () => Results.Ok(new
+{
+    status = "ok",
+    service = "Fitpa.API",
+    timestampUtc = DateTime.UtcNow
+}));
 
 app.MapControllers();
 
