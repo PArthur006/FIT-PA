@@ -1,7 +1,7 @@
 import { Injectable, Inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { BehaviorSubject } from 'rxjs';
-import { AuthService } from './auth/auth.service';
+import { AuthService } from './auth.service';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -15,6 +15,13 @@ export class ThemeService {
 
   private temaSubject = new BehaviorSubject<ThemePreference>('system');
   readonly tema$ = this.temaSubject.asObservable();
+
+  private temaEfetivoSubject = new BehaviorSubject<'dark' | 'light'>('dark');
+  readonly temaEfetivo$ = this.temaEfetivoSubject.asObservable();
+
+  get isEscuroAtivo(): boolean {
+    return this.temaEfetivoSubject.value === 'dark';
+  }
 
   salvandoNoServidor = false;
 
@@ -110,6 +117,8 @@ export class ThemeService {
   }
 
   private atualizarDom(usarEscuro: boolean): void {
+    this.temaEfetivoSubject.next(usarEscuro ? 'dark' : 'light');
+
     const root = document.documentElement;
     if (usarEscuro) {
       root.classList.add('dark');

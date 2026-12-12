@@ -39,7 +39,7 @@ export const routes: Routes = [
   {
     path: 'pesagem',
     loadComponent: () =>
-      import('./components/pesagem/pesagem.component').then((m) => m.PesagemComponent),
+      import('./pages/pesagem/pesagem.component').then((m) => m.PesagemComponent),
     canActivate: [authGuard],
     data: { animation: 0 },
   },

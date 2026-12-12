@@ -3,7 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 // [MFA STANDBY] import QRCode from 'qrcode';
-import { AuthService, PerfilUsuario } from '../../services/auth/auth.service';
+import { AuthService, PerfilUsuario } from '../../services/auth.service';
 import { ThemeService, ThemePreference } from '../../services/theme.service';
 import { AnalyticsTreinosComponent } from '../../components/analytics-treinos/analytics-treinos.component';
 import { APP_VERSION } from '../../core/app-version';

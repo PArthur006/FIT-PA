@@ -10,15 +10,26 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Chart, registerables } from 'chart.js';
+import {
+  Chart,
+  LineController,
+  LineElement,
+  PointElement,
+  LinearScale,
+  CategoryScale,
+  Tooltip,
+  Filler,
+} from 'chart.js';
+import { Subscription } from 'rxjs';
 import {
   MetricaService,
   MetricasHistoricoResponse,
   ExercicioPraticadoResumo,
   ExercicioProgressaoResponse,
 } from '../../services/metrica.service';
+import { ThemeService } from '../../services/theme.service';
 
-Chart.register(...registerables);
+Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler);
 
 @Component({
   selector: 'app-analytics-treinos',
@@ -44,10 +55,12 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
   private chartExercicio: Chart | null = null;
   private chartTonagem: Chart | null = null;
+  private temaSub: Subscription | null = null;
   private isBrowser: boolean;
 
   constructor(
     private metricaService: MetricaService,
+    private themeService: ThemeService,
     @Inject(PLATFORM_ID) platformId: Object,
     private cdr: ChangeDetectorRef
   ) {
@@ -58,10 +71,19 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     if (this.isBrowser) {
       this.carregarExerciciosPraticados();
       this.carregarHistoricoTonagem();
+      this.temaSub = this.themeService.temaEfetivo$.subscribe(() => {
+        if (this.progressao && this.progressao.pontos.length > 0) {
+          this.renderizarGraficoExercicio();
+        }
+        if (this.diasComTonagem.length > 0) {
+          this.renderizarGraficoTonagem();
+        }
+      });
     }
   }
 
   ngOnDestroy(): void {
+    this.temaSub?.unsubscribe();
     this.destruirChartExercicio();
     this.destruirChartTonagem();
   }
@@ -213,8 +235,17 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     const maxCarga = Math.max(...cargas);
     const margem = Math.max(2, Math.round((maxCarga - minCarga) * 0.25));
 
+    const isDark = this.themeService.isEscuroAtivo;
+    const tooltipBg = isDark ? '#141414' : '#ffffff';
+    const tooltipTitle = isDark ? '#9ca3af' : '#64748b';
+    const tooltipBody = isDark ? '#ffffff' : '#0f172a';
+    const gridX = isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.06)';
+    const gridY = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.08)';
+    const tickColor = isDark ? '#9ca3af' : '#475569';
+    const pointBorder = isDark ? '#0A0A0A' : '#ffffff';
+
     const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
-    gradiente.addColorStop(0, 'rgba(157, 0, 255, 0.35)');
+    gradiente.addColorStop(0, isDark ? 'rgba(157, 0, 255, 0.35)' : 'rgba(157, 0, 255, 0.22)');
     gradiente.addColorStop(1, 'rgba(157, 0, 255, 0.0)');
 
     this.chartExercicio = new Chart(ctx, {
@@ -231,7 +262,7 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
             fill: true,
             tension: 0.3,
             pointBackgroundColor: '#ff6b00',
-            pointBorderColor: '#0A0A0A',
+            pointBorderColor: pointBorder,
             pointBorderWidth: 2,
             pointRadius: 5,
             pointHoverRadius: 7,
@@ -245,9 +276,9 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#141414',
-            titleColor: '#9ca3af',
-            bodyColor: '#ffffff',
+            backgroundColor: tooltipBg,
+            titleColor: tooltipTitle,
+            bodyColor: tooltipBody,
             borderColor: '#9d00ff',
             borderWidth: 1,
             padding: 10,
@@ -270,15 +301,15 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
         },
         scales: {
           x: {
-            grid: { color: 'rgba(255, 255, 255, 0.04)' },
-            ticks: { color: '#9ca3af', font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 },
+            grid: { color: gridX },
+            ticks: { color: tickColor, font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 },
           },
           y: {
             suggestedMin: Math.max(0, minCarga - margem),
             suggestedMax: maxCarga + margem,
-            grid: { color: 'rgba(255, 255, 255, 0.06)' },
+            grid: { color: gridY },
             ticks: {
-              color: '#9ca3af',
+              color: tickColor,
               font: { size: 11 },
               callback: (v) => `${v} kg`,
             },
@@ -302,8 +333,18 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     const labels = dias.map((d) => this.formatarDataCurta(d.data));
     const volumes = dias.map((d) => Math.round(d.volumeTotalKg));
 
+    const isDark = this.themeService.isEscuroAtivo;
+    const tooltipBg = isDark ? '#141414' : '#ffffff';
+    const tooltipTitle = isDark ? '#9ca3af' : '#64748b';
+    const tooltipBody = isDark ? '#ffffff' : '#0f172a';
+    const gridX = isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.06)';
+    const gridY = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.08)';
+    const tickColor = isDark ? '#9ca3af' : '#475569';
+    const pointBorder = isDark ? '#0A0A0A' : '#ffffff';
+    const greenStroke = isDark ? '#00e676' : '#059669';
+
     const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
-    gradiente.addColorStop(0, 'rgba(0, 230, 118, 0.3)');
+    gradiente.addColorStop(0, isDark ? 'rgba(0, 230, 118, 0.3)' : 'rgba(5, 150, 105, 0.22)');
     gradiente.addColorStop(1, 'rgba(0, 230, 118, 0.0)');
 
     this.chartTonagem = new Chart(ctx, {
@@ -314,13 +355,13 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
           {
             label: 'Tonagem Total (kg)',
             data: volumes,
-            borderColor: '#00e676',
+            borderColor: greenStroke,
             backgroundColor: gradiente,
             borderWidth: 2.5,
             fill: true,
             tension: 0.35,
-            pointBackgroundColor: '#00e676',
-            pointBorderColor: '#0A0A0A',
+            pointBackgroundColor: greenStroke,
+            pointBorderColor: pointBorder,
             pointBorderWidth: 2,
             pointRadius: dias.length > 20 ? 3 : 4.5,
             pointHoverRadius: 7,
@@ -334,10 +375,10 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#141414',
-            titleColor: '#9ca3af',
-            bodyColor: '#ffffff',
-            borderColor: '#00e676',
+            backgroundColor: tooltipBg,
+            titleColor: tooltipTitle,
+            bodyColor: tooltipBody,
+            borderColor: greenStroke,
             borderWidth: 1,
             padding: 10,
             displayColors: false,
@@ -358,14 +399,14 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
         },
         scales: {
           x: {
-            grid: { color: 'rgba(255, 255, 255, 0.04)' },
-            ticks: { color: '#9ca3af', font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 },
+            grid: { color: gridX },
+            ticks: { color: tickColor, font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 },
           },
           y: {
             beginAtZero: true,
-            grid: { color: 'rgba(255, 255, 255, 0.06)' },
+            grid: { color: gridY },
             ticks: {
-              color: '#9ca3af',
+              color: tickColor,
               font: { size: 11 },
               callback: (v) => {
                 const n = Number(v);

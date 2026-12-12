@@ -26,5 +26,22 @@
         ]
       }
     }
+  ],
+  "dataGroups": [
+    {
+      "name": "api-catalogo-exercicios",
+      "urls": [
+        "https://fit-pa.onrender.com/api/Exercicios",
+        "https://fit-pa.onrender.com/api/Exercicios/grupos",
+        "/api/Exercicios",
+        "/api/Exercicios/grupos"
+      ],
+      "cacheConfig": {
+        "strategy": "freshness",
+        "maxSize": 20,
+        "maxAge": "7d",
+        "timeout": "5s"
+      }
+    }
   ]
 }

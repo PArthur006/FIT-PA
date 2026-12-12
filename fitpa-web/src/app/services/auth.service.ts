@@ -2,7 +2,7 @@ import { Injectable, Inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { environment } from '../../environments/environment';
 
 export interface LoginCredentials {
   username: string;
@@ -109,10 +109,34 @@ export class AuthService {
 
   /*
    * Sessão
-   * Verifica se existe token salvo para indicar autenticação ativa.
+   * Verifica se existe token salvo e se ele ainda não expirou (claim exp do JWT).
    */
   estaLogado(): boolean {
-    return this.obterToken() !== null;
+    return this.isTokenValido();
+  }
+
+  isTokenValido(): boolean {
+    const token = this.obterToken();
+    if (!token || !this.isBrowser) return false;
+
+    try {
+      const partes = token.split('.');
+      if (partes.length !== 3) return false;
+
+      const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(base64));
+      if (typeof payload?.exp === 'number') {
+        const expMs = payload.exp * 1000;
+        if (expMs <= Date.now()) {
+          this.sair();
+          return false;
+        }
+      }
+      return true;
+    } catch {
+      this.sair();
+      return false;
+    }
   }
 
   /*

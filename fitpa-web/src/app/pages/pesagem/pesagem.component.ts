@@ -11,12 +11,23 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Chart, registerables } from 'chart.js';
+import {
+  Chart,
+  LineController,
+  LineElement,
+  PointElement,
+  LinearScale,
+  CategoryScale,
+  Tooltip,
+  Filler,
+} from 'chart.js';
+import { Subscription } from 'rxjs';
 import { PesagemService } from '../../services/pesagem.service';
 import { MetricaService } from '../../services/metrica.service';
+import { ThemeService } from '../../services/theme.service';
 import { Pesagem } from '../../models/pesagem.model';
 
-Chart.register(...registerables);
+Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler);
 
 export type PeriodoPesagem = 'semanal' | 'mensal' | 'trimestral';
 
@@ -49,12 +60,14 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
   erroExportacao: string = '';
 
   private chart: Chart | null = null;
+  private temaSub: Subscription | null = null;
   private viewInicializada: boolean = false;
   private isBrowser: boolean;
 
   constructor(
     private pesagemService: PesagemService,
     private metricaService: MetricaService,
+    private themeService: ThemeService,
     @Inject(PLATFORM_ID) platformId: Object,
     private cdr: ChangeDetectorRef
   ) {
@@ -94,6 +107,11 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
 
     if (this.isBrowser) {
       this.carregarPesagens();
+      this.temaSub = this.themeService.temaEfetivo$.subscribe(() => {
+        if (this.viewInicializada && this.pesagens.length > 0) {
+          this.atualizarGrafico();
+        }
+      });
     }
   }
 
@@ -105,6 +123,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.temaSub?.unsubscribe();
     this.destruirGrafico();
   }
 
@@ -261,8 +280,17 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
     const maxPeso = Math.max(...valores);
     const margem = Math.max(0.5, Number(((maxPeso - minPeso) * 0.25).toFixed(1)));
 
+    const isDark = this.themeService.isEscuroAtivo;
+    const tooltipBg = isDark ? '#141414' : '#ffffff';
+    const tooltipTitle = isDark ? '#9ca3af' : '#64748b';
+    const tooltipBody = isDark ? '#ffffff' : '#0f172a';
+    const gridX = isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.06)';
+    const gridY = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.08)';
+    const tickColor = isDark ? '#9ca3af' : '#475569';
+    const pointBorder = isDark ? '#0A0A0A' : '#ffffff';
+
     const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
-    gradiente.addColorStop(0, 'rgba(157, 0, 255, 0.35)');
+    gradiente.addColorStop(0, isDark ? 'rgba(157, 0, 255, 0.35)' : 'rgba(157, 0, 255, 0.22)');
     gradiente.addColorStop(1, 'rgba(157, 0, 255, 0.0)');
 
     this.chart = new Chart(ctx, {
@@ -278,8 +306,8 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
             borderWidth: 2.5,
             fill: true,
             tension: 0.35,
-            pointBackgroundColor: '#c084fc',
-            pointBorderColor: '#0A0A0A',
+            pointBackgroundColor: isDark ? '#c084fc' : '#9d00ff',
+            pointBorderColor: pointBorder,
             pointBorderWidth: 2,
             pointRadius: dadosPeriodo.length > 20 ? 3 : 5,
             pointHoverRadius: 7,
@@ -298,9 +326,9 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
             display: false,
           },
           tooltip: {
-            backgroundColor: '#141414',
-            titleColor: '#9ca3af',
-            bodyColor: '#ffffff',
+            backgroundColor: tooltipBg,
+            titleColor: tooltipTitle,
+            bodyColor: tooltipBody,
             borderColor: '#9d00ff',
             borderWidth: 1,
             padding: 10,
@@ -317,10 +345,10 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
         scales: {
           x: {
             grid: {
-              color: 'rgba(255, 255, 255, 0.04)',
+              color: gridX,
             },
             ticks: {
-              color: '#9ca3af',
+              color: tickColor,
               font: { size: 11 },
               maxRotation: 0,
               autoSkip: true,
@@ -331,10 +359,10 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
             suggestedMin: Number((minPeso - margem).toFixed(1)),
             suggestedMax: Number((maxPeso + margem).toFixed(1)),
             grid: {
-              color: 'rgba(255, 255, 255, 0.06)',
+              color: gridY,
             },
             ticks: {
-              color: '#9ca3af',
+              color: tickColor,
               font: { size: 11 },
               callback: (value) => `${value} kg`,
             },
