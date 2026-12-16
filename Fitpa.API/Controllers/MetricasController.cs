@@ -56,6 +56,15 @@ namespace Fitpa.API.Controllers
             return Ok(resultado);
         }
 
+        [HttpGet("contexto-ia")]
+        [EnableRateLimiting("AiLimit")]
+        public async Task<ActionResult<ResumoContextoUsuarioDto>> ObterContextoIa(CancellationToken ct = default)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var contexto = await _metricasService.ObterContextoIaAsync(usuarioId, ct);
+            return Ok(contexto);
+        }
+
         [HttpGet("exportar/pesagem")]
         public async Task<IActionResult> ExportarPesagemCsv(CancellationToken ct)
         {

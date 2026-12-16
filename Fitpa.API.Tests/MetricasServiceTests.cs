@@ -105,5 +105,11 @@ public class MetricasServiceTests
         var volume = await service.ObterVolumeSemanalPorGrupoAsync(1, 7);
         Assert.Equal(1, volume.Single(v => v.GrupoMuscular == "Peito").SeriesValidas);
         Assert.Equal(3, volume.Single(v => v.GrupoMuscular == "Costas").SeriesValidas);
+
+        // Contexto enxuto para IA (v2.0) consolida treinos, volume semanal e PRs
+        var contextoIa = await service.ObterContextoIaAsync(1);
+        Assert.Equal(2, contextoIa.TreinosUltimos30Dias);
+        Assert.Equal(3, contextoIa.PrincipaisPrs.Count);
+        Assert.NotEmpty(contextoIa.VolumeSemanalPorGrupo);
     }
 }

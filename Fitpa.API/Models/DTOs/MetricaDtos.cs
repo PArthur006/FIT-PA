@@ -98,4 +98,17 @@ namespace Fitpa.API.Models.DTOs
         public int MetaMaximaSeries { get; set; } = 20;
         public string Status { get; set; } = "Abaixo"; // Abaixo | Ideal | Alto
     }
+
+    public class ResumoContextoUsuarioDto
+    {
+        public DateTime GeradoEmUtc { get; set; } = DateTime.UtcNow;
+        public int TreinosUltimos30Dias { get; set; }
+        public int SequenciaAtualDias { get; set; }
+        public decimal? PesoAtualKg { get; set; }
+        public decimal? VariacaoPesoKg { get; set; }
+        public decimal? UltimaCinturaCm { get; set; }
+        public List<VolumeGrupoMuscularDto> VolumeSemanalPorGrupo { get; set; } = new();
+        public List<ExercicioPraticadoResumoDto> PrincipaisPrs { get; set; } = new();
+        public List<string> RotinasAtivas { get; set; } = new();
+    }
 }

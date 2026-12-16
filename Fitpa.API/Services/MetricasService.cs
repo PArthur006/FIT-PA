@@ -14,6 +14,7 @@ namespace Fitpa.API.Services
         Task<List<ExercicioPraticadoResumoDto>> ObterExerciciosPraticadosAsync(int usuarioId, CancellationToken ct = default);
         Task<ExercicioProgressaoResponseDto?> ObterProgressaoExercicioAsync(int usuarioId, int exercicioId, CancellationToken ct = default);
         Task<List<VolumeGrupoMuscularDto>> ObterVolumeSemanalPorGrupoAsync(int usuarioId, int dias = 7, CancellationToken ct = default);
+        Task<ResumoContextoUsuarioDto> ObterContextoIaAsync(int usuarioId, CancellationToken ct = default);
         Task<ArquivoCsvResult> ExportarPesagemCsvAsync(int usuarioId, CancellationToken ct = default);
         Task<ArquivoCsvResult> ExportarTreinosCsvAsync(int usuarioId, CancellationToken ct = default);
         Task<ArquivoCsvResult> ExportarPrsCsvAsync(int usuarioId, CancellationToken ct = default);
@@ -392,6 +393,41 @@ namespace Fitpa.API.Services
                 .OrderByDescending(x => x.SeriesValidas)
                 .ThenBy(x => x.GrupoMuscular)
                 .ToList();
+        }
+
+        public async Task<ResumoContextoUsuarioDto> ObterContextoIaAsync(int usuarioId, CancellationToken ct = default)
+        {
+            var historico = await ObterHistoricoAsync(usuarioId, 30, ct);
+            var volumeSemanal = await ObterVolumeSemanalPorGrupoAsync(usuarioId, 7, ct);
+            var praticados = await ObterExerciciosPraticadosAsync(usuarioId, ct);
+
+            var rotinasAtivas = await _context.Rotinas
+                .AsNoTracking()
+                .Where(r => r.UsuarioId == usuarioId)
+                .OrderBy(r => r.Nome)
+                .Select(r => string.IsNullOrWhiteSpace(r.DiaDaSemana) ? r.Nome : $"{r.Nome} ({r.DiaDaSemana})")
+                .Take(10)
+                .ToListAsync(ct);
+
+            var ultimaCintura = await _context.MedidasCorporais
+                .AsNoTracking()
+                .Where(m => m.UsuarioId == usuarioId && m.CinturaCm != null)
+                .OrderByDescending(m => m.Data)
+                .Select(m => m.CinturaCm)
+                .FirstOrDefaultAsync(ct);
+
+            return new ResumoContextoUsuarioDto
+            {
+                GeradoEmUtc = DateTime.UtcNow,
+                TreinosUltimos30Dias = historico.TreinosPorDia.Count,
+                SequenciaAtualDias = historico.SequenciaAtualDias,
+                PesoAtualKg = historico.PesoAtualKg,
+                VariacaoPesoKg = historico.VariacaoPesoKg,
+                UltimaCinturaCm = ultimaCintura,
+                VolumeSemanalPorGrupo = volumeSemanal,
+                PrincipaisPrs = praticados.Take(12).ToList(),
+                RotinasAtivas = rotinasAtivas
+            };
         }
 
         public async Task<ArquivoCsvResult> ExportarPesagemCsvAsync(int usuarioId, CancellationToken ct = default)
