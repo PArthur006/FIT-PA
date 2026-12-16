@@ -5,6 +5,7 @@ import { filter } from 'rxjs/operators';
 import { NetworkErrorService } from './services/network-error.service';
 import { ThemeService } from './services/theme.service';
 import { PwaUpdateService } from './services/pwa-update.service';
+import { OfflineSyncService } from './services/offline-sync.service';
 import { routeTransitionAnimations } from './animations/route.animations';
 import { TabSwipeNavDirective } from './directives/tab-swipe-nav.directive';
 
@@ -32,7 +33,8 @@ export class App {
     private router: Router,
     public networkErrorService: NetworkErrorService,
     private themeService: ThemeService,
-    public pwaUpdateService: PwaUpdateService
+    public pwaUpdateService: PwaUpdateService,
+    public offlineSyncService: OfflineSyncService
   ) {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)

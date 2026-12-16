@@ -25,6 +25,24 @@
     </div>
   }
   
+  <!-- Banner de Fila Offline-First (Sync Queue) -->
+  @if (offlineSyncService.pendentesCount() > 0) {
+    <div class="bg-amber-500 text-black px-4 py-2 text-xs font-bold flex items-center justify-between gap-2 z-50 shrink-0">
+      <span>
+        {{ offlineSyncService.pendentesCount() }}
+        {{ offlineSyncService.pendentesCount() === 1 ? 'registro offline pendente' : 'registros offline pendentes' }}
+      </span>
+      <button
+        type="button"
+        (click)="offlineSyncService.sincronizarAgora()"
+        [disabled]="offlineSyncService.sincronizando() || offlineSyncService.offline()"
+        class="px-2.5 py-1 rounded-lg bg-black/15 hover:bg-black/25 disabled:opacity-50 transition"
+      >
+        {{ offlineSyncService.sincronizando() ? 'Sincronizando...' : offlineSyncService.offline() ? 'Sem conexão' : 'Sincronizar' }}
+      </button>
+    </div>
+  }
+
   <!-- Área Dinâmica (Telas com Transição Animada e Swipe entre Abas) -->
   <main
     appTabSwipeNav

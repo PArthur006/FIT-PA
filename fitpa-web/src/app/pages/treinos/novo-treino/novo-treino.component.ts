@@ -15,6 +15,8 @@ import { calcularOneRmEpley } from '../../../core/fitness-math';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
 import { TreinoDraftService } from '../../../services/treino-draft.service';
+import { OfflineSyncService } from '../../../services/offline-sync.service';
+import { WorkoutShareCardService } from '../../../services/workout-share-card.service';
 import { HomeCalendarComponent } from '../../../components/home-calendar/home-calendar.component';
 import { RestTimerComponent } from '../../../components/rest-timer/rest-timer.component';
 import { PlateCalculatorComponent } from '../../../components/plate-calculator/plate-calculator.component';
@@ -118,6 +120,7 @@ export class NovoTreinoComponent implements OnInit {
   // Celebração de Novos PRs detectados ao salvar o treino
   novosPrsCelebracao: NovoPrDetectadoDto[] = [];
   isModalPrsAberto: boolean = false;
+  compartilhandoCard: boolean = false;
 
   constructor(
     private exercicioService: ExercicioService,
@@ -125,6 +128,8 @@ export class NovoTreinoComponent implements OnInit {
     private rotinaService: RotinaService,
     private metricaService: MetricaService,
     private draftService: TreinoDraftService,
+    private offlineSyncService: OfflineSyncService,
+    private shareCardService: WorkoutShareCardService,
     private route: ActivatedRoute,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
@@ -701,6 +706,67 @@ export class NovoTreinoComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
+  async compartilharCardTreino() {
+    if (this.compartilhandoCard || this.exerciciosExecutados.length === 0) return;
+    this.compartilhandoCard = true;
+    this.cdr.detectChanges();
+
+    try {
+      let volumeTotalKg = 0;
+      let totalSeries = 0;
+      let minutosCardio = 0;
+
+      const exerciciosResumo = this.exerciciosExecutados.map((item) => {
+        if (item.exercicio.tipo === 'Cardio') {
+          minutosCardio += item.duracaoMinutos ?? 0;
+          return {
+            nome: item.exercicio.nome,
+            grupoMuscular: item.exercicio.grupoMuscular,
+            tipo: 'Cardio',
+            totalSeries: 0,
+            melhorCargaKg: 0,
+            duracaoMinutos: item.duracaoMinutos,
+            distanciaKm: item.distanciaKm,
+          };
+        }
+
+        const validas = item.series.filter((s) => s.tipoSerie !== 'Aquecimento');
+        const base = validas.length > 0 ? validas : item.series;
+        totalSeries += base.length;
+        volumeTotalKg += base.reduce((acc, s) => acc + (Number(s.peso) || 0) * (Number(s.repeticoes) || 0), 0);
+        const pesos = base.map((s) => Number(s.peso) || 0);
+        const melhorCargaKg = pesos.length > 0
+          ? (item.exercicio.progressaoInversa ? Math.min(...pesos) : Math.max(...pesos))
+          : 0;
+
+        return {
+          nome: item.exercicio.nome,
+          grupoMuscular: item.exercicio.grupoMuscular,
+          tipo: 'Musculacao',
+          totalSeries: base.length,
+          melhorCargaKg,
+        };
+      });
+
+      const status = await this.shareCardService.compartilharOuBaixar({
+        dataIso: this.dataTreino || this.obterDataAtualFormatada(),
+        titulo: this.rotinaOrigemNome || this.tituloDataCabecalho,
+        exercicios: exerciciosResumo,
+        volumeTotalKg,
+        totalSeries,
+        minutosCardio,
+        novosPrs: this.novosPrsCelebracao,
+      });
+
+      if (status === 'downloaded') {
+        this.exibirToastRascunho('Card do treino baixado em PNG!');
+      }
+    } finally {
+      this.compartilhandoCard = false;
+      this.cdr.detectChanges();
+    }
+  }
+
   obterSiglaTipoSerie(tipo: TipoSerie | undefined): string {
     switch (tipo) {
       case 'Aquecimento':
@@ -895,6 +961,25 @@ export class NovoTreinoComponent implements OnInit {
       error: (err) => {
         console.error('Erro ao salvar treino:', err);
         this.salvando = false;
+
+        const semConexao =
+          (isPlatformBrowser(this.platformId) && !navigator.onLine) ||
+          err?.status === 0;
+
+        if (semConexao) {
+          this.offlineSyncService.enfileirarTreino(
+            dto,
+            this.modoEdicaoTreino && this.treinoIdAtual ? this.treinoIdAtual : null
+          );
+          this.limparRascunho();
+          this.treinoConcluido = true;
+          this.modoEdicaoTreino = false;
+          this.mensagemSucesso =
+            'Sem sinal! Treino salvo na fila offline e será sincronizado automaticamente quando a conexão voltar.';
+          this.cdr.detectChanges();
+          return;
+        }
+
         this.mensagemErro = 'Erro ao salvar o treino. Tente novamente.';
         this.cdr.detectChanges();
       },
