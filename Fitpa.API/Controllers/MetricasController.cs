@@ -48,6 +48,14 @@ namespace Fitpa.API.Controllers
             return Ok(response);
         }
 
+        [HttpGet("volume-semanal")]
+        public async Task<ActionResult<List<VolumeGrupoMuscularDto>>> ObterVolumeSemanal([FromQuery] int dias = 7, CancellationToken ct = default)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var resultado = await _metricasService.ObterVolumeSemanalPorGrupoAsync(usuarioId, dias, ct);
+            return Ok(resultado);
+        }
+
         [HttpGet("exportar/pesagem")]
         public async Task<IActionResult> ExportarPesagemCsv(CancellationToken ct)
         {

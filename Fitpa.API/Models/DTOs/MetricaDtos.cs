@@ -88,4 +88,14 @@ namespace Fitpa.API.Models.DTOs
         public int TotalSessoes { get; set; }
         public List<ExercicioProgressaoPontoDto> Pontos { get; set; } = new();
     }
+
+    public class VolumeGrupoMuscularDto
+    {
+        public string GrupoMuscular { get; set; } = string.Empty;
+        public int SeriesValidas { get; set; }
+        public double VolumeTotalKg { get; set; }
+        public int MetaMinimaSeries { get; set; } = 10;
+        public int MetaMaximaSeries { get; set; } = 20;
+        public string Status { get; set; } = "Abaixo"; // Abaixo | Ideal | Alto
+    }
 }

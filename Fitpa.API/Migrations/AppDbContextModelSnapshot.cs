@@ -60,6 +60,51 @@ namespace Fitpa.API.Migrations
                     b.ToTable("Exercicios");
                 });
 
+            modelBuilder.Entity("Fitpa.API.Models.MedidaCorporal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("AbdomenCm")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("AlturaCm")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("BracoDireitoCm")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("BracoEsquerdoCm")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("CinturaCm")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("CoxaDireitaCm")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("CoxaEsquerdaCm")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("ToraxCm")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "Data");
+
+                    b.ToTable("MedidasCorporais");
+                });
+
             modelBuilder.Entity("Fitpa.API.Models.Pesagem", b =>
                 {
                     b.Property<int>("Id")
@@ -289,6 +334,17 @@ namespace Fitpa.API.Migrations
                         .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Fitpa.API.Models.MedidaCorporal", b =>
+                {
+                    b.HasOne("Fitpa.API.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Usuario");
                 });

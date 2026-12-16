@@ -83,6 +83,15 @@ export interface ExercicioProgressaoResponse {
   pontos: ExercicioProgressaoPonto[];
 }
 
+export interface VolumeGrupoMuscularDto {
+  grupoMuscular: string;
+  seriesValidas: number;
+  volumeTotalKg: number;
+  metaMinimaSeries: number;
+  metaMaximaSeries: number;
+  status: 'Abaixo' | 'Ideal' | 'Alto';
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -103,6 +112,12 @@ export class MetricaService {
 
   obterProgressaoExercicio(exercicioId: number): Observable<ExercicioProgressaoResponse> {
     return this.http.get<ExercicioProgressaoResponse>(`${this.apiUrl}/exercicio/${exercicioId}`);
+  }
+
+  obterVolumeSemanal(dias: number = 7): Observable<VolumeGrupoMuscularDto[]> {
+    return this.http.get<VolumeGrupoMuscularDto[]>(`${this.apiUrl}/volume-semanal`, {
+      params: { dias: dias.toString() },
+    });
   }
 
   exportarPesagemCsv(): Observable<Blob> {

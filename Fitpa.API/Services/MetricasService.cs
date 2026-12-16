@@ -13,6 +13,7 @@ namespace Fitpa.API.Services
         Task<MetricasHistoricoResponseDto> ObterHistoricoAsync(int usuarioId, int dias, CancellationToken ct = default);
         Task<List<ExercicioPraticadoResumoDto>> ObterExerciciosPraticadosAsync(int usuarioId, CancellationToken ct = default);
         Task<ExercicioProgressaoResponseDto?> ObterProgressaoExercicioAsync(int usuarioId, int exercicioId, CancellationToken ct = default);
+        Task<List<VolumeGrupoMuscularDto>> ObterVolumeSemanalPorGrupoAsync(int usuarioId, int dias = 7, CancellationToken ct = default);
         Task<ArquivoCsvResult> ExportarPesagemCsvAsync(int usuarioId, CancellationToken ct = default);
         Task<ArquivoCsvResult> ExportarTreinosCsvAsync(int usuarioId, CancellationToken ct = default);
         Task<ArquivoCsvResult> ExportarPrsCsvAsync(int usuarioId, CancellationToken ct = default);
@@ -349,6 +350,48 @@ namespace Fitpa.API.Services
                 TotalSessoes = pontos.Count,
                 Pontos = pontos
             };
+        }
+
+        public async Task<List<VolumeGrupoMuscularDto>> ObterVolumeSemanalPorGrupoAsync(int usuarioId, int dias = 7, CancellationToken ct = default)
+        {
+            var janelaDias = Math.Clamp(dias, 1, 90);
+            var inicioUtc = DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(-(janelaDias - 1)), DateTimeKind.Utc);
+
+            var registros = await _context.TreinosExercicios
+                .AsNoTracking()
+                .Where(te => te.Treino.UsuarioId == usuarioId && te.Treino.Data >= inicioUtc && te.Series.Any())
+                .Select(te => new
+                {
+                    GrupoMuscular = te.Exercicio.GrupoMuscular,
+                    Series = te.Series
+                        .Where(s => s.TipoSerie != "Aquecimento")
+                        .Select(s => new { s.Repeticoes, s.Peso })
+                        .ToList()
+                })
+                .ToListAsync(ct);
+
+            return registros
+                .Where(r => !string.IsNullOrWhiteSpace(r.GrupoMuscular) && r.Series.Count > 0)
+                .GroupBy(r => r.GrupoMuscular.Trim())
+                .Select(g =>
+                {
+                    var seriesValidas = g.Sum(x => x.Series.Count);
+                    var volume = g.Sum(x => x.Series.Sum(s => s.Peso * s.Repeticoes));
+                    var status = seriesValidas < 10 ? "Abaixo" : (seriesValidas <= 20 ? "Ideal" : "Alto");
+
+                    return new VolumeGrupoMuscularDto
+                    {
+                        GrupoMuscular = g.Key,
+                        SeriesValidas = seriesValidas,
+                        VolumeTotalKg = Math.Round(volume, 2),
+                        MetaMinimaSeries = 10,
+                        MetaMaximaSeries = 20,
+                        Status = status
+                    };
+                })
+                .OrderByDescending(x => x.SeriesValidas)
+                .ThenBy(x => x.GrupoMuscular)
+                .ToList();
         }
 
         public async Task<ArquivoCsvResult> ExportarPesagemCsvAsync(int usuarioId, CancellationToken ct = default)

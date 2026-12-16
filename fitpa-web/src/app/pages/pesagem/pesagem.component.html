@@ -20,6 +20,37 @@
     </button>
   </div>
 
+  <!-- Alternador Peso / Medidas Corporais -->
+  <div class="grid grid-cols-2 gap-2 bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-1.5 mb-6 shadow-md">
+    <button
+      type="button"
+      (click)="selecionarAba('peso')"
+      [ngClass]="
+        abaAtiva === 'peso'
+          ? 'bg-ultra-purple text-white shadow-[0_0_12px_rgba(157,0,255,0.4)]'
+          : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+      "
+      class="py-2.5 rounded-xl text-sm font-bold transition"
+    >
+      Peso (kg)
+    </button>
+    <button
+      type="button"
+      (click)="selecionarAba('medidas')"
+      [ngClass]="
+        abaAtiva === 'medidas'
+          ? 'bg-ultra-purple text-white shadow-[0_0_12px_rgba(157,0,255,0.4)]'
+          : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+      "
+      class="py-2.5 rounded-xl text-sm font-bold transition"
+    >
+      Medidas (cm)
+    </button>
+  </div>
+
+  @if (abaAtiva === 'medidas') {
+    <app-medidas-corporais></app-medidas-corporais>
+  } @else {
   <!-- Alerta de Erro na Exportação -->
   @if (erroExportacao) {
     <div class="mb-4 p-3 bg-red-500/10 border border-red-500/50 text-red-600 dark:text-red-400 rounded-xl text-xs font-medium">
@@ -250,5 +281,6 @@
       </div>
     </div>
   </div>
+  }
 
 </div>

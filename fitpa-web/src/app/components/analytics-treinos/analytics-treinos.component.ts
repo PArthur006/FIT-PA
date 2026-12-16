@@ -15,6 +15,8 @@ import {
   LineController,
   LineElement,
   PointElement,
+  BarController,
+  BarElement,
   LinearScale,
   CategoryScale,
   Tooltip,
@@ -26,10 +28,21 @@ import {
   MetricasHistoricoResponse,
   ExercicioPraticadoResumo,
   ExercicioProgressaoResponse,
+  VolumeGrupoMuscularDto,
 } from '../../services/metrica.service';
 import { ThemeService } from '../../services/theme.service';
 
-Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler);
+Chart.register(
+  LineController,
+  LineElement,
+  PointElement,
+  BarController,
+  BarElement,
+  LinearScale,
+  CategoryScale,
+  Tooltip,
+  Filler
+);
 
 @Component({
   selector: 'app-analytics-treinos',
@@ -40,11 +53,13 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryS
 export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
   @ViewChild('graficoExercicioCanvas') graficoExercicioCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('graficoTonagemCanvas') graficoTonagemCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('graficoVolumeSemanalCanvas') graficoVolumeSemanalCanvas?: ElementRef<HTMLCanvasElement>;
 
   exerciciosPraticados: ExercicioPraticadoResumo[] = [];
   exercicioSelecionadoId: number | null = null;
   progressao: ExercicioProgressaoResponse | null = null;
   historico: MetricasHistoricoResponse | null = null;
+  volumeSemanal: VolumeGrupoMuscularDto[] = [];
 
   // Alternância dinâmica do Eixo Y (Musculação: Peso vs Tonagem | Cardio: Distância vs Nível)
   metricaMusculacao: 'peso' | 'tonagem' = 'peso';
@@ -53,12 +68,14 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
   carregandoExercicios = false;
   carregandoProgressao = false;
   carregandoHistorico = false;
+  carregandoVolumeSemanal = false;
   exportandoTreinos = false;
   exportandoPrs = false;
   erro = '';
 
   private chartExercicio: Chart | null = null;
   private chartTonagem: Chart | null = null;
+  private chartVolumeSemanal: Chart | null = null;
   private temaSub: Subscription | null = null;
   private isBrowser: boolean;
 
@@ -75,12 +92,16 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     if (this.isBrowser) {
       this.carregarExerciciosPraticados();
       this.carregarHistoricoTonagem();
+      this.carregarVolumeSemanal();
       this.temaSub = this.themeService.temaEfetivo$.subscribe(() => {
         if (this.progressao && this.progressao.pontos.length > 0) {
           this.renderizarGraficoExercicio();
         }
         if (this.diasComTonagem.length > 0) {
           this.renderizarGraficoTonagem();
+        }
+        if (this.volumeSemanal.length > 0) {
+          this.renderizarGraficoVolumeSemanal();
         }
       });
     }
@@ -90,6 +111,7 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     this.temaSub?.unsubscribe();
     this.destruirChartExercicio();
     this.destruirChartTonagem();
+    this.destruirChartVolumeSemanal();
   }
 
   get diasComTonagem() {
@@ -225,6 +247,23 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
       error: (err) => {
         console.error('Erro ao carregar histórico de tonagem:', err);
         this.carregandoHistorico = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  carregarVolumeSemanal(): void {
+    this.carregandoVolumeSemanal = true;
+    this.metricaService.obterVolumeSemanal(7).subscribe({
+      next: (lista) => {
+        this.volumeSemanal = lista;
+        this.carregandoVolumeSemanal = false;
+        this.cdr.detectChanges();
+        this.renderizarGraficoVolumeSemanal();
+      },
+      error: (err) => {
+        console.error('Erro ao carregar volume semanal:', err);
+        this.carregandoVolumeSemanal = false;
         this.cdr.detectChanges();
       },
     });
@@ -594,10 +633,101 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     }
   }
 
+  private renderizarGraficoVolumeSemanal(): void {
+    if (!this.isBrowser) return;
+    this.destruirChartVolumeSemanal();
+
+    if (this.volumeSemanal.length === 0 || !this.graficoVolumeSemanalCanvas?.nativeElement) return;
+
+    const canvas = this.graficoVolumeSemanalCanvas.nativeElement;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const isDark = this.themeService.isEscuroAtivo;
+    const tooltipBg = isDark ? '#141414' : '#ffffff';
+    const tooltipTitle = isDark ? '#9ca3af' : '#64748b';
+    const tooltipBody = isDark ? '#ffffff' : '#0f172a';
+    const gridY = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.08)';
+    const tickColor = isDark ? '#9ca3af' : '#475569';
+
+    const labels = this.volumeSemanal.map((v) => v.grupoMuscular);
+    const series = this.volumeSemanal.map((v) => v.seriesValidas);
+    const cores = this.volumeSemanal.map((v) => {
+      if (v.status === 'Ideal') return isDark ? '#00e676' : '#059669';
+      if (v.status === 'Alto') return '#9d00ff';
+      return '#ff6b00';
+    });
+
+    this.chartVolumeSemanal = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Séries válidas (7d)',
+            data: series,
+            backgroundColor: cores,
+            borderRadius: 8,
+            maxBarThickness: 38,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: tooltipBg,
+            titleColor: tooltipTitle,
+            bodyColor: tooltipBody,
+            borderColor: '#9d00ff',
+            borderWidth: 1,
+            padding: 10,
+            displayColors: false,
+            callbacks: {
+              label: (item) => {
+                const v = this.volumeSemanal[item.dataIndex];
+                return [
+                  `${v.seriesValidas} séries válidas (Faixa: ${v.metaMinimaSeries}–${v.metaMaximaSeries})`,
+                  `Status: ${v.status}`,
+                  `Volume: ${Math.round(v.volumeTotalKg).toLocaleString('pt-BR')} kg`,
+                ];
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: tickColor, font: { size: 11 } },
+          },
+          y: {
+            beginAtZero: true,
+            suggestedMax: 22,
+            grid: { color: gridY },
+            ticks: {
+              color: tickColor,
+              font: { size: 11 },
+              stepSize: 5,
+            },
+          },
+        },
+      },
+    });
+  }
+
   private destruirChartTonagem(): void {
     if (this.chartTonagem) {
       this.chartTonagem.destroy();
       this.chartTonagem = null;
+    }
+  }
+
+  private destruirChartVolumeSemanal(): void {
+    if (this.chartVolumeSemanal) {
+      this.chartVolumeSemanal.destroy();
+      this.chartVolumeSemanal = null;
     }
   }
 }

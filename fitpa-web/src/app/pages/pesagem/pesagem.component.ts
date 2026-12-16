@@ -26,6 +26,7 @@ import { PesagemService } from '../../services/pesagem.service';
 import { MetricaService } from '../../services/metrica.service';
 import { ThemeService } from '../../services/theme.service';
 import { Pesagem } from '../../models/pesagem.model';
+import { MedidasCorporaisComponent } from '../../components/medidas-corporais/medidas-corporais.component';
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler);
 
@@ -34,12 +35,13 @@ export type PeriodoPesagem = 'semanal' | 'mensal' | 'trimestral';
 @Component({
   selector: 'app-pesagem',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MedidasCorporaisComponent],
   templateUrl: './pesagem.component.html',
 })
 export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('graficoPesagemCanvas') graficoCanvas?: ElementRef<HTMLCanvasElement>;
 
+  abaAtiva: 'peso' | 'medidas' = 'peso';
   pesagens: Pesagem[] = [];
   novoPeso: number | null = null;
   dataSelecionada: string = '';
@@ -72,6 +74,14 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
     private cdr: ChangeDetectorRef
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
+  }
+
+  selecionarAba(aba: 'peso' | 'medidas'): void {
+    this.abaAtiva = aba;
+    this.cdr.detectChanges();
+    if (aba === 'peso') {
+      setTimeout(() => this.atualizarGrafico(), 0);
+    }
   }
 
   exportarHistoricoPesagem(): void {

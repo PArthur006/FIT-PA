@@ -143,6 +143,7 @@ builder.Services.AddScoped<ITreinoService, TreinoService>();
 builder.Services.AddScoped<IRotinaService, RotinaService>();
 builder.Services.AddScoped<IExercicioService, ExercicioService>();
 builder.Services.AddScoped<IPesagemService, PesagemService>();
+builder.Services.AddScoped<IMedidaService, MedidaService>();
 
 /*
  * Autenticação JWT (UTF-8 padronizado com TokenService + validação fail-fast no startup)
