@@ -8,6 +8,7 @@ import {
   OnInit,
   Output,
   PLATFORM_ID,
+  Renderer2,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
@@ -20,12 +21,17 @@ export class TabSwipeNavDirective implements OnInit, OnDestroy {
   @Output() swipeNext = new EventEmitter<void>();
   @Output() swipePrev = new EventEmitter<void>();
 
-  private hammerManager: HammerManager | null = null;
   private isBrowser: boolean;
-  private destruido = false;
+  private unlisteners: Array<() => void> = [];
+
+  private activePointerId: number | null = null;
+  private startX: number = 0;
+  private startY: number = 0;
+  private startTime: number = 0;
 
   constructor(
     private el: ElementRef<HTMLElement>,
+    private renderer: Renderer2,
     @Inject(PLATFORM_ID) platformId: Object
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
@@ -36,49 +42,57 @@ export class TabSwipeNavDirective implements OnInit, OnDestroy {
 
     const nativeEl = this.el.nativeElement;
 
-    import('hammerjs')
-      .then((mod) => {
-        if (this.destruido) return;
+    this.unlisteners.push(
+      this.renderer.listen(nativeEl, 'pointerdown', (ev: PointerEvent) => {
+        if (this.tabSwipeDisabled || !ev.isPrimary) return;
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        if (this.deveIgnorarGesto(ev.target)) return;
 
-        const HammerCtor = (mod.default ?? mod) as unknown as HammerStatic;
-        const manager = new HammerCtor.Manager(nativeEl, {
-          touchAction: 'pan-y',
-        });
+        this.activePointerId = ev.pointerId;
+        this.startX = ev.clientX;
+        this.startY = ev.clientY;
+        this.startTime = performance.now();
+      }),
 
-        const swipe = new HammerCtor.Swipe({
-          direction: HammerCtor.DIRECTION_HORIZONTAL,
-          threshold: 50,
-          velocity: 0.4,
-        });
+      this.renderer.listen(nativeEl, 'pointerup', (ev: PointerEvent) => {
+        if (this.activePointerId !== ev.pointerId) return;
+        this.activePointerId = null;
 
-        manager.add(swipe);
+        if (this.tabSwipeDisabled || this.deveIgnorarGesto(ev.target)) return;
 
-        manager.on('swipeleft', (ev) => {
-          if (this.deveIgnorarGesto(ev)) return;
+        const deltaX = ev.clientX - this.startX;
+        const deltaY = ev.clientY - this.startY;
+        const elapsedMs = Math.max(1, performance.now() - this.startTime);
+        const velocityX = Math.abs(deltaX) / elapsedMs;
+
+        const ehHorizontal = Math.abs(deltaX) >= 50 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4;
+        const temVelocidade = velocityX >= 0.35;
+
+        if (!ehHorizontal || !temVelocidade) return;
+
+        if (deltaX < 0) {
           this.swipeNext.emit();
-        });
-
-        manager.on('swiperight', (ev) => {
-          if (this.deveIgnorarGesto(ev)) return;
+        } else {
           this.swipePrev.emit();
-        });
+        }
+      }),
 
-        this.hammerManager = manager;
+      this.renderer.listen(nativeEl, 'pointercancel', (ev: PointerEvent) => {
+        if (this.activePointerId === ev.pointerId) {
+          this.activePointerId = null;
+        }
       })
-      .catch((err) => {
-        console.warn('[TabSwipeNav] Falha ao carregar HammerJS:', err);
-      });
+    );
   }
 
   ngOnDestroy(): void {
-    this.destruido = true;
-    if (this.hammerManager) {
-      this.hammerManager.destroy();
-      this.hammerManager = null;
+    for (const unlisten of this.unlisteners) {
+      unlisten();
     }
+    this.unlisteners = [];
   }
 
-  private deveIgnorarGesto(ev: HammerInput): boolean {
+  private deveIgnorarGesto(target: EventTarget | null): boolean {
     if (this.tabSwipeDisabled) return true;
 
     // Ignora se há modal ou BottomSheet aberto sobre a tela
@@ -86,7 +100,7 @@ export class TabSwipeNavDirective implements OnInit, OnDestroy {
       return true;
     }
 
-    const alvo = ev.target as HTMLElement | null;
+    const alvo = target as HTMLElement | null;
     if (!alvo) return false;
 
     // Ignora gestos iniciados em cards com swipe-to-delete, inputs ou gráficos Chart.js

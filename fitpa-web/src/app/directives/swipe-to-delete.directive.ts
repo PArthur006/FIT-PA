@@ -21,9 +21,16 @@ export class SwipeToDeleteDirective implements OnInit, OnDestroy {
   @Input() swipeThreshold: number = 95;
   @Output() swipedDelete = new EventEmitter<void>();
 
-  private hammerManager: HammerManager | null = null;
   private isBrowser: boolean;
   private destruido: boolean = false;
+  private unlisteners: Array<() => void> = [];
+
+  private activePointerId: number | null = null;
+  private startX: number = 0;
+  private startY: number = 0;
+  private startTime: number = 0;
+  private arrastando: boolean = false;
+  private bloqueadoVertical: boolean = false;
 
   constructor(
     private el: ElementRef<HTMLElement>,
@@ -40,72 +47,93 @@ export class SwipeToDeleteDirective implements OnInit, OnDestroy {
     // Permite scroll vertical nativo enquanto reconhece swipe horizontal
     this.renderer.setStyle(nativeEl, 'touch-action', 'pan-y');
 
-    import('hammerjs')
-      .then((mod) => {
-        if (this.destruido) return;
+    this.unlisteners.push(
+      this.renderer.listen(nativeEl, 'pointerdown', (ev: PointerEvent) => {
+        if (this.swipeDisabled || !ev.isPrimary) return;
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
 
-        const HammerCtor = (mod.default ?? mod) as unknown as HammerStatic;
-        const manager = new HammerCtor.Manager(nativeEl, {
-          touchAction: 'pan-y',
-        });
+        this.activePointerId = ev.pointerId;
+        this.startX = ev.clientX;
+        this.startY = ev.clientY;
+        this.startTime = performance.now();
+        this.arrastando = false;
+        this.bloqueadoVertical = false;
+      }),
 
-        const pan = new HammerCtor.Pan({
-          direction: HammerCtor.DIRECTION_HORIZONTAL,
-          threshold: 10,
-        });
-        const swipe = new HammerCtor.Swipe({
-          direction: HammerCtor.DIRECTION_LEFT,
-          velocity: 0.35,
-        });
-        swipe.recognizeWith(pan);
+      this.renderer.listen(nativeEl, 'pointermove', (ev: PointerEvent) => {
+        if (this.swipeDisabled || this.activePointerId !== ev.pointerId || this.bloqueadoVertical) {
+          return;
+        }
 
-        manager.add([pan, swipe]);
+        const deltaX = ev.clientX - this.startX;
+        const deltaY = ev.clientY - this.startY;
 
-        let arrastando = false;
-
-        manager.on('panstart', () => {
-          if (this.swipeDisabled) return;
-          arrastando = true;
-          this.renderer.setStyle(nativeEl, 'transition', 'none');
-        });
-
-        manager.on('panmove', (ev) => {
-          if (this.swipeDisabled || !arrastando) return;
-          // Permite deslizar apenas para a esquerda (deltaX negativo)
-          const deslocamento = Math.min(0, Math.max(-180, ev.deltaX));
-          this.renderer.setStyle(nativeEl, 'transform', `translateX(${deslocamento}px)`);
-        });
-
-        manager.on('panend pancancel', (ev) => {
-          if (this.swipeDisabled || !arrastando) return;
-          arrastando = false;
-
-          const passouLimite = ev.deltaX <= -this.swipeThreshold || ev.velocityX <= -0.5;
-          if (passouLimite) {
-            this.animarSaidaEEmitir(nativeEl);
-          } else {
-            this.voltarPosicaoOriginal(nativeEl);
+        if (!this.arrastando) {
+          if (Math.abs(deltaY) > 10 && Math.abs(deltaY) > Math.abs(deltaX)) {
+            this.bloqueadoVertical = true;
+            return;
           }
-        });
 
-        manager.on('swipeleft', () => {
-          if (this.swipeDisabled) return;
-          arrastando = false;
-          this.animarSaidaEEmitir(nativeEl);
-        });
+          if (deltaX < -10 && Math.abs(deltaX) > Math.abs(deltaY)) {
+            this.arrastando = true;
+            this.renderer.setStyle(nativeEl, 'transition', 'none');
+            try {
+              nativeEl.setPointerCapture(ev.pointerId);
+            } catch {
+              // Ignora caso o ponteiro não suporte captura
+            }
+          } else {
+            return;
+          }
+        }
 
-        this.hammerManager = manager;
+        // Permite deslizar apenas para a esquerda (deltaX negativo)
+        const deslocamento = Math.min(0, Math.max(-180, deltaX));
+        this.renderer.setStyle(nativeEl, 'transform', `translateX(${deslocamento}px)`);
+      }),
+
+      this.renderer.listen(nativeEl, 'pointerup', (ev: PointerEvent) => {
+        this.finalizarGesto(nativeEl, ev, false);
+      }),
+
+      this.renderer.listen(nativeEl, 'pointercancel', (ev: PointerEvent) => {
+        this.finalizarGesto(nativeEl, ev, true);
       })
-      .catch((err) => {
-        console.warn('[SwipeToDelete] Falha ao carregar HammerJS:', err);
-      });
+    );
   }
 
   ngOnDestroy(): void {
     this.destruido = true;
-    if (this.hammerManager) {
-      this.hammerManager.destroy();
-      this.hammerManager = null;
+    for (const unlisten of this.unlisteners) {
+      unlisten();
+    }
+    this.unlisteners = [];
+  }
+
+  private finalizarGesto(nativeEl: HTMLElement, ev: PointerEvent, cancelado: boolean): void {
+    if (this.activePointerId !== ev.pointerId) return;
+
+    const estavaArrastando = this.arrastando;
+    const deltaX = ev.clientX - this.startX;
+    const elapsedMs = Math.max(1, performance.now() - this.startTime);
+    const velocityX = deltaX / elapsedMs;
+
+    this.activePointerId = null;
+    this.arrastando = false;
+    this.bloqueadoVertical = false;
+
+    if (!estavaArrastando || this.swipeDisabled) return;
+
+    const passouLimite =
+      !cancelado &&
+      (deltaX <= -this.swipeThreshold ||
+        velocityX <= -0.5 ||
+        (deltaX <= -40 && velocityX <= -0.35));
+
+    if (passouLimite) {
+      this.animarSaidaEEmitir(nativeEl);
+    } else {
+      this.voltarPosicaoOriginal(nativeEl);
     }
   }
 
