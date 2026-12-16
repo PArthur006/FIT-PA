@@ -8,7 +8,8 @@ export const routes: Routes = [
 
   {
     path: 'login',
-    loadComponent: () => import('./pages/login/login').then((m) => m.LoginComponent),
+    loadComponent: () =>
+      import('./pages/login/login.component').then((m) => m.LoginComponent),
     canActivate: [guestGuard],
     data: { animation: 'Login' },
   },

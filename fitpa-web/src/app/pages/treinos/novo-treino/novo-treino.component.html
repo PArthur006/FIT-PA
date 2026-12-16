@@ -369,54 +369,15 @@
   </div>
 
   <!-- ========================================= -->
-  <!-- MODAL 1: BUSCA DO CATÁLOGO (BLUR)         -->
+  <!-- MODAL 1: BUSCA DO CATÁLOGO (COMPONENTE)   -->
   <!-- ========================================= -->
-  <div *ngIf="isModalBuscaAberto" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-in">
-    <div class="bg-white dark:bg-ultra-card w-full sm:max-w-lg h-[85vh] sm:h-auto sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800 animate-sheet-up">
-
-      <!-- Cabeçalho Modal Busca -->
-      <div class="p-4 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50 rounded-t-2xl">
-        <h2 class="text-gray-900 dark:text-white font-bold text-lg">Buscar Exercício</h2>
-        <button (click)="fecharModalBusca()" class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white bg-gray-200 dark:bg-gray-800 p-2 rounded-full">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-        </button>
-      </div>
-
-      <!-- Filtros -->
-      <div class="p-4 flex gap-2">
-        <input
-          type="text"
-          [(ngModel)]="termoPesquisa"
-          (ngModelChange)="aplicarFiltros()"
-          placeholder="Ex: Supino, Esteira..."
-          class="flex-1 bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple"
-        >
-        <select
-          [(ngModel)]="grupoSelecionado"
-          (ngModelChange)="aplicarFiltros()"
-          class="bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-2 py-2 rounded-lg border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple"
-        >
-          <option value="Todos">Todos os Grupos</option>
-          @for (grupo of gruposMusculares; track grupo) {
-            <option [value]="grupo">{{ grupo }}</option>
-          }
-        </select>
-      </div>
-
-      <!-- Lista Scrollável -->
-      <div class="flex-1 overflow-y-auto p-4 space-y-2">
-        <button
-          *ngFor="let ex of exerciciosFiltrados"
-          (click)="selecionarExercicioDoCatalogo(ex)"
-          class="w-full flex justify-between items-center p-4 bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl hover:border-ultra-purple/50 transition text-left"
-        >
-          <span class="text-gray-900 dark:text-white font-medium">{{ ex.nome }}</span>
-          <span class="text-xs font-semibold px-2 py-1 bg-gray-200 dark:bg-gray-800 text-ultra-orange rounded-full">{{ ex.grupoMuscular }}</span>
-        </button>
-        <p *ngIf="exerciciosFiltrados.length === 0" class="text-center text-gray-500 py-6">Nenhum exercício encontrado.</p>
-      </div>
-    </div>
-  </div>
+  <app-exercicio-busca-modal
+    [aberto]="isModalBuscaAberto"
+    [catalogo]="catalogoCompleto"
+    [gruposMusculares]="gruposMusculares"
+    (fechar)="fecharModalBusca()"
+    (selecionar)="selecionarExercicioDoCatalogo($event)"
+  ></app-exercicio-busca-modal>
 
   <!-- ========================================= -->
   <!-- MODAL 2: EDIÇÃO DE SÉRIES (BLUR)          -->
@@ -652,92 +613,15 @@
   <!-- ========================================= -->
   <!-- MODAL 4: BUSCAR EXERCÍCIOS SIMILARES      -->
   <!-- ========================================= -->
-  @if (isModalSimilaresAberto && exercicioAlvoSubstituicao) {
-    <div
-      class="fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-in"
-      (click)="fecharModalSimilares()"
-    >
-      <div
-        class="bg-white dark:bg-ultra-card w-full sm:max-w-lg h-[82vh] sm:h-auto sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-gray-200 dark:border-gray-800 animate-sheet-up"
-        (click)="$event.stopPropagation()"
-      >
-        <!-- Cabeçalho -->
-        <div class="p-4 border-b border-gray-200 dark:border-gray-800 flex justify-between items-start gap-3 bg-gray-50 dark:bg-gray-900/50 rounded-t-2xl">
-          <div class="min-w-0">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-ultra-orange">
-              Substituir apenas hoje
-            </span>
-            <h2 class="text-gray-900 dark:text-white font-bold text-lg truncate">
-              Similares a {{ exercicioAlvoSubstituicao.nome }}
-            </h2>
-          </div>
-          <button
-            type="button"
-            (click)="fecharModalSimilares()"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white bg-gray-200 dark:bg-gray-800 p-2 rounded-full shrink-0"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <!-- Lista de Similares -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
-          @if (carregandoSimilares) {
-            @for (s of [1, 2, 3, 4]; track s) {
-              <div class="p-4 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 animate-pulse">
-                <div class="h-4 bg-gray-200 dark:bg-gray-800 rounded w-2/3 mb-2"></div>
-                <div class="h-3 bg-gray-200 dark:bg-gray-800 rounded w-1/3"></div>
-              </div>
-            }
-          } @else if (erroSimilares) {
-            <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-600 dark:text-red-400 text-sm text-center">
-              {{ erroSimilares }}
-            </div>
-          } @else if (exerciciosSimilares.length === 0) {
-            <div class="p-8 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-dashed border-gray-300 dark:border-gray-800 text-center">
-              <p class="text-sm text-gray-600 dark:text-gray-400 font-medium">
-                Nenhum exercício similar encontrado no catálogo.
-              </p>
-            </div>
-          } @else {
-            @for (sim of exerciciosSimilares; track sim.id) {
-              <button
-                type="button"
-                (click)="substituirExercicioPorSimilar(sim)"
-                class="w-full p-4 bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl hover:border-ultra-purple transition text-left space-y-2"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-gray-900 dark:text-white font-semibold truncate">{{ sim.nome }}</span>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 bg-gray-200 dark:bg-gray-800 text-ultra-orange rounded-full shrink-0">
-                    {{ sim.grupoMuscular }}
-                  </span>
-                </div>
-
-                @if (sim.tags && sim.tags.length > 0) {
-                  <div class="flex flex-wrap gap-1.5">
-                    @for (tag of sim.tags; track tag) {
-                      <span
-                        [ngClass]="
-                          sim.tagsEmComum?.includes(tag)
-                            ? 'bg-ultra-purple/15 text-ultra-purple border-ultra-purple/40 font-semibold'
-                            : 'bg-white dark:bg-ultra-card text-gray-600 dark:text-gray-400 border-gray-300 dark:border-gray-700'
-                        "
-                        class="text-[11px] px-2 py-0.5 rounded-full border"
-                      >
-                        {{ tag }}
-                      </span>
-                    }
-                  </div>
-                }
-              </button>
-            }
-          }
-        </div>
-      </div>
-    </div>
-  }
+  <app-exercicios-similares-modal
+    [aberto]="isModalSimilaresAberto"
+    [exercicioAlvo]="exercicioAlvoSubstituicao"
+    [similares]="exerciciosSimilares"
+    [carregando]="carregandoSimilares"
+    [erro]="erroSimilares"
+    (fechar)="fecharModalSimilares()"
+    (substituir)="substituirExercicioPorSimilar($event)"
+  ></app-exercicios-similares-modal>
 
   <!-- Snackbar Temporário de Desfazer Remoção (estilo Gmail) -->
   @if (exercicioRemovidoUndo) {

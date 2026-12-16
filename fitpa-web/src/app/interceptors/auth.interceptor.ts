@@ -50,6 +50,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           networkErrorService.notificarErro(
             'Falha ao conectar com o servidor. Se a API estiver iniciando, aguarde alguns segundos e tente novamente.'
           );
+        } else if (error.status === 429) {
+          const msgRateLimit =
+            (typeof error.error === 'object' && error.error?.mensagem) ||
+            'Muitas requisições em sequência. Aguarde um minuto e tente novamente.';
+          networkErrorService.notificarErro(msgRateLimit);
         } else if (error.status === 401 && !req.url.includes('/Auth/login')) {
           authService.sair();
           router.navigate(['/login']);

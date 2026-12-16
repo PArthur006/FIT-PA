@@ -119,24 +119,21 @@ export class AuthService {
     const token = this.obterToken();
     if (!token || !this.isBrowser) return false;
 
-    try {
-      const partes = token.split('.');
-      if (partes.length !== 3) return false;
-
-      const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
-      const payload = JSON.parse(atob(base64));
-      if (typeof payload?.exp === 'number') {
-        const expMs = payload.exp * 1000;
-        if (expMs <= Date.now()) {
-          this.sair();
-          return false;
-        }
-      }
-      return true;
-    } catch {
+    const payload = this.decodificarPayloadJwt(token);
+    if (!payload) {
       this.sair();
       return false;
     }
+
+    if (typeof payload['exp'] === 'number') {
+      const expMs = payload['exp'] * 1000;
+      if (expMs <= Date.now()) {
+        this.sair();
+        return false;
+      }
+    }
+
+    return true;
   }
 
   /*
@@ -147,25 +144,39 @@ export class AuthService {
     const token = this.obterToken();
     if (!token || !this.isBrowser) return null;
 
+    const claims = this.decodificarPayloadJwt(token);
+    if (!claims) return null;
+
+    const id = Number(
+      claims['nameid'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ?? 0
+    );
+    const nome = String(
+      claims['unique_name'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] ?? ''
+    );
+    const emailRaw =
+      claims['email'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] ?? null;
+    const email = typeof emailRaw === 'string' ? emailRaw : null;
+    const username = String(claims['username'] ?? nome);
+
+    return { id, nome, username, email };
+  }
+
+  private decodificarPayloadJwt(token: string): Record<string, unknown> | null {
     try {
       const partes = token.split('.');
       if (partes.length !== 3) return null;
 
-      const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
+      const base64Url = partes[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padding = (4 - (base64Url.length % 4)) % 4;
+      const base64 = base64Url + '='.repeat(padding);
+      const binString = atob(base64);
       const jsonPayload = decodeURIComponent(
-        atob(base64)
+        binString
           .split('')
           .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
           .join('')
       );
-      const claims = JSON.parse(jsonPayload);
-
-      const id = Number(claims['nameid'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ?? 0);
-      const nome = claims['unique_name'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] ?? '';
-      const email = claims['email'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] ?? null;
-      const username = claims['username'] ?? nome;
-
-      return { id, nome, username, email };
+      return JSON.parse(jsonPayload) as Record<string, unknown>;
     } catch {
       return null;
     }
@@ -232,10 +243,6 @@ export class AuthService {
     return this.http.post<{ mensagem: string; token?: string }>(`${this.apiUrl}/esqueci-senha`, { email });
   }
 
-  /*
-   * Redefinir Senha
-   * Valida o token de recuperação e grava a nova senha.
-   */
   /*
    * Redefinir Senha
    * Valida o token de recuperação e grava a nova senha.

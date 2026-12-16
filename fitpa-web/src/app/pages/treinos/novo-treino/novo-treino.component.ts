@@ -11,9 +11,12 @@ import {
 } from '../../../services/treino.service';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
+import { TreinoDraftService } from '../../../services/treino-draft.service';
 import { HomeCalendarComponent } from '../../../components/home-calendar/home-calendar.component';
 import { RestTimerComponent } from '../../../components/rest-timer/rest-timer.component';
 import { PlateCalculatorComponent } from '../../../components/plate-calculator/plate-calculator.component';
+import { ExercicioBuscaModalComponent } from '../../../components/exercicio-busca-modal/exercicio-busca-modal.component';
+import { ExerciciosSimilaresModalComponent } from '../../../components/exercicios-similares-modal/exercicios-similares-modal.component';
 import { SwipeToDeleteDirective } from '../../../directives/swipe-to-delete.directive';
 
 interface SerieUI {
@@ -39,6 +42,8 @@ interface ExercicioTreinoUI {
     HomeCalendarComponent,
     RestTimerComponent,
     PlateCalculatorComponent,
+    ExercicioBuscaModalComponent,
+    ExerciciosSimilaresModalComponent,
     SwipeToDeleteDirective,
   ],
   templateUrl: './novo-treino.component.html',
@@ -46,16 +51,12 @@ interface ExercicioTreinoUI {
 export class NovoTreinoComponent implements OnInit {
   @ViewChild(RestTimerComponent) restTimer?: RestTimerComponent;
 
-  private readonly CHAVE_RASCUNHO = 'fitpa_treino_rascunho';
   private toastTimeout: ReturnType<typeof setTimeout> | null = null;
   private undoTimeout: ReturnType<typeof setTimeout> | null = null;
   toastRascunho: string = '';
   exercicioRemovidoUndo: { item: ExercicioTreinoUI; index: number } | null = null;
 
   catalogoCompleto: Exercicio[] = [];
-  exerciciosFiltrados: Exercicio[] = [];
-  termoPesquisa: string = '';
-  grupoSelecionado: string = 'Todos';
   gruposMusculares: string[] = [];
 
   // Estado transferido da tela de Rotinas
@@ -113,6 +114,7 @@ export class NovoTreinoComponent implements OnInit {
     private treinoService: TreinoService,
     private rotinaService: RotinaService,
     private metricaService: MetricaService,
+    private draftService: TreinoDraftService,
     private route: ActivatedRoute,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
@@ -176,7 +178,6 @@ export class NovoTreinoComponent implements OnInit {
       this.exercicioService.listarTodos().subscribe({
         next: (dados) => {
           this.catalogoCompleto = dados;
-          this.aplicarFiltros();
           this.cdr.detectChanges();
         },
         error: (err) => {
@@ -228,62 +229,35 @@ export class NovoTreinoComponent implements OnInit {
   }
 
   salvarRascunho(): void {
-    if (!isPlatformBrowser(this.platformId) || this.emModoSomenteLeitura) return;
+    if (this.emModoSomenteLeitura) return;
 
-    if (this.exerciciosExecutados.length === 0) {
-      this.limparRascunho();
-      return;
-    }
-
-    const rascunho = {
+    this.draftService.salvar<ExercicioTreinoUI>({
       dataTreino: this.dataTreino,
       rotinaOrigemNome: this.rotinaOrigemNome,
       exerciciosExecutados: this.exerciciosExecutados,
       treinoIdAtual: this.treinoIdAtual,
       modoEdicaoTreino: this.modoEdicaoTreino,
-    };
-
-    try {
-      localStorage.setItem(this.CHAVE_RASCUNHO, JSON.stringify(rascunho));
-    } catch (err) {
-      console.error('Erro ao salvar rascunho no localStorage:', err);
-    }
+    });
   }
 
   limparRascunho(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      localStorage.removeItem(this.CHAVE_RASCUNHO);
-    }
+    this.draftService.limpar();
   }
 
   private restaurarRascunho(): boolean {
-    if (!isPlatformBrowser(this.platformId)) return false;
+    const dados = this.draftService.carregar<ExercicioTreinoUI>();
+    if (!dados) return false;
 
-    const rascunhoSalvo = localStorage.getItem(this.CHAVE_RASCUNHO);
-    if (!rascunhoSalvo) return false;
+    this.dataTreino = dados.dataTreino || this.obterDataAtualFormatada();
+    this.treinoService.definirDataSelecionada(this.dataTreino);
+    this.rotinaOrigemNome = dados.rotinaOrigemNome || '';
+    this.exerciciosExecutados = dados.exerciciosExecutados;
+    this.treinoIdAtual = dados.treinoIdAtual ?? null;
+    this.modoEdicaoTreino = Boolean(dados.modoEdicaoTreino);
+    this.treinoConcluido = Boolean(dados.modoEdicaoTreino);
 
-    try {
-      const dados = JSON.parse(rascunhoSalvo);
-      if (!Array.isArray(dados?.exerciciosExecutados) || dados.exerciciosExecutados.length === 0) {
-        this.limparRascunho();
-        return false;
-      }
-
-      this.dataTreino = dados.dataTreino || this.obterDataAtualFormatada();
-      this.treinoService.definirDataSelecionada(this.dataTreino);
-      this.rotinaOrigemNome = dados.rotinaOrigemNome || '';
-      this.exerciciosExecutados = dados.exerciciosExecutados;
-      this.treinoIdAtual = dados.treinoIdAtual ?? null;
-      this.modoEdicaoTreino = Boolean(dados.modoEdicaoTreino);
-      this.treinoConcluido = Boolean(dados.modoEdicaoTreino);
-
-      this.exibirToastRascunho('Rascunho recuperado!');
-      return true;
-    } catch (err) {
-      console.error('Erro ao restaurar rascunho:', err);
-      this.limparRascunho();
-      return false;
-    }
+    this.exibirToastRascunho('Rascunho recuperado!');
+    return true;
   }
 
   private exibirToastRascunho(mensagem: string) {
@@ -593,15 +567,6 @@ export class NovoTreinoComponent implements OnInit {
     });
   }
 
-  // --- Filtros e Busca ---
-  aplicarFiltros() {
-    this.exerciciosFiltrados = this.catalogoCompleto.filter((ex) => {
-      const batePesquisa = ex.nome.toLowerCase().includes(this.termoPesquisa.toLowerCase());
-      const bateGrupo = this.grupoSelecionado === 'Todos' || ex.grupoMuscular === this.grupoSelecionado;
-      return batePesquisa && bateGrupo;
-    });
-  }
-
   // --- Controle de Modais ---
   abrirModalBusca() {
     if (this.emModoSomenteLeitura) return;
@@ -610,8 +575,6 @@ export class NovoTreinoComponent implements OnInit {
 
   fecharModalBusca() {
     this.isModalBuscaAberto = false;
-    this.termoPesquisa = '';
-    this.aplicarFiltros();
   }
 
   selecionarExercicioDoCatalogo(exercicio: Exercicio) {

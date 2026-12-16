@@ -11,7 +11,7 @@ import { APP_VERSION } from '../../core/app-version';
   selector: 'app-login',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
-  templateUrl: './login.html',
+  templateUrl: './login.component.html',
 })
 export class LoginComponent {
   readonly appVersion = APP_VERSION;
