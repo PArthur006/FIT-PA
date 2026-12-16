@@ -24,5 +24,9 @@ namespace Fitpa.API.Models
         // Relação 1:N com as pesagens
         [JsonIgnore] // Evita referência circular durante a serialização
         public ICollection<Pesagem> Pesagens { get; set; } = new List<Pesagem>();
+
+        // Relação 1:N com os treinos
+        [JsonIgnore]
+        public ICollection<Treino> Treinos { get; set; } = new List<Treino>();
     }
 }

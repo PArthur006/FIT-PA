@@ -35,6 +35,7 @@ namespace Fitpa.API.Controllers
         }
 
         [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
         [HttpGet("me")]
         public async Task<IActionResult> ObterPerfil()
         {
@@ -44,6 +45,7 @@ namespace Fitpa.API.Controllers
         }
 
         [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
         [HttpPut("tema")]
         public async Task<IActionResult> AtualizarTema([FromBody] AtualizarTemaDto request)
         {
@@ -53,6 +55,7 @@ namespace Fitpa.API.Controllers
         }
 
         [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
         [HttpPut("perfil")]
         public async Task<IActionResult> AtualizarPerfil([FromBody] AtualizarPerfilDto request)
         {

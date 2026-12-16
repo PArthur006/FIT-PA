@@ -88,6 +88,31 @@ namespace Fitpa.API.Services
 
         public async Task<ServiceResult> CriarRotinaAsync(int usuarioId, RotinaCreateDto request)
         {
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(request.Exercicios.Select(e => e.ExercicioId));
+            if (idsInexistentes.Count > 0)
+            {
+                return new ServiceResult(StatusCodes.Status400BadRequest, new
+                {
+                    mensagem = $"Um ou mais exercícios informados não existem no catálogo (IDs: {string.Join(", ", idsInexistentes)})."
+                });
+            }
+
+            var duplicados = request.Exercicios
+                .GroupBy(e => e.ExercicioId)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+
+            if (duplicados.Count > 0)
+            {
+                return new ServiceResult(StatusCodes.Status400BadRequest, new
+                {
+                    mensagem = "A rotina contém exercícios duplicados."
+                });
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
             var rotina = new Rotina
             {
                 Nome = request.Nome.Trim(),
@@ -112,6 +137,8 @@ namespace Fitpa.API.Services
             _context.RotinasExercicios.AddRange(vinculos);
             await _context.SaveChangesAsync();
 
+            await transaction.CommitAsync();
+
             return new ServiceResult(StatusCodes.Status200OK, new
             {
                 id = rotina.Id,
@@ -126,6 +153,29 @@ namespace Fitpa.API.Services
 
             if (rotina == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Rotina não encontrada." });
+
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(request.Exercicios.Select(e => e.ExercicioId));
+            if (idsInexistentes.Count > 0)
+            {
+                return new ServiceResult(StatusCodes.Status400BadRequest, new
+                {
+                    mensagem = $"Um ou mais exercícios informados não existem no catálogo (IDs: {string.Join(", ", idsInexistentes)})."
+                });
+            }
+
+            var duplicados = request.Exercicios
+                .GroupBy(e => e.ExercicioId)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+
+            if (duplicados.Count > 0)
+            {
+                return new ServiceResult(StatusCodes.Status400BadRequest, new
+                {
+                    mensagem = "A rotina contém exercícios duplicados."
+                });
+            }
 
             rotina.Nome = request.Nome.Trim();
             rotina.DiaDaSemana = string.IsNullOrWhiteSpace(request.DiaDaSemana) ? null : request.DiaDaSemana.Trim();
@@ -210,6 +260,21 @@ namespace Fitpa.API.Services
             await _context.SaveChangesAsync();
 
             return new ServiceResult(StatusCodes.Status200OK, new { mensagem = "Exercício adicionado à rotina com sucesso!" });
+        }
+
+        private async Task<List<int>> ObterExerciciosInexistentesAsync(IEnumerable<int> exercicioIds)
+        {
+            var idsDistintos = exercicioIds.Distinct().ToList();
+            if (idsDistintos.Count == 0)
+                return new List<int>();
+
+            var idsExistentes = await _context.Exercicios
+                .AsNoTracking()
+                .Where(e => idsDistintos.Contains(e.Id))
+                .Select(e => e.Id)
+                .ToListAsync();
+
+            return idsDistintos.Except(idsExistentes).ToList();
         }
     }
 }

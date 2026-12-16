@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 
@@ -58,7 +59,9 @@ builder.Services.AddCors(options =>
 });
 
 /*
- * Rate Limiting (Proteção contra força bruta em rotas públicas de Auth)
+ * Rate Limiting
+ * - AuthLimit: proteção contra força bruta por IP em rotas públicas de autenticação.
+ * - AuthenticatedUserLimit: proteção multi-usuário por UsuarioId em rotas autenticadas e futuras rotas de IA.
  */
 builder.Services.AddRateLimiter(options =>
 {
@@ -83,6 +86,24 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+
+    options.AddPolicy("AuthenticatedUserLimit", httpContext =>
+    {
+        var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var partitionKey = !string.IsNullOrWhiteSpace(userId)
+            ? $"user:{userId}"
+            : $"ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: partitionKey,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
 });
 
 /*
@@ -220,20 +241,51 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// CORS sempre ativo fora de ifs de ambiente e antes de RateLimiter/Auth/Controllers
+// CORS sempre ativo fora de ifs de ambiente; RateLimiter após Auth para particionar por UsuarioId
 app.UseCors("PermitirFrontEnd");
-app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
-// Health Check leve para monitoramento e keep-alive no Render
+// Health Check leve (liveness) para monitoramento e keep-alive no Render
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "ok",
     service = "Fitpa.API",
     timestampUtc = DateTime.UtcNow
 }));
+
+// Health Check completo (readiness) validando conectividade real com o PostgreSQL (Neon)
+app.MapGet("/health/ready", async (AppDbContext db, CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var conectado = await db.Database.CanConnectAsync(cancellationToken);
+        if (conectado)
+        {
+            return Results.Ok(new
+            {
+                status = "ready",
+                service = "Fitpa.API",
+                database = "connected",
+                timestampUtc = DateTime.UtcNow
+            });
+        }
+    }
+    catch
+    {
+        // Falha de conexão tratada no retorno 503 abaixo sem vazar credenciais ou stack trace
+    }
+
+    return Results.Json(new
+    {
+        status = "unhealthy",
+        service = "Fitpa.API",
+        database = "disconnected",
+        timestampUtc = DateTime.UtcNow
+    }, statusCode: StatusCodes.Status503ServiceUnavailable);
+});
 
 app.MapControllers();
 

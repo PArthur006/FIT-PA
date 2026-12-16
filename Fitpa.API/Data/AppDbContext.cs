@@ -46,12 +46,19 @@ namespace Fitpa.API.Data
             modelBuilder.Entity<Treino>()
                 .HasIndex(t => new { t.UsuarioId, t.Data });
 
-            // Configura a relação 1:N
+            // Configura a relação 1:N (Pesagem -> Usuario)
             modelBuilder.Entity<Pesagem>()
                 .HasOne(p => p.Usuario)
                 .WithMany(u => u.Pesagens)
                 .HasForeignKey(p => p.UsuarioId)
                 .OnDelete(DeleteBehavior.Cascade); // Exclui pesagens ao remover usuário
+
+            // Configura a relação 1:N (Treino -> Usuario) para isolamento multi-usuário e integridade referencial
+            modelBuilder.Entity<Treino>()
+                .HasOne(t => t.Usuario)
+                .WithMany(u => u.Treinos)
+                .HasForeignKey(t => t.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade); // Exclui treinos (e em cascata exercícios/séries) ao remover usuário
             
 
             modelBuilder.Entity<Rotina>()

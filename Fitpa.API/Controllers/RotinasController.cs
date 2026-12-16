@@ -3,10 +3,12 @@ using Fitpa.API.Models.DTOs;
 using Fitpa.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Fitpa.API.Controllers
 {
     [Authorize]
+    [EnableRateLimiting("AuthenticatedUserLimit")]
     [Route("api/[controller]")]
     [ApiController]
     public class RotinasController : ControllerBase

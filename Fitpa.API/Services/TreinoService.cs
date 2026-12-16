@@ -134,6 +134,15 @@ namespace Fitpa.API.Services
 
         public async Task<ServiceResult> RegistrarTreinoAsync(int usuarioId, TreinoCreateDto dto)
         {
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(dto.ExerciciosExecutados.Select(e => e.ExercicioId));
+            if (idsInexistentes.Count > 0)
+            {
+                return new ServiceResult(StatusCodes.Status400BadRequest, new
+                {
+                    mensagem = $"Um ou mais exercícios informados não existem no catálogo (IDs: {string.Join(", ", idsInexistentes)})."
+                });
+            }
+
             var novoTreino = new Treino
             {
                 UsuarioId = usuarioId,
@@ -180,6 +189,15 @@ namespace Fitpa.API.Services
 
             if (treino == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Treino não encontrado." });
+
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(dto.ExerciciosExecutados.Select(e => e.ExercicioId));
+            if (idsInexistentes.Count > 0)
+            {
+                return new ServiceResult(StatusCodes.Status400BadRequest, new
+                {
+                    mensagem = $"Um ou mais exercícios informados não existem no catálogo (IDs: {string.Join(", ", idsInexistentes)})."
+                });
+            }
 
             treino.Data = NormalizarDataUtc(dto.Data);
 
@@ -232,6 +250,21 @@ namespace Fitpa.API.Services
             await _context.SaveChangesAsync();
 
             return new ServiceResult(StatusCodes.Status200OK, new { mensagem = "Treino excluído com sucesso!" });
+        }
+
+        private async Task<List<int>> ObterExerciciosInexistentesAsync(IEnumerable<int> exercicioIds)
+        {
+            var idsDistintos = exercicioIds.Distinct().ToList();
+            if (idsDistintos.Count == 0)
+                return new List<int>();
+
+            var idsExistentes = await _context.Exercicios
+                .AsNoTracking()
+                .Where(e => idsDistintos.Contains(e.Id))
+                .Select(e => e.Id)
+                .ToListAsync();
+
+            return idsDistintos.Except(idsExistentes).ToList();
         }
 
         private static DateTime NormalizarDataUtc(DateTime data)

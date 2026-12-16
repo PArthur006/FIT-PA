@@ -301,6 +301,17 @@ namespace Fitpa.API.Migrations
                     b.Navigation("Rotina");
                 });
 
+            modelBuilder.Entity("Fitpa.API.Models.Treino", b =>
+                {
+                    b.HasOne("Fitpa.API.Models.Usuario", "Usuario")
+                        .WithMany("Treinos")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("Fitpa.API.Models.TreinoExercicio", b =>
                 {
                     b.HasOne("Fitpa.API.Models.Exercicio", "Exercicio")
@@ -344,6 +355,8 @@ namespace Fitpa.API.Migrations
             modelBuilder.Entity("Fitpa.API.Models.Usuario", b =>
                 {
                     b.Navigation("Pesagens");
+
+                    b.Navigation("Treinos");
                 });
 #pragma warning restore 612, 618
         }
