@@ -3,7 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 // [MFA STANDBY] import QRCode from 'qrcode';
-import { AuthService, PerfilUsuario } from '../../services/auth.service';
+import { AuthService, PerfilUsuario, SessaoAtiva } from '../../services/auth.service';
 import { ThemeService, ThemePreference } from '../../services/theme.service';
 import { AnalyticsTreinosComponent } from '../../components/analytics-treinos/analytics-treinos.component';
 import { APP_VERSION } from '../../core/app-version';
@@ -34,6 +34,11 @@ export class PerfilComponent implements OnInit {
   codigoMfa: string = '';
   chaveCopiada: boolean = false;
 
+  // Sessões Ativas (Refresh Tokens)
+  sessoesAtivas: SessaoAtiva[] = [];
+  carregandoSessoes: boolean = false;
+  revogandoTodas: boolean = false;
+
   // Feedback
   mensagemSucesso: string = '';
   mensagemErro: string = '';
@@ -59,7 +64,53 @@ export class PerfilComponent implements OnInit {
         };
       }
       this.carregarPerfil();
+      this.carregarSessoes();
     }
+  }
+
+  carregarSessoes() {
+    this.carregandoSessoes = true;
+    this.authService.listarSessoes().subscribe({
+      next: (lista) => {
+        this.sessoesAtivas = lista;
+        this.carregandoSessoes = false;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.carregandoSessoes = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  revogarSessao(id: number) {
+    this.authService.revogarSessao(id).subscribe({
+      next: () => {
+        this.sessoesAtivas = this.sessoesAtivas.filter((s) => s.id !== id);
+        this.mensagemSucesso = 'Sessão revogada com sucesso.';
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.mensagemErro = 'Não foi possível revogar a sessão.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  revogarTodasSessoes() {
+    if (this.revogandoTodas) return;
+    this.revogandoTodas = true;
+    this.authService.revogarTodasSessoes().subscribe({
+      next: () => {
+        this.revogandoTodas = false;
+        this.logout();
+      },
+      error: () => {
+        this.revogandoTodas = false;
+        this.mensagemErro = 'Não foi possível encerrar todas as sessões.';
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   carregarPerfil() {

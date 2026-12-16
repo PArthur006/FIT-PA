@@ -30,7 +30,47 @@ namespace Fitpa.API.Controllers
         [EnableRateLimiting("AuthLimit")]
         public async Task<IActionResult> Login([FromBody] LoginDto request, CancellationToken ct)
         {
-            var result = await _authService.LoginAsync(request, ct);
+            var dispositivo = Request.Headers.UserAgent.ToString();
+            var result = await _authService.LoginAsync(request, dispositivo, ct);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+
+        [HttpPost("refresh")]
+        [EnableRateLimiting("AuthLimit")]
+        public async Task<IActionResult> RenovarToken([FromBody] RefreshTokenRequestDto request, CancellationToken ct)
+        {
+            var dispositivo = Request.Headers.UserAgent.ToString();
+            var result = await _authService.RenovarTokenAsync(request, dispositivo, ct);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+
+        [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
+        [HttpGet("sessoes")]
+        public async Task<ActionResult<List<SessaoAtivaDto>>> ListarSessoes(CancellationToken ct)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var sessoes = await _authService.ListarSessoesAtivasAsync(usuarioId, ct);
+            return Ok(sessoes);
+        }
+
+        [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
+        [HttpDelete("sessoes/{id}")]
+        public async Task<IActionResult> RevogarSessao(int id, CancellationToken ct)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var result = await _authService.RevogarSessaoAsync(usuarioId, id, ct);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+
+        [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
+        [HttpPost("sessoes/revogar-todas")]
+        public async Task<IActionResult> RevogarTodasSessoes(CancellationToken ct)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var result = await _authService.RevogarTodasSessoesAsync(usuarioId, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 

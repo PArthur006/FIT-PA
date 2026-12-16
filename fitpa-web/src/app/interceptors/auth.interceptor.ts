@@ -1,11 +1,14 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, retry, throwError, timeout, timer } from 'rxjs';
+import { BehaviorSubject, catchError, filter, finalize, retry, switchMap, take, throwError, timeout, timer } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { NetworkErrorService } from '../services/network-error.service';
 
 const COLD_START_TIMEOUT_MS = 70_000;
+
+let renovacaoEmAndamento = false;
+const tokenRenovado$ = new BehaviorSubject<string | null>(null);
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
@@ -13,17 +16,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const token = authService.obterToken();
 
-  /*
-   * Authorization
-   * Adiciona o token JWT ao header quando o usuário está autenticado.
-   */
-  const authReq = token
-    ? req.clone({
-        setHeaders: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-    : req;
+  const isAuthEndpoint =
+    req.url.includes('/Auth/login') ||
+    req.url.includes('/Auth/refresh') ||
+    req.url.includes('/Auth/registrar');
+
+  const authReq =
+    token && !isAuthEndpoint
+      ? req.clone({
+          setHeaders: {
+            Authorization: `Bearer ${token}`,
+          },
+        })
+      : req;
 
   const isIdempotentGet = req.method.toUpperCase() === 'GET';
 
@@ -55,7 +60,50 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             (typeof error.error === 'object' && error.error?.mensagem) ||
             'Muitas requisições em sequência. Aguarde um minuto e tente novamente.';
           networkErrorService.notificarErro(msgRateLimit);
-        } else if (error.status === 401 && !req.url.includes('/Auth/login')) {
+        } else if (error.status === 401 && !isAuthEndpoint) {
+          const refreshToken = authService.obterRefreshToken();
+          if (refreshToken) {
+            if (!renovacaoEmAndamento) {
+              renovacaoEmAndamento = true;
+              tokenRenovado$.next(null);
+
+              return authService.renovarToken(refreshToken).pipe(
+                switchMap((res) => {
+                  authService.salvarToken(res.token);
+                  if (res.refreshToken) {
+                    authService.salvarRefreshToken(res.refreshToken);
+                  }
+                  tokenRenovado$.next(res.token);
+                  return next(
+                    req.clone({
+                      setHeaders: { Authorization: `Bearer ${res.token}` },
+                    })
+                  );
+                }),
+                catchError((refreshErr) => {
+                  authService.sair();
+                  router.navigate(['/login']);
+                  return throwError(() => refreshErr);
+                }),
+                finalize(() => {
+                  renovacaoEmAndamento = false;
+                })
+              );
+            }
+
+            return tokenRenovado$.pipe(
+              filter((novoToken): novoToken is string => novoToken !== null),
+              take(1),
+              switchMap((novoToken) =>
+                next(
+                  req.clone({
+                    setHeaders: { Authorization: `Bearer ${novoToken}` },
+                  })
+                )
+              )
+            );
+          }
+
           authService.sair();
           router.navigate(['/login']);
         }

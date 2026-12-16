@@ -107,9 +107,24 @@ namespace Fitpa.API.Models.DTOs
     public class AuthLoginResponseDto
     {
         public string Token { get; set; } = string.Empty;
+        public string RefreshToken { get; set; } = string.Empty;
         public string TrustToken { get; set; } = string.Empty;
         public bool SetupMfaRequired { get; set; }
         public string TemaPreferido { get; set; } = "system";
+    }
+
+    public class RefreshTokenRequestDto
+    {
+        [Required(ErrorMessage = "Refresh token é obrigatório.")]
+        public string RefreshToken { get; set; } = string.Empty;
+    }
+
+    public class SessaoAtivaDto
+    {
+        public int Id { get; set; }
+        public string Dispositivo { get; set; } = string.Empty;
+        public DateTime CriadoEmUtc { get; set; }
+        public DateTime ExpiraEmUtc { get; set; }
     }
 
     public class PerfilResponseDto

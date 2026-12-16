@@ -2,6 +2,7 @@ using Fitpa.API.Models;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Fitpa.API.Services
@@ -9,6 +10,8 @@ namespace Fitpa.API.Services
     public interface ITokenService
     {
         string CriarTokenJwt(Usuario usuario);
+        string GerarRefreshTokenRaw();
+        string ComputarHashRefreshToken(string rawToken);
         // [MFA STANDBY]
         // string CriarTrustToken(string username);
         // bool IsTrustTokenValido(string token, string username);
@@ -49,7 +52,7 @@ namespace Fitpa.API.Services
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(claims),
-                Expires = DateTime.UtcNow.AddDays(29),
+                Expires = DateTime.UtcNow.AddMinutes(60),
                 SigningCredentials = creds,
                 Issuer = _configuration["Jwt:Issuer"],
                 Audience = _configuration["Jwt:Audience"]
@@ -59,6 +62,18 @@ namespace Fitpa.API.Services
             var token = tokenHandler.CreateToken(tokenDescriptor);
 
             return tokenHandler.WriteToken(token);
+        }
+
+        public string GerarRefreshTokenRaw()
+        {
+            var bytes = RandomNumberGenerator.GetBytes(48);
+            return Base64UrlEncoder.Encode(bytes);
+        }
+
+        public string ComputarHashRefreshToken(string rawToken)
+        {
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(rawToken));
+            return Convert.ToHexString(hash).ToLowerInvariant();
         }
 
         /*

@@ -64,6 +64,9 @@ export class LoginComponent {
     this.authService.login(payload).subscribe({
       next: (res) => {
         this.authService.salvarToken(res.token);
+        if (res.refreshToken) {
+          this.authService.salvarRefreshToken(res.refreshToken);
+        }
         if (res.trustToken) {
           this.authService.salvarTrustToken(res.trustToken);
         }

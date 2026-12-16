@@ -13,9 +13,17 @@ export interface LoginCredentials {
 
 export interface LoginResponse {
   token: string;
+  refreshToken?: string;
   trustToken: string;
   setupMfaRequired?: boolean;
   temaPreferido?: 'dark' | 'light' | 'system';
+}
+
+export interface SessaoAtiva {
+  id: number;
+  dispositivo: string;
+  criadoEmUtc: string;
+  expiraEmUtc: string;
 }
 
 export interface TokenClaimsUsuario {
@@ -97,13 +105,27 @@ export class AuthService {
     return null;
   }
 
+  salvarRefreshToken(token: string) {
+    if (this.isBrowser && token) {
+      localStorage.setItem('refresh_token', token);
+    }
+  }
+
+  obterRefreshToken(): string | null {
+    if (this.isBrowser) {
+      return localStorage.getItem('refresh_token');
+    }
+    return null;
+  }
+
   /*
    * Sessão
-   * Remove o token principal do localStorage ao sair.
+   * Remove os tokens do localStorage ao sair.
    */
   sair() {
     if (this.isBrowser) {
       localStorage.removeItem('jwt_token');
+      localStorage.removeItem('refresh_token');
     }
   }
 
@@ -128,6 +150,10 @@ export class AuthService {
     if (typeof payload['exp'] === 'number') {
       const expMs = payload['exp'] * 1000;
       if (expMs <= Date.now()) {
+        // Se houver refresh_token salvo, permite abrir o app e rotacionar silenciosamente no interceptor
+        if (this.obterRefreshToken()) {
+          return true;
+        }
         this.sair();
         return false;
       }
@@ -257,5 +283,21 @@ export class AuthService {
    */
   atualizarTema(tema: 'dark' | 'light' | 'system'): Observable<{ temaPreferido: 'dark' | 'light' | 'system'; mensagem: string }> {
     return this.http.put<{ temaPreferido: 'dark' | 'light' | 'system'; mensagem: string }>(`${this.apiUrl}/tema`, { tema });
+  }
+
+  renovarToken(refreshToken: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.apiUrl}/refresh`, { refreshToken });
+  }
+
+  listarSessoes(): Observable<SessaoAtiva[]> {
+    return this.http.get<SessaoAtiva[]>(`${this.apiUrl}/sessoes`);
+  }
+
+  revogarSessao(id: number): Observable<{ mensagem: string }> {
+    return this.http.delete<{ mensagem: string }>(`${this.apiUrl}/sessoes/${id}`);
+  }
+
+  revogarTodasSessoes(): Observable<{ mensagem: string }> {
+    return this.http.post<{ mensagem: string }>(`${this.apiUrl}/sessoes/revogar-todas`, {});
   }
 }
