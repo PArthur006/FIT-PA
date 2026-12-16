@@ -41,7 +41,12 @@ export interface ExercicioPraticadoResumo {
   exercicioId: number;
   nome: string;
   grupoMuscular: string;
+  tipo: 'Musculacao' | 'Cardio';
+  progressaoInversa: boolean;
   prKg: number;
+  melhorDistanciaKm?: number | null;
+  melhorNivel?: number | null;
+  melhorDuracaoMinutos?: number | null;
   totalSessoes: number;
 }
 
@@ -50,16 +55,28 @@ export interface ExercicioProgressaoPonto {
   cargaMaximaKg: number;
   tonagemKg: number;
   totalSeries: number;
+  duracaoMinutos?: number | null;
+  distanciaKm?: number | null;
+  nivel?: number | null;
 }
 
 export interface ExercicioProgressaoResponse {
   exercicioId: number;
   nomeExercicio: string;
   grupoMuscular: string;
+  tipo: 'Musculacao' | 'Cardio';
+  progressaoInversa: boolean;
   prHistoricoKg: number;
   dataPrHistorico: string | null;
   ultimoPesoMaximoKg: number;
   ultimaTonagemKg: number;
+  melhorDistanciaKm?: number | null;
+  dataMelhorDistancia?: string | null;
+  melhorNivel?: number | null;
+  melhorDuracaoMinutos?: number | null;
+  ultimaDistanciaKm?: number | null;
+  ultimoNivel?: number | null;
+  ultimaDuracaoMinutos?: number | null;
   totalSessoes: number;
   pontos: ExercicioProgressaoPonto[];
 }

@@ -7,6 +7,7 @@ import { TipoExercicio } from './exercicio.service';
 export interface TreinoSerieDto {
   repeticoes: number;
   peso: number;
+  nota?: string | null;
 }
 
 export interface TreinoExercicioDto {
@@ -27,6 +28,7 @@ export interface TreinoExercicioResponseDto {
   nomeExercicio: string;
   grupoMuscular: string;
   tipo: TipoExercicio;
+  progressaoInversa?: boolean;
   ordem: number;
   series: TreinoSerieDto[];
   duracaoMinutos?: number | null;

@@ -13,11 +13,13 @@ import { RotinaService, RotinaResponseDto } from '../../../services/rotina.servi
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
 import { HomeCalendarComponent } from '../../../components/home-calendar/home-calendar.component';
 import { RestTimerComponent } from '../../../components/rest-timer/rest-timer.component';
+import { PlateCalculatorComponent } from '../../../components/plate-calculator/plate-calculator.component';
 import { SwipeToDeleteDirective } from '../../../directives/swipe-to-delete.directive';
 
 interface SerieUI {
   repeticoes: number;
   peso: number;
+  nota?: string;
 }
 
 interface ExercicioTreinoUI {
@@ -31,7 +33,14 @@ interface ExercicioTreinoUI {
 @Component({
   selector: 'app-novo-treino',
   standalone: true,
-  imports: [CommonModule, FormsModule, HomeCalendarComponent, RestTimerComponent, SwipeToDeleteDirective],
+  imports: [
+    CommonModule,
+    FormsModule,
+    HomeCalendarComponent,
+    RestTimerComponent,
+    PlateCalculatorComponent,
+    SwipeToDeleteDirective,
+  ],
   templateUrl: './novo-treino.component.html',
 })
 export class NovoTreinoComponent implements OnInit {
@@ -93,6 +102,11 @@ export class NovoTreinoComponent implements OnInit {
   indexParaSubstituir: number = -1;
   exercicioAlvoSubstituicao: Exercicio | null = null;
   exerciciosSimilares: ExercicioSimilar[] = [];
+
+  // Calculadora de Anilhas
+  isCalculadoraAnilhasAberta: boolean = false;
+  pesoAlvoCalculadora: number = 60;
+  indexSerieCalculadora: number | null = null;
 
   constructor(
     private exercicioService: ExercicioService,
@@ -408,7 +422,8 @@ export class NovoTreinoComponent implements OnInit {
 
     const serieRef = ultimo.series[indexSerie] ?? ultimo.series[ultimo.series.length - 1];
     if (!serieRef) return '';
-    return `Último: ${serieRef.peso}kg - ${serieRef.repeticoes} reps`;
+    const sufixoNota = serieRef.nota ? ` · "${serieRef.nota}"` : '';
+    return `Último: ${serieRef.peso}kg - ${serieRef.repeticoes} reps${sufixoNota}`;
   }
 
   formatarDataBr(dataIso: string | undefined | null): string {
@@ -478,10 +493,12 @@ export class NovoTreinoComponent implements OnInit {
               nome: ex.nomeExercicio,
               grupoMuscular: ex.grupoMuscular,
               tipo: ex.tipo === 'Cardio' ? 'Cardio' : 'Musculacao',
+              progressaoInversa: Boolean(ex.progressaoInversa),
             },
             series: (ex.series ?? []).map((s) => ({
               repeticoes: s.repeticoes,
               peso: s.peso,
+              nota: s.nota ?? '',
             })),
             duracaoMinutos: ex.duracaoMinutos ?? null,
             distanciaKm: ex.distanciaKm ?? null,
@@ -649,9 +666,34 @@ export class NovoTreinoComponent implements OnInit {
   // --- Lógica de Edição de Séries (Dentro do Modal) ---
   adicionarSerie() {
     if (this.exercicioAtualEdicao) {
-      this.exercicioAtualEdicao.series.push({ repeticoes: 10, peso: 0 });
+      this.exercicioAtualEdicao.series.push({ repeticoes: 10, peso: 0, nota: '' });
       this.salvarRascunho();
     }
+  }
+
+  abrirCalculadoraAnilhas(pesoAtual?: number, indexSerie: number | null = null) {
+    this.pesoAlvoCalculadora = pesoAtual && pesoAtual > 0 ? pesoAtual : 60;
+    this.indexSerieCalculadora = indexSerie;
+    this.isCalculadoraAnilhasAberta = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharCalculadoraAnilhas() {
+    this.isCalculadoraAnilhasAberta = false;
+    this.indexSerieCalculadora = null;
+    this.cdr.detectChanges();
+  }
+
+  aplicarPesoCalculadora(pesoCalculado: number) {
+    if (
+      this.exercicioAtualEdicao &&
+      this.indexSerieCalculadora !== null &&
+      this.exercicioAtualEdicao.series[this.indexSerieCalculadora]
+    ) {
+      this.exercicioAtualEdicao.series[this.indexSerieCalculadora].peso = pesoCalculado;
+      this.salvarRascunho();
+    }
+    this.fecharCalculadoraAnilhas();
   }
 
   removerSerie(indexSerie: number) {
@@ -769,7 +811,13 @@ export class NovoTreinoComponent implements OnInit {
         const isCardio = exUI.exercicio.tipo === 'Cardio';
         return {
           exercicioId: exUI.exercicio.id,
-          series: isCardio ? [] : exUI.series.map((s) => ({ repeticoes: s.repeticoes, peso: s.peso })),
+          series: isCardio
+            ? []
+            : exUI.series.map((s) => ({
+                repeticoes: s.repeticoes,
+                peso: s.peso,
+                nota: s.nota?.trim() ? s.nota.trim() : null,
+              })),
           duracaoMinutos: isCardio ? (exUI.duracaoMinutos ?? null) : null,
           distanciaKm: isCardio ? (exUI.distanciaKm ?? null) : null,
           nivel: isCardio ? (exUI.nivel ?? null) : null,

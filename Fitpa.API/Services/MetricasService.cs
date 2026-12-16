@@ -150,25 +150,54 @@ namespace Fitpa.API.Services
         {
             var registros = await _context.TreinosExercicios
                 .AsNoTracking()
-                .Where(te => te.Treino.UsuarioId == usuarioId && te.Series.Any())
+                .Where(te => te.Treino.UsuarioId == usuarioId &&
+                    (te.Series.Any() || te.DuracaoMinutos.HasValue || te.DistanciaKm.HasValue || te.Nivel.HasValue))
                 .Select(te => new
                 {
                     te.ExercicioId,
                     Nome = te.Exercicio.Nome,
                     GrupoMuscular = te.Exercicio.GrupoMuscular,
-                    CargaMaxima = te.Series.Max(s => (double?)s.Peso) ?? 0.0
+                    Tipo = string.IsNullOrWhiteSpace(te.Exercicio.Tipo) ? "Musculacao" : te.Exercicio.Tipo.Trim(),
+                    ProgressaoInversa = te.Exercicio.ProgressaoInversa,
+                    CargaMaxima = te.Series.Max(s => (double?)s.Peso),
+                    CargaMinima = te.Series.Min(s => (double?)s.Peso),
+                    te.DistanciaKm,
+                    te.Nivel,
+                    te.DuracaoMinutos
                 })
                 .ToListAsync();
 
             return registros
-                .GroupBy(r => new { r.ExercicioId, r.Nome, r.GrupoMuscular })
-                .Select(g => new ExercicioPraticadoResumoDto
+                .GroupBy(r => new { r.ExercicioId, r.Nome, r.GrupoMuscular, r.Tipo, r.ProgressaoInversa })
+                .Select(g =>
                 {
-                    ExercicioId = g.Key.ExercicioId,
-                    Nome = g.Key.Nome,
-                    GrupoMuscular = g.Key.GrupoMuscular,
-                    PrKg = Math.Round(g.Max(x => x.CargaMaxima), 2),
-                    TotalSessoes = g.Count()
+                    var isCardio = string.Equals(g.Key.Tipo, "Cardio", StringComparison.OrdinalIgnoreCase);
+                    double prKg = 0.0;
+
+                    if (!isCardio)
+                    {
+                        var valoresPr = g.Key.ProgressaoInversa
+                            ? g.Where(x => x.CargaMinima.HasValue).Select(x => x.CargaMinima!.Value)
+                            : g.Where(x => x.CargaMaxima.HasValue).Select(x => x.CargaMaxima!.Value);
+
+                        prKg = valoresPr.Any()
+                            ? Math.Round(g.Key.ProgressaoInversa ? valoresPr.Min() : valoresPr.Max(), 2)
+                            : 0.0;
+                    }
+
+                    return new ExercicioPraticadoResumoDto
+                    {
+                        ExercicioId = g.Key.ExercicioId,
+                        Nome = g.Key.Nome,
+                        GrupoMuscular = g.Key.GrupoMuscular,
+                        Tipo = isCardio ? "Cardio" : "Musculacao",
+                        ProgressaoInversa = g.Key.ProgressaoInversa,
+                        PrKg = prKg,
+                        MelhorDistanciaKm = g.Max(x => x.DistanciaKm),
+                        MelhorNivel = g.Max(x => x.Nivel),
+                        MelhorDuracaoMinutos = g.Max(x => x.DuracaoMinutos),
+                        TotalSessoes = g.Count()
+                    };
                 })
                 .OrderByDescending(x => x.TotalSessoes)
                 .ThenBy(x => x.Nome)
@@ -183,6 +212,73 @@ namespace Fitpa.API.Services
 
             if (exercicio == null)
                 return null;
+
+            var tipoNormalizado = string.IsNullOrWhiteSpace(exercicio.Tipo) ? "Musculacao" : exercicio.Tipo.Trim();
+            var isCardio = string.Equals(tipoNormalizado, "Cardio", StringComparison.OrdinalIgnoreCase);
+
+            if (isCardio)
+            {
+                var execucoesCardio = await _context.TreinosExercicios
+                    .AsNoTracking()
+                    .Where(te => te.Treino.UsuarioId == usuarioId && te.ExercicioId == exercicioId &&
+                        (te.DuracaoMinutos.HasValue || te.DistanciaKm.HasValue || te.Nivel.HasValue))
+                    .Select(te => new
+                    {
+                        Data = te.Treino.Data,
+                        te.DuracaoMinutos,
+                        te.DistanciaKm,
+                        te.Nivel
+                    })
+                    .ToListAsync();
+
+                var pontosCardio = execucoesCardio
+                    .GroupBy(e => e.Data.Date.ToString("yyyy-MM-dd"))
+                    .OrderBy(g => g.Key)
+                    .Select(g =>
+                    {
+                        var distancias = g.Where(x => x.DistanciaKm.HasValue).Select(x => x.DistanciaKm!.Value).ToList();
+                        var niveis = g.Where(x => x.Nivel.HasValue).Select(x => x.Nivel!.Value).ToList();
+                        var duracoes = g.Where(x => x.DuracaoMinutos.HasValue).Select(x => x.DuracaoMinutos!.Value).ToList();
+
+                        return new ExercicioProgressaoPontoDto
+                        {
+                            Data = g.Key,
+                            CargaMaximaKg = 0,
+                            TonagemKg = 0,
+                            TotalSeries = 0,
+                            DuracaoMinutos = duracoes.Count > 0 ? duracoes.Sum() : null,
+                            DistanciaKm = distancias.Count > 0 ? Math.Round(distancias.Sum(), 2) : null,
+                            Nivel = niveis.Count > 0 ? niveis.Max() : null
+                        };
+                    })
+                    .ToList();
+
+                var pontoMelhorDistancia = pontosCardio
+                    .Where(p => p.DistanciaKm.HasValue)
+                    .OrderByDescending(p => p.DistanciaKm!.Value)
+                    .ThenByDescending(p => p.Data)
+                    .FirstOrDefault();
+
+                var ultimoCardio = pontosCardio.LastOrDefault();
+
+                return new ExercicioProgressaoResponseDto
+                {
+                    ExercicioId = exercicio.Id,
+                    NomeExercicio = exercicio.Nome,
+                    GrupoMuscular = exercicio.GrupoMuscular,
+                    Tipo = "Cardio",
+                    ProgressaoInversa = false,
+                    MelhorDistanciaKm = pontoMelhorDistancia?.DistanciaKm,
+                    DataMelhorDistancia = pontoMelhorDistancia?.Data,
+                    MelhorNivel = pontosCardio.Where(p => p.Nivel.HasValue).Select(p => p.Nivel).Max(),
+                    MelhorDuracaoMinutos = pontosCardio.Where(p => p.DuracaoMinutos.HasValue).Select(p => p.DuracaoMinutos).Max(),
+                    UltimaDistanciaKm = ultimoCardio?.DistanciaKm,
+                    UltimoNivel = ultimoCardio?.Nivel,
+                    UltimaDuracaoMinutos = ultimoCardio?.DuracaoMinutos,
+                    TotalSessoes = pontosCardio.Count,
+                    Pontos = pontosCardio
+                };
+            }
 
             var execucoes = await _context.TreinosExercicios
                 .AsNoTracking()
@@ -200,20 +296,27 @@ namespace Fitpa.API.Services
                 .Select(g =>
                 {
                     var todasSeriesDoDia = g.SelectMany(x => x.Series).ToList();
-                    var cargaMaxDia = todasSeriesDoDia.Count > 0 ? todasSeriesDoDia.Max(s => s.Peso) : 0.0;
+                    var cargaPrDia = todasSeriesDoDia.Count > 0
+                        ? (exercicio.ProgressaoInversa
+                            ? todasSeriesDoDia.Min(s => s.Peso)
+                            : todasSeriesDoDia.Max(s => s.Peso))
+                        : 0.0;
                     var tonagemDia = todasSeriesDoDia.Sum(s => s.Peso * s.Repeticoes);
 
                     return new ExercicioProgressaoPontoDto
                     {
                         Data = g.Key,
-                        CargaMaximaKg = Math.Round(cargaMaxDia, 2),
+                        CargaMaximaKg = Math.Round(cargaPrDia, 2),
                         TonagemKg = Math.Round(tonagemDia, 2),
                         TotalSeries = todasSeriesDoDia.Count
                     };
                 })
                 .ToList();
 
-            var pontoPr = pontos.OrderByDescending(p => p.CargaMaximaKg).ThenByDescending(p => p.Data).FirstOrDefault();
+            var pontoPr = exercicio.ProgressaoInversa
+                ? pontos.OrderBy(p => p.CargaMaximaKg).ThenByDescending(p => p.Data).FirstOrDefault()
+                : pontos.OrderByDescending(p => p.CargaMaximaKg).ThenByDescending(p => p.Data).FirstOrDefault();
+
             var ultimoPonto = pontos.LastOrDefault();
 
             return new ExercicioProgressaoResponseDto
@@ -221,6 +324,8 @@ namespace Fitpa.API.Services
                 ExercicioId = exercicio.Id,
                 NomeExercicio = exercicio.Nome,
                 GrupoMuscular = exercicio.GrupoMuscular,
+                Tipo = "Musculacao",
+                ProgressaoInversa = exercicio.ProgressaoInversa,
                 PrHistoricoKg = pontoPr?.CargaMaximaKg ?? 0,
                 DataPrHistorico = pontoPr?.Data,
                 UltimoPesoMaximoKg = ultimoPonto?.CargaMaximaKg ?? 0,
@@ -329,13 +434,14 @@ namespace Fitpa.API.Services
                     te.ExercicioId,
                     Nome = te.Exercicio.Nome,
                     GrupoMuscular = te.Exercicio.GrupoMuscular,
+                    ProgressaoInversa = te.Exercicio.ProgressaoInversa,
                     Data = te.Treino.Data,
                     Series = te.Series.Select(s => new { s.Repeticoes, s.Peso }).ToList()
                 })
                 .ToListAsync();
 
             var resumoExercicios = execucoes
-                .GroupBy(e => new { e.ExercicioId, e.Nome, e.GrupoMuscular })
+                .GroupBy(e => new { e.ExercicioId, e.Nome, e.GrupoMuscular, e.ProgressaoInversa })
                 .Select(grupoEx =>
                 {
                     var sessoes = grupoEx
@@ -347,13 +453,17 @@ namespace Fitpa.API.Services
                             return new
                             {
                                 DataIso = g.Key,
-                                CargaMax = seriesDia.Max(s => s.Peso),
+                                CargaPr = grupoEx.Key.ProgressaoInversa
+                                    ? seriesDia.Min(s => s.Peso)
+                                    : seriesDia.Max(s => s.Peso),
                                 Tonagem = seriesDia.Sum(s => s.Peso * s.Repeticoes)
                             };
                         })
                         .ToList();
 
-                    var melhorPr = sessoes.OrderByDescending(s => s.CargaMax).ThenByDescending(s => s.DataIso).First();
+                    var melhorPr = grupoEx.Key.ProgressaoInversa
+                        ? sessoes.OrderBy(s => s.CargaPr).ThenByDescending(s => s.DataIso).First()
+                        : sessoes.OrderByDescending(s => s.CargaPr).ThenByDescending(s => s.DataIso).First();
                     var ultimo = sessoes.Last();
                     var maiorTonagem = sessoes.Max(s => s.Tonagem);
 
@@ -361,9 +471,9 @@ namespace Fitpa.API.Services
                     {
                         grupoEx.Key.Nome,
                         grupoEx.Key.GrupoMuscular,
-                        PrRecordeKg = Math.Round(melhorPr.CargaMax, 2),
+                        PrRecordeKg = Math.Round(melhorPr.CargaPr, 2),
                         DataPrRecorde = FormatarIsoParaBr(melhorPr.DataIso),
-                        UltimoPrKg = Math.Round(ultimo.CargaMax, 2),
+                        UltimoPrKg = Math.Round(ultimo.CargaPr, 2),
                         DataUltimoTreino = FormatarIsoParaBr(ultimo.DataIso),
                         MaiorTonagemKg = Math.Round(maiorTonagem, 2),
                         TotalSessoes = sessoes.Count

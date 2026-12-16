@@ -46,6 +46,10 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
   progressao: ExercicioProgressaoResponse | null = null;
   historico: MetricasHistoricoResponse | null = null;
 
+  // Alternância dinâmica do Eixo Y (Musculação: Peso vs Tonagem | Cardio: Distância vs Nível)
+  metricaMusculacao: 'peso' | 'tonagem' = 'peso';
+  metricaCardio: 'distancia' | 'nivel' = 'distancia';
+
   carregandoExercicios = false;
   carregandoProgressao = false;
   carregandoHistorico = false;
@@ -90,6 +94,51 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
   get diasComTonagem() {
     return (this.historico?.treinosPorDia ?? []).filter((d) => d.volumeTotalKg > 0);
+  }
+
+  get isCardioSelecionado(): boolean {
+    return this.progressao?.tipo === 'Cardio';
+  }
+
+  get isProgressaoInversa(): boolean {
+    return Boolean(this.progressao?.progressaoInversa);
+  }
+
+  get temDadosDistanciaCardio(): boolean {
+    return (this.progressao?.pontos ?? []).some((p) => p.distanciaKm != null);
+  }
+
+  get temDadosNivelCardio(): boolean {
+    return (this.progressao?.pontos ?? []).some((p) => p.nivel != null);
+  }
+
+  formatarResumoOpcaoSelect(ex: ExercicioPraticadoResumo): string {
+    if (ex.tipo === 'Cardio') {
+      if (ex.melhorDistanciaKm != null) return `${ex.nome} (Cardio) — Melhor: ${ex.melhorDistanciaKm} km`;
+      if (ex.melhorNivel != null) return `${ex.nome} (Cardio) — Melhor: Nível ${ex.melhorNivel}`;
+      if (ex.melhorDuracaoMinutos != null) return `${ex.nome} (Cardio) — Melhor: ${ex.melhorDuracaoMinutos} min`;
+      return `${ex.nome} (Cardio)`;
+    }
+
+    if (ex.progressaoInversa) {
+      return `${ex.nome} (${ex.grupoMuscular}) — PR: ${ex.prKg} kg (Menor carga)`;
+    }
+
+    return `${ex.nome} (${ex.grupoMuscular}) — PR: ${ex.prKg} kg`;
+  }
+
+  selecionarMetricaMusculacao(metrica: 'peso' | 'tonagem'): void {
+    if (this.metricaMusculacao === metrica) return;
+    this.metricaMusculacao = metrica;
+    this.cdr.detectChanges();
+    this.renderizarGraficoExercicio();
+  }
+
+  selecionarMetricaCardio(metrica: 'distancia' | 'nivel'): void {
+    if (this.metricaCardio === metrica) return;
+    this.metricaCardio = metrica;
+    this.cdr.detectChanges();
+    this.renderizarGraficoExercicio();
   }
 
   formatarDataBr(dataIso: string | null | undefined): string {
@@ -141,6 +190,15 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     this.metricaService.obterProgressaoExercicio(exercicioId).subscribe({
       next: (dados) => {
         this.progressao = dados;
+        if (dados.tipo === 'Cardio') {
+          const temDistancia = (dados.pontos ?? []).some((p) => p.distanciaKm != null);
+          const temNivel = (dados.pontos ?? []).some((p) => p.nivel != null);
+          if (!temDistancia && temNivel) {
+            this.metricaCardio = 'nivel';
+          } else {
+            this.metricaCardio = 'distancia';
+          }
+        }
         this.carregandoProgressao = false;
         this.cdr.detectChanges();
         this.renderizarGraficoExercicio();
@@ -222,18 +280,13 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     if (!this.isBrowser) return;
     this.destruirChartExercicio();
 
-    const pontos = this.progressao?.pontos ?? [];
-    if (pontos.length === 0 || !this.graficoExercicioCanvas?.nativeElement) return;
+    const progressao = this.progressao;
+    const pontos = progressao?.pontos ?? [];
+    if (!progressao || pontos.length === 0 || !this.graficoExercicioCanvas?.nativeElement) return;
 
     const canvas = this.graficoExercicioCanvas.nativeElement;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-
-    const labels = pontos.map((p) => this.formatarDataCurta(p.data));
-    const cargas = pontos.map((p) => p.cargaMaximaKg);
-    const minCarga = Math.min(...cargas);
-    const maxCarga = Math.max(...cargas);
-    const margem = Math.max(2, Math.round((maxCarga - minCarga) * 0.25));
 
     const isDark = this.themeService.isEscuroAtivo;
     const tooltipBg = isDark ? '#141414' : '#ffffff';
@@ -244,9 +297,120 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     const tickColor = isDark ? '#9ca3af' : '#475569';
     const pointBorder = isDark ? '#0A0A0A' : '#ffffff';
 
+    const labels = pontos.map((p) => this.formatarDataCurta(p.data));
+
+    if (progressao.tipo === 'Cardio') {
+      const usarDistancia = this.metricaCardio === 'distancia';
+      const valores = pontos.map((p) =>
+        usarDistancia ? (p.distanciaKm ?? 0) : (p.nivel ?? 0)
+      );
+      const minVal = Math.min(...valores);
+      const maxVal = Math.max(...valores);
+      const margem = usarDistancia
+        ? Math.max(0.5, Number(((maxVal - minVal) * 0.25).toFixed(1)))
+        : Math.max(1, Math.round((maxVal - minVal) * 0.25));
+
+      const lineColor = usarDistancia ? '#06b6d4' : '#ff6b00';
+      const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
+      gradiente.addColorStop(
+        0,
+        usarDistancia
+          ? (isDark ? 'rgba(6, 182, 212, 0.35)' : 'rgba(6, 182, 212, 0.22)')
+          : (isDark ? 'rgba(255, 107, 0, 0.35)' : 'rgba(255, 107, 0, 0.22)')
+      );
+      gradiente.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
+
+      this.chartExercicio = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: usarDistancia ? 'Distância (km)' : 'Nível / Velocidade',
+              data: valores,
+              borderColor: lineColor,
+              backgroundColor: gradiente,
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.3,
+              pointBackgroundColor: lineColor,
+              pointBorderColor: pointBorder,
+              pointBorderWidth: 2,
+              pointRadius: 5,
+              pointHoverRadius: 7,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: tooltipBg,
+              titleColor: tooltipTitle,
+              bodyColor: tooltipBody,
+              borderColor: lineColor,
+              borderWidth: 1,
+              padding: 10,
+              displayColors: false,
+              callbacks: {
+                title: (items) => {
+                  const idx = items[0]?.dataIndex ?? 0;
+                  return this.formatarDataBr(pontos[idx]?.data);
+                },
+                label: (item) => {
+                  const p = pontos[item.dataIndex];
+                  const linhas: string[] = [];
+                  if (p.distanciaKm != null) linhas.push(`Distância: ${p.distanciaKm} km`);
+                  if (p.nivel != null) linhas.push(`Nível / Vel: ${p.nivel}`);
+                  if (p.duracaoMinutos != null) linhas.push(`Tempo: ${p.duracaoMinutos} min`);
+                  return linhas.length > 0 ? linhas : ['Sessão registrada'];
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: { color: gridX },
+              ticks: { color: tickColor, font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 },
+            },
+            y: {
+              suggestedMin: Math.max(0, minVal - margem),
+              suggestedMax: maxVal + margem,
+              grid: { color: gridY },
+              ticks: {
+                color: tickColor,
+                font: { size: 11 },
+                callback: (v) => (usarDistancia ? `${v} km` : `Nível ${v}`),
+              },
+            },
+          },
+        },
+      });
+      return;
+    }
+
+    const usarTonagem = this.metricaMusculacao === 'tonagem';
+    const valores = pontos.map((p) => (usarTonagem ? Math.round(p.tonagemKg) : p.cargaMaximaKg));
+    const minVal = Math.min(...valores);
+    const maxVal = Math.max(...valores);
+    const margem = Math.max(2, Math.round((maxVal - minVal) * 0.25));
+
+    const lineColor = usarTonagem ? (isDark ? '#00e676' : '#059669') : '#9d00ff';
+    const pointColor = usarTonagem ? lineColor : '#ff6b00';
+
     const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
-    gradiente.addColorStop(0, isDark ? 'rgba(157, 0, 255, 0.35)' : 'rgba(157, 0, 255, 0.22)');
-    gradiente.addColorStop(1, 'rgba(157, 0, 255, 0.0)');
+    gradiente.addColorStop(
+      0,
+      usarTonagem
+        ? (isDark ? 'rgba(0, 230, 118, 0.32)' : 'rgba(5, 150, 105, 0.22)')
+        : (isDark ? 'rgba(157, 0, 255, 0.35)' : 'rgba(157, 0, 255, 0.22)')
+    );
+    gradiente.addColorStop(1, usarTonagem ? 'rgba(0, 230, 118, 0.0)' : 'rgba(157, 0, 255, 0.0)');
+
+    const labelPr = progressao.progressaoInversa ? 'Menor Carga / PR (kg)' : 'Carga Máxima / PR (kg)';
 
     this.chartExercicio = new Chart(ctx, {
       type: 'line',
@@ -254,14 +418,14 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
         labels,
         datasets: [
           {
-            label: 'Carga Máxima / PR (kg)',
-            data: cargas,
-            borderColor: '#9d00ff',
+            label: usarTonagem ? 'Tonagem do Exercício (kg)' : labelPr,
+            data: valores,
+            borderColor: lineColor,
             backgroundColor: gradiente,
             borderWidth: 2.5,
             fill: true,
             tension: 0.3,
-            pointBackgroundColor: '#ff6b00',
+            pointBackgroundColor: pointColor,
             pointBorderColor: pointBorder,
             pointBorderWidth: 2,
             pointRadius: 5,
@@ -279,7 +443,7 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
             backgroundColor: tooltipBg,
             titleColor: tooltipTitle,
             bodyColor: tooltipBody,
-            borderColor: '#9d00ff',
+            borderColor: lineColor,
             borderWidth: 1,
             padding: 10,
             displayColors: false,
@@ -290,8 +454,9 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
               },
               label: (item) => {
                 const p = pontos[item.dataIndex];
+                const prefixoPr = progressao.progressaoInversa ? 'Menor carga (PR)' : 'PR do dia';
                 return [
-                  `PR do dia: ${p.cargaMaximaKg} kg`,
+                  `${prefixoPr}: ${p.cargaMaximaKg} kg`,
                   `Tonagem: ${Math.round(p.tonagemKg).toLocaleString('pt-BR')} kg`,
                   `${p.totalSeries} ${p.totalSeries === 1 ? 'série' : 'séries'}`,
                 ];
@@ -305,13 +470,16 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
             ticks: { color: tickColor, font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 },
           },
           y: {
-            suggestedMin: Math.max(0, minCarga - margem),
-            suggestedMax: maxCarga + margem,
+            suggestedMin: Math.max(0, minVal - margem),
+            suggestedMax: maxVal + margem,
             grid: { color: gridY },
             ticks: {
               color: tickColor,
               font: { size: 11 },
-              callback: (v) => `${v} kg`,
+              callback: (v) => {
+                const n = Number(v);
+                return usarTonagem && n >= 1000 ? `${(n / 1000).toFixed(1)}t` : `${v} kg`;
+              },
             },
           },
         },

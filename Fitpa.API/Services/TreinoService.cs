@@ -48,6 +48,7 @@ namespace Fitpa.API.Services
                             NomeExercicio = te.Exercicio.Nome,
                             GrupoMuscular = te.Exercicio.GrupoMuscular,
                             Tipo = string.IsNullOrWhiteSpace(te.Exercicio.Tipo) ? "Musculacao" : te.Exercicio.Tipo.Trim(),
+                            ProgressaoInversa = te.Exercicio.ProgressaoInversa,
                             Ordem = te.Ordem,
                             DuracaoMinutos = te.DuracaoMinutos,
                             DistanciaKm = te.DistanciaKm,
@@ -56,7 +57,8 @@ namespace Fitpa.API.Services
                                 .Select(s => new TreinoSerieResponseDto
                                 {
                                     Repeticoes = s.Repeticoes,
-                                    Peso = s.Peso
+                                    Peso = s.Peso,
+                                    Nota = s.Nota
                                 })
                                 .ToList()
                         })
@@ -83,6 +85,7 @@ namespace Fitpa.API.Services
                 .Select(te => new
                 {
                     te.ExercicioId,
+                    ProgressaoInversa = te.Exercicio.ProgressaoInversa,
                     Data = te.Treino.Data,
                     te.DuracaoMinutos,
                     te.DistanciaKm,
@@ -92,7 +95,8 @@ namespace Fitpa.API.Services
                         {
                             s.Id,
                             s.Repeticoes,
-                            s.Peso
+                            s.Peso,
+                            s.Nota
                         })
                         .ToList()
                 })
@@ -108,14 +112,20 @@ namespace Fitpa.API.Services
                         .Select(s => new TreinoSerieResponseDto
                         {
                             Repeticoes = s.Repeticoes,
-                            Peso = s.Peso
+                            Peso = s.Peso,
+                            Nota = s.Nota
                         })
                         .ToList();
 
-                    var serieDestaque = seriesOrdenadas
-                        .OrderByDescending(s => s.Peso)
-                        .ThenByDescending(s => s.Repeticoes)
-                        .FirstOrDefault();
+                    var serieDestaque = ultimo.ProgressaoInversa
+                        ? seriesOrdenadas
+                            .OrderBy(s => s.Peso)
+                            .ThenByDescending(s => s.Repeticoes)
+                            .FirstOrDefault()
+                        : seriesOrdenadas
+                            .OrderByDescending(s => s.Peso)
+                            .ThenByDescending(s => s.Repeticoes)
+                            .FirstOrDefault();
 
                     return new UltimaExecucaoExercicioDto
                     {
@@ -163,7 +173,8 @@ namespace Fitpa.API.Services
                     Series = (exDto.Series ?? new List<TreinoSerieCreateDto>()).Select(s => new TreinoSerie
                     {
                         Repeticoes = s.Repeticoes,
-                        Peso = s.Peso
+                        Peso = s.Peso,
+                        Nota = string.IsNullOrWhiteSpace(s.Nota) ? null : s.Nota.Trim()
                     }).ToList()
                 };
 
@@ -222,7 +233,8 @@ namespace Fitpa.API.Services
                     Series = (exDto.Series ?? new List<TreinoSerieCreateDto>()).Select(s => new TreinoSerie
                     {
                         Repeticoes = s.Repeticoes,
-                        Peso = s.Peso
+                        Peso = s.Peso,
+                        Nota = string.IsNullOrWhiteSpace(s.Nota) ? null : s.Nota.Trim()
                     }).ToList()
                 };
 

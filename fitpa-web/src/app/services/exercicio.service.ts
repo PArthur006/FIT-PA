@@ -10,6 +10,7 @@ export interface Exercicio {
   nome: string;
   grupoMuscular: string;
   tipo: TipoExercicio;
+  progressaoInversa?: boolean;
   tags?: string[];
 }
 

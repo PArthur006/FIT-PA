@@ -36,12 +36,16 @@ namespace Fitpa.API.Models.DTOs
 
         [Range(0, 1000, ErrorMessage = "A carga deve estar entre 0 e 1000 kg.")]
         public double Peso { get; set; }
+
+        [MaxLength(200, ErrorMessage = "A nota de execução deve ter no máximo 200 caracteres.")]
+        public string? Nota { get; set; }
     }
 
     public class TreinoSerieResponseDto
     {
         public int Repeticoes { get; set; }
         public double Peso { get; set; }
+        public string? Nota { get; set; }
     }
 
     public class TreinoExercicioResponseDto
@@ -50,6 +54,7 @@ namespace Fitpa.API.Models.DTOs
         public string NomeExercicio { get; set; } = string.Empty;
         public string GrupoMuscular { get; set; } = string.Empty;
         public string Tipo { get; set; } = "Musculacao";
+        public bool ProgressaoInversa { get; set; }
         public int Ordem { get; set; }
         public int? DuracaoMinutos { get; set; }
         public decimal? DistanciaKm { get; set; }

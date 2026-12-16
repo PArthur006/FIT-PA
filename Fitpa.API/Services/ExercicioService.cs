@@ -34,6 +34,7 @@ namespace Fitpa.API.Services
                     Nome = e.Nome,
                     GrupoMuscular = e.GrupoMuscular.Trim(),
                     Tipo = string.IsNullOrWhiteSpace(e.Tipo) ? "Musculacao" : e.Tipo.Trim(),
+                    ProgressaoInversa = e.ProgressaoInversa,
                     Tags = e.Tags ?? new List<string>()
                 })
                 .OrderBy(e => e.GrupoMuscular)
@@ -78,6 +79,7 @@ namespace Fitpa.API.Services
                     Nome = e.Nome,
                     GrupoMuscular = e.GrupoMuscular.Trim(),
                     Tipo = string.IsNullOrWhiteSpace(e.Tipo) ? "Musculacao" : e.Tipo.Trim(),
+                    ProgressaoInversa = e.ProgressaoInversa,
                     Tags = e.Tags ?? new List<string>()
                 })
                 .ToListAsync();
@@ -112,6 +114,7 @@ namespace Fitpa.API.Services
                     Nome = x.Exercicio.Nome,
                     GrupoMuscular = x.Exercicio.GrupoMuscular,
                     Tipo = x.Exercicio.Tipo,
+                    ProgressaoInversa = x.Exercicio.ProgressaoInversa,
                     Tags = x.Exercicio.Tags,
                     TagsEmComum = x.TagsEmComum
                 })
