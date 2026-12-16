@@ -87,6 +87,12 @@ namespace Fitpa.API.Data
                 .WithOne(te => te.Treino)
                 .HasForeignKey(te => te.TreinoId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Exercicio>()
+                .HasOne(e => e.Usuario)
+                .WithMany()
+                .HasForeignKey(e => e.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

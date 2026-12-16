@@ -160,7 +160,7 @@ namespace Fitpa.API.Services
 
         public async Task<ServiceResult> RegistrarTreinoAsync(int usuarioId, TreinoCreateDto dto, CancellationToken ct = default)
         {
-            var idsInexistentes = await ObterExerciciosInexistentesAsync(dto.ExerciciosExecutados.Select(e => e.ExercicioId), ct);
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(usuarioId, dto.ExerciciosExecutados.Select(e => e.ExercicioId), ct);
             if (idsInexistentes.Count > 0)
             {
                 return new ServiceResult(StatusCodes.Status400BadRequest, new
@@ -168,6 +168,8 @@ namespace Fitpa.API.Services
                     mensagem = $"Um ou mais exercícios informados não existem no catálogo (IDs: {string.Join(", ", idsInexistentes)})."
                 });
             }
+
+            var novosPrs = await DetectarNovosPrsAsync(usuarioId, dto.ExerciciosExecutados, null, ct);
 
             var novoTreino = new Treino
             {
@@ -203,10 +205,11 @@ namespace Fitpa.API.Services
             _context.Treinos.Add(novoTreino);
             await _context.SaveChangesAsync(ct);
 
-            return new ServiceResult(StatusCodes.Status200OK, new
+            return new ServiceResult(StatusCodes.Status200OK, new TreinoSalvoResponseDto
             {
-                mensagem = "Treino registrado com sucesso!",
-                treinoId = novoTreino.Id
+                Mensagem = "Treino registrado com sucesso!",
+                TreinoId = novoTreino.Id,
+                NovosPrs = novosPrs
             });
         }
 
@@ -220,7 +223,7 @@ namespace Fitpa.API.Services
             if (treino == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Treino não encontrado." });
 
-            var idsInexistentes = await ObterExerciciosInexistentesAsync(dto.ExerciciosExecutados.Select(e => e.ExercicioId), ct);
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(usuarioId, dto.ExerciciosExecutados.Select(e => e.ExercicioId), ct);
             if (idsInexistentes.Count > 0)
             {
                 return new ServiceResult(StatusCodes.Status400BadRequest, new
@@ -228,6 +231,8 @@ namespace Fitpa.API.Services
                     mensagem = $"Um ou mais exercícios informados não existem no catálogo (IDs: {string.Join(", ", idsInexistentes)})."
                 });
             }
+
+            var novosPrs = await DetectarNovosPrsAsync(usuarioId, dto.ExerciciosExecutados, treinoId, ct);
 
             treino.Data = NormalizarDataUtc(dto.Data);
 
@@ -265,10 +270,11 @@ namespace Fitpa.API.Services
 
             await _context.SaveChangesAsync(ct);
 
-            return new ServiceResult(StatusCodes.Status200OK, new
+            return new ServiceResult(StatusCodes.Status200OK, new TreinoSalvoResponseDto
             {
-                mensagem = "Treino atualizado com sucesso!",
-                treinoId = treino.Id
+                Mensagem = "Treino atualizado com sucesso!",
+                TreinoId = treino.Id,
+                NovosPrs = novosPrs
             });
         }
 
@@ -286,7 +292,112 @@ namespace Fitpa.API.Services
             return new ServiceResult(StatusCodes.Status200OK, new { mensagem = "Treino excluído com sucesso!" });
         }
 
-        private async Task<List<int>> ObterExerciciosInexistentesAsync(IEnumerable<int> exercicioIds, CancellationToken ct = default)
+        private async Task<List<NovoPrDetectadoDto>> DetectarNovosPrsAsync(
+            int usuarioId,
+            List<TreinoExercicioCreateDto> exerciciosAtuais,
+            int? excluirTreinoId,
+            CancellationToken ct)
+        {
+            var exerciciosComSeries = exerciciosAtuais
+                .Where(e => e.Series != null && e.Series.Count > 0)
+                .ToList();
+
+            if (exerciciosComSeries.Count == 0)
+                return new List<NovoPrDetectadoDto>();
+
+            var ids = exerciciosComSeries.Select(e => e.ExercicioId).Distinct().ToList();
+
+            var metaExercicios = await _context.Exercicios
+                .AsNoTracking()
+                .Where(e => ids.Contains(e.Id))
+                .Select(e => new { e.Id, e.Nome, e.ProgressaoInversa })
+                .ToDictionaryAsync(e => e.Id, ct);
+
+            var historicoQuery = _context.TreinosExercicios
+                .AsNoTracking()
+                .Where(te => te.Treino.UsuarioId == usuarioId && ids.Contains(te.ExercicioId) && te.Series.Any());
+
+            if (excluirTreinoId.HasValue)
+            {
+                historicoQuery = historicoQuery.Where(te => te.TreinoId != excluirTreinoId.Value);
+            }
+
+            var historicoBruto = await historicoQuery
+                .Select(te => new
+                {
+                    te.ExercicioId,
+                    Series = te.Series.Select(s => new { s.Peso, s.TipoSerie }).ToList()
+                })
+                .ToListAsync(ct);
+
+            var historicoPorExercicio = historicoBruto
+                .GroupBy(h => h.ExercicioId)
+                .ToDictionary(g => g.Key, g => g.SelectMany(x => x.Series).ToList());
+
+            var novosPrs = new List<NovoPrDetectadoDto>();
+
+            foreach (var grupoAtual in exerciciosComSeries.GroupBy(e => e.ExercicioId))
+            {
+                if (!metaExercicios.TryGetValue(grupoAtual.Key, out var meta))
+                    continue;
+
+                var seriesAtuais = grupoAtual.SelectMany(x => x.Series).ToList();
+                var validasAtuais = seriesAtuais
+                    .Where(s => !string.Equals(s.TipoSerie, "Aquecimento", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (validasAtuais.Count == 0)
+                    validasAtuais = seriesAtuais;
+
+                if (validasAtuais.Count == 0)
+                    continue;
+
+                var melhorAtual = meta.ProgressaoInversa
+                    ? validasAtuais.Min(s => s.Peso)
+                    : validasAtuais.Max(s => s.Peso);
+
+                if (!meta.ProgressaoInversa && melhorAtual <= 0)
+                    continue;
+
+                double? prAnterior = null;
+                if (historicoPorExercicio.TryGetValue(grupoAtual.Key, out var seriesHist) && seriesHist.Count > 0)
+                {
+                    var validasHist = seriesHist
+                        .Where(s => !string.Equals(s.TipoSerie, "Aquecimento", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    if (validasHist.Count == 0)
+                        validasHist = seriesHist;
+
+                    prAnterior = meta.ProgressaoInversa
+                        ? validasHist.Min(s => s.Peso)
+                        : validasHist.Max(s => s.Peso);
+                }
+
+                // Apenas celebra quando supera um recorde anterior existente (evita poluir o primeiro treino)
+                if (prAnterior.HasValue)
+                {
+                    var bateuPr = meta.ProgressaoInversa
+                        ? melhorAtual < prAnterior.Value
+                        : melhorAtual > prAnterior.Value;
+
+                    if (bateuPr)
+                    {
+                        novosPrs.Add(new NovoPrDetectadoDto
+                        {
+                            ExercicioId = meta.Id,
+                            NomeExercicio = meta.Nome,
+                            CargaAnteriorKg = Math.Round(prAnterior.Value, 2),
+                            NovaCargaKg = Math.Round(melhorAtual, 2),
+                            DiferencaKg = Math.Round(melhorAtual - prAnterior.Value, 2),
+                            ProgressaoInversa = meta.ProgressaoInversa
+                        });
+                    }
+                }
+            }
+
+            return novosPrs;
+        }
+
+        private async Task<List<int>> ObterExerciciosInexistentesAsync(int usuarioId, IEnumerable<int> exercicioIds, CancellationToken ct = default)
         {
             var idsDistintos = exercicioIds.Distinct().ToList();
             if (idsDistintos.Count == 0)
@@ -294,7 +405,7 @@ namespace Fitpa.API.Services
 
             var idsExistentes = await _context.Exercicios
                 .AsNoTracking()
-                .Where(e => idsDistintos.Contains(e.Id))
+                .Where(e => idsDistintos.Contains(e.Id) && (e.UsuarioId == null || e.UsuarioId == usuarioId))
                 .Select(e => e.Id)
                 .ToListAsync(ct);
 

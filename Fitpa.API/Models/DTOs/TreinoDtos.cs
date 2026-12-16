@@ -91,4 +91,21 @@ namespace Fitpa.API.Models.DTOs
         public decimal? DistanciaKm { get; set; }
         public int? Nivel { get; set; }
     }
+
+    public class NovoPrDetectadoDto
+    {
+        public int ExercicioId { get; set; }
+        public string NomeExercicio { get; set; } = string.Empty;
+        public double? CargaAnteriorKg { get; set; }
+        public double NovaCargaKg { get; set; }
+        public double DiferencaKg { get; set; }
+        public bool ProgressaoInversa { get; set; }
+    }
+
+    public class TreinoSalvoResponseDto
+    {
+        public string Mensagem { get; set; } = string.Empty;
+        public int TreinoId { get; set; }
+        public List<NovoPrDetectadoDto> NovosPrs { get; set; } = new();
+    }
 }

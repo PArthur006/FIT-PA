@@ -9,6 +9,7 @@ import {
   TreinoResponseDto,
   UltimaExecucaoExercicioDto,
   TipoSerie,
+  NovoPrDetectadoDto,
 } from '../../../services/treino.service';
 import { calcularOneRmEpley } from '../../../core/fitness-math';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
@@ -113,6 +114,10 @@ export class NovoTreinoComponent implements OnInit {
   isCalculadoraAnilhasAberta: boolean = false;
   pesoAlvoCalculadora: number = 60;
   indexSerieCalculadora: number | null = null;
+
+  // Celebração de Novos PRs detectados ao salvar o treino
+  novosPrsCelebracao: NovoPrDetectadoDto[] = [];
+  isModalPrsAberto: boolean = false;
 
   constructor(
     private exercicioService: ExercicioService,
@@ -671,6 +676,31 @@ export class NovoTreinoComponent implements OnInit {
     return calcularOneRmEpley(Number(serie.peso) || 0, Number(serie.repeticoes) || 0);
   }
 
+  obterBadgeEvolucao(item: ExercicioTreinoUI): { texto: string; positivo: boolean } | null {
+    if (item.exercicio.tipo === 'Cardio' || item.series.length === 0) return null;
+    const ultimo = this.ultimasExecucoes[item.exercicio.id];
+    if (!ultimo || ultimo.pesoDestaque == null) return null;
+
+    const validas = item.series.filter((s) => s.tipoSerie !== 'Aquecimento');
+    const base = validas.length > 0 ? validas : item.series;
+    const pesos = base.map((s) => Number(s.peso) || 0);
+    const melhorAtual = item.exercicio.progressaoInversa ? Math.min(...pesos) : Math.max(...pesos);
+    if (!item.exercicio.progressaoInversa && melhorAtual <= 0) return null;
+
+    const diff = Math.round((melhorAtual - ultimo.pesoDestaque) * 100) / 100;
+    if (diff === 0) return null;
+
+    const positivo = item.exercicio.progressaoInversa ? diff < 0 : diff > 0;
+    const seta = diff > 0 ? '↑' : '↓';
+    const sinal = diff > 0 ? '+' : '';
+    return { texto: `${seta} ${sinal}${diff}kg`, positivo };
+  }
+
+  fecharModalPrs() {
+    this.isModalPrsAberto = false;
+    this.cdr.detectChanges();
+  }
+
   obterSiglaTipoSerie(tipo: TipoSerie | undefined): string {
     switch (tipo) {
       case 'Aquecimento':
@@ -854,6 +884,10 @@ export class NovoTreinoComponent implements OnInit {
         this.modoEdicaoTreino = false;
         this.limparRascunho();
         this.mensagemSucesso = res.mensagem || 'Treino salvo com sucesso!';
+        if (res.novosPrs && res.novosPrs.length > 0) {
+          this.novosPrsCelebracao = res.novosPrs;
+          this.isModalPrsAberto = true;
+        }
         this.carregarMetricas();
         this.carregarUltimasExecucoes();
         this.cdr.detectChanges();

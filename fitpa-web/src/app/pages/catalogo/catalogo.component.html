@@ -12,9 +12,21 @@
   </div>
 
   <!-- Cabeçalho -->
-  <div class="mb-6">
-    <h1 class="text-3xl font-bold text-gray-900 dark:text-white">Catálogo de Exercícios</h1>
-    <p class="text-gray-600 dark:text-gray-400 mt-1">Consulte movimentos e vincule diretamente às suas rotinas.</p>
+  <div class="mb-6 flex items-start justify-between gap-3">
+    <div>
+      <h1 class="text-3xl font-bold text-gray-900 dark:text-white">Catálogo de Exercícios</h1>
+      <p class="text-gray-600 dark:text-gray-400 mt-1">Consulte movimentos, crie aparelhos próprios e vincule às suas rotinas.</p>
+    </div>
+    <button
+      type="button"
+      (click)="abrirModalNovoExercicio()"
+      class="px-3.5 py-2.5 rounded-xl bg-ultra-purple text-white text-xs font-bold shadow-[0_0_12px_rgba(157,0,255,0.4)] hover:brightness-110 transition flex items-center gap-1.5 shrink-0"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+      </svg>
+      Novo
+    </button>
   </div>
 
   <!-- Busca por Texto -->
@@ -106,9 +118,16 @@
             <h3 class="text-gray-900 dark:text-white font-semibold group-hover:text-ultra-purple transition truncate">
               {{ ex.nome }}
             </h3>
-            <span class="inline-block mt-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-ultra-orange">
-              {{ ex.grupoMuscular }}
-            </span>
+            <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
+              <span class="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-ultra-orange">
+                {{ ex.grupoMuscular }}
+              </span>
+              @if (ex.customizado) {
+                <span class="inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-ultra-purple/15 text-ultra-purple border border-ultra-purple/30">
+                  Meu
+                </span>
+              }
+            </div>
           </div>
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 dark:text-gray-600 group-hover:text-ultra-purple shrink-0 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
@@ -301,6 +320,27 @@
         </div>
       </div>
 
+      <!-- Ações de Exercício Customizado -->
+      @if (exercicioSelecionado.customizado) {
+        <div class="flex gap-2 mb-4">
+          <button
+            type="button"
+            (click)="abrirModalEditarCustomizado(exercicioSelecionado)"
+            class="flex-1 py-2.5 rounded-xl bg-ultra-purple/15 text-ultra-purple border border-ultra-purple/30 font-bold text-xs hover:bg-ultra-purple hover:text-white transition"
+          >
+            Editar exercício
+          </button>
+          <button
+            type="button"
+            (click)="excluirExercicioCustomizado(exercicioSelecionado)"
+            [disabled]="excluindoCustomizado"
+            class="flex-1 py-2.5 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30 font-bold text-xs hover:bg-red-600 hover:text-white transition disabled:opacity-50"
+          >
+            {{ excluindoCustomizado ? 'Excluindo...' : 'Excluir' }}
+          </button>
+        </div>
+      }
+
       <!-- Fechar -->
       <button
         (click)="fecharDetalhes()"
@@ -310,5 +350,111 @@
       </button>
     </div>
   </div>
+
+  <!-- ================================================= -->
+  <!-- MODAL: CRIAR / EDITAR EXERCÍCIO CUSTOMIZADO       -->
+  <!-- ================================================= -->
+  @if (isModalFormAberto) {
+    <div
+      class="fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-backdrop-in"
+      (click)="fecharModalForm()"
+    >
+      <div
+        class="bg-white dark:bg-ultra-card w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl p-6 space-y-4 animate-sheet-up"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-gray-900 dark:text-white">
+            {{ editandoExercicioId ? 'Editar Exercício' : 'Novo Exercício Customizado' }}
+          </h3>
+          <button type="button" (click)="fecharModalForm()" class="p-2 text-gray-500 hover:text-gray-900 dark:hover:text-white">✕</button>
+        </div>
+
+        @if (erroForm) {
+          <div class="p-3 bg-red-500/10 border border-red-500/40 text-red-600 dark:text-red-400 rounded-xl text-xs">
+            {{ erroForm }}
+          </div>
+        }
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">Nome</label>
+          <input
+            type="text"
+            [(ngModel)]="formNome"
+            placeholder="Ex: Supino Articulado Convergente"
+            class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">Grupo Muscular</label>
+            <input
+              type="text"
+              [(ngModel)]="formGrupoMuscular"
+              list="grupos-sugestoes"
+              placeholder="Ex: Peito"
+              class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple"
+            />
+            <datalist id="grupos-sugestoes">
+              @for (g of gruposMusculares; track g) {
+                <option [value]="g"></option>
+              }
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">Tipo</label>
+            <select
+              [(ngModel)]="formTipo"
+              class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple"
+            >
+              <option value="Musculacao">Musculação</option>
+              <option value="Cardio">Cardio</option>
+            </select>
+          </div>
+        </div>
+
+        @if (formTipo === 'Musculacao') {
+          <label class="flex items-center gap-2.5 bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-3 cursor-pointer">
+            <input type="checkbox" [(ngModel)]="formProgressaoInversa" class="w-4 h-4 accent-ultra-purple" />
+            <span class="text-xs text-gray-700 dark:text-gray-300">
+              <strong>Progressão Inversa</strong> (menor carga = PR, ex.: Graviton)
+            </span>
+          </label>
+        }
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">
+            Tags (separadas por vírgula)
+          </label>
+          <input
+            type="text"
+            [(ngModel)]="formTagsTexto"
+            placeholder="Ex: Peito, Empurrar, Máquina, Tríceps"
+            class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple text-sm"
+          />
+        </div>
+
+        <div class="flex gap-2.5 pt-2">
+          <button
+            type="button"
+            (click)="fecharModalForm()"
+            [disabled]="salvandoCustomizado"
+            class="flex-1 py-3 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold text-sm"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="salvarExercicioCustomizado()"
+            [disabled]="salvandoCustomizado"
+            class="flex-1 py-3 rounded-xl bg-ultra-green text-black font-bold text-sm disabled:opacity-50"
+          >
+            {{ salvandoCustomizado ? 'Salvando...' : 'Salvar' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 
 </div>

@@ -149,6 +149,18 @@
                 Cardio
               </span>
             }
+            @if (obterBadgeEvolucao(item); as evolucao) {
+              <span
+                [ngClass]="
+                  evolucao.positivo
+                    ? 'bg-ultra-green/15 text-emerald-700 dark:text-ultra-green border-ultra-green/30'
+                    : 'bg-amber-500/15 text-amber-700 dark:text-ultra-orange border-amber-500/30'
+                "
+                class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border"
+              >
+                {{ evolucao.texto }}
+              </span>
+            }
           </div>
           <h3 class="text-gray-900 dark:text-white font-semibold text-lg truncate">{{ item.exercicio.nome }}</h3>
           <div class="flex items-center gap-2 flex-wrap mt-0.5">
@@ -726,5 +738,57 @@
     (fechar)="fecharCalculadoraAnilhas()"
     (aplicarPeso)="aplicarPesoCalculadora($event)"
   ></app-plate-calculator>
+
+  <!-- Modal Celebração de Novos PRs -->
+  @if (isModalPrsAberto && novosPrsCelebracao.length > 0) {
+    <div
+      class="fixed inset-0 z-[80] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in"
+      (click)="fecharModalPrs()"
+    >
+      <div
+        class="bg-white dark:bg-ultra-card w-full max-w-sm rounded-2xl border border-ultra-orange/50 shadow-[0_0_30px_rgba(255,107,0,0.3)] p-6 space-y-4 animate-modal-pop"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="text-center space-y-1">
+          <div class="w-12 h-12 mx-auto rounded-full bg-ultra-orange/15 text-ultra-orange flex items-center justify-center text-2xl">
+            🏆
+          </div>
+          <h3 class="text-xl font-black text-gray-900 dark:text-white">
+            {{ novosPrsCelebracao.length === 1 ? 'Novo Recorde Pessoal!' : 'Novos Recordes Pessoais!' }}
+          </h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            Você superou sua melhor marca histórica hoje.
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          @for (pr of novosPrsCelebracao; track pr.exercicioId) {
+            <div class="p-3 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ pr.nomeExercicio }}</p>
+                <p class="text-[11px] text-gray-500">
+                  Anterior: {{ pr.cargaAnteriorKg }} kg
+                </p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-base font-black text-emerald-600 dark:text-ultra-green">{{ pr.novaCargaKg }} kg</p>
+                <span class="text-[10px] font-bold text-ultra-orange">
+                  {{ pr.diferencaKg > 0 ? '+' : '' }}{{ pr.diferencaKg }} kg
+                </span>
+              </div>
+            </div>
+          }
+        </div>
+
+        <button
+          type="button"
+          (click)="fecharModalPrs()"
+          class="w-full py-3.5 rounded-xl bg-ultra-green text-black font-extrabold text-sm hover:brightness-110 transition"
+        >
+          SENSACIONAL!
+        </button>
+      </div>
+    </div>
+  }
 
 </div>

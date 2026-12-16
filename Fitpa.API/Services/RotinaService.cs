@@ -88,7 +88,7 @@ namespace Fitpa.API.Services
 
         public async Task<ServiceResult> CriarRotinaAsync(int usuarioId, RotinaCreateDto request, CancellationToken ct = default)
         {
-            var idsInexistentes = await ObterExerciciosInexistentesAsync(request.Exercicios.Select(e => e.ExercicioId), ct);
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(usuarioId, request.Exercicios.Select(e => e.ExercicioId), ct);
             if (idsInexistentes.Count > 0)
             {
                 return new ServiceResult(StatusCodes.Status400BadRequest, new
@@ -154,7 +154,7 @@ namespace Fitpa.API.Services
             if (rotina == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Rotina não encontrada." });
 
-            var idsInexistentes = await ObterExerciciosInexistentesAsync(request.Exercicios.Select(e => e.ExercicioId), ct);
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(usuarioId, request.Exercicios.Select(e => e.ExercicioId), ct);
             if (idsInexistentes.Count > 0)
             {
                 return new ServiceResult(StatusCodes.Status400BadRequest, new
@@ -227,7 +227,7 @@ namespace Fitpa.API.Services
 
             var exercicio = await _context.Exercicios
                 .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Id == request.ExercicioId, ct);
+                .FirstOrDefaultAsync(e => e.Id == request.ExercicioId && (e.UsuarioId == null || e.UsuarioId == usuarioId), ct);
 
             if (exercicio == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Exercício não encontrado." });
@@ -262,7 +262,7 @@ namespace Fitpa.API.Services
             return new ServiceResult(StatusCodes.Status200OK, new { mensagem = "Exercício adicionado à rotina com sucesso!" });
         }
 
-        private async Task<List<int>> ObterExerciciosInexistentesAsync(IEnumerable<int> exercicioIds, CancellationToken ct = default)
+        private async Task<List<int>> ObterExerciciosInexistentesAsync(int usuarioId, IEnumerable<int> exercicioIds, CancellationToken ct = default)
         {
             var idsDistintos = exercicioIds.Distinct().ToList();
             if (idsDistintos.Count == 0)
@@ -270,7 +270,7 @@ namespace Fitpa.API.Services
 
             var idsExistentes = await _context.Exercicios
                 .AsNoTracking()
-                .Where(e => idsDistintos.Contains(e.Id))
+                .Where(e => idsDistintos.Contains(e.Id) && (e.UsuarioId == null || e.UsuarioId == usuarioId))
                 .Select(e => e.Id)
                 .ToListAsync(ct);
 

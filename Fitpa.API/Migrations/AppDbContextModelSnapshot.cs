@@ -50,7 +50,12 @@ namespace Fitpa.API.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
 
                     b.ToTable("Exercicios");
                 });
@@ -276,6 +281,16 @@ namespace Fitpa.API.Migrations
                         .HasFilter("\"Email\" IS NOT NULL");
 
                     b.ToTable("Usuarios");
+                });
+
+            modelBuilder.Entity("Fitpa.API.Models.Exercicio", b =>
+                {
+                    b.HasOne("Fitpa.API.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Fitpa.API.Models.Pesagem", b =>

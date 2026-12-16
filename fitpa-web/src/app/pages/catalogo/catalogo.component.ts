@@ -2,7 +2,11 @@ import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angu
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ExercicioService, Exercicio } from '../../services/exercicio.service';
+import {
+  ExercicioService,
+  Exercicio,
+  TipoExercicio,
+} from '../../services/exercicio.service';
 import { RotinaService, RotinaResponseDto } from '../../services/rotina.service';
 
 interface GrupoCatalogo {
@@ -48,6 +52,18 @@ export class CatalogoComponent implements OnInit {
   // Toast verde de sucesso
   toastSucesso: string = '';
   private toastTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  // Modal de Exercício Customizado (Criar / Editar)
+  isModalFormAberto: boolean = false;
+  salvandoCustomizado: boolean = false;
+  excluindoCustomizado: boolean = false;
+  editandoExercicioId: number | null = null;
+  formNome: string = '';
+  formGrupoMuscular: string = 'Peito';
+  formTipo: TipoExercicio = 'Musculacao';
+  formProgressaoInversa: boolean = false;
+  formTagsTexto: string = '';
+  erroForm: string = '';
 
   constructor(
     private exercicioService: ExercicioService,
@@ -230,6 +246,110 @@ export class CatalogoComponent implements OnInit {
           this.cdr.detectChanges();
         },
       });
+  }
+
+  // --- CRUD de Exercícios Customizados ---
+  abrirModalNovoExercicio() {
+    this.editandoExercicioId = null;
+    this.formNome = '';
+    this.formGrupoMuscular = this.gruposMusculares[0] || 'Peito';
+    this.formTipo = 'Musculacao';
+    this.formProgressaoInversa = false;
+    this.formTagsTexto = '';
+    this.erroForm = '';
+    this.isModalFormAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  abrirModalEditarCustomizado(ex: Exercicio) {
+    this.editandoExercicioId = ex.id;
+    this.formNome = ex.nome;
+    this.formGrupoMuscular = ex.grupoMuscular;
+    this.formTipo = ex.tipo === 'Cardio' ? 'Cardio' : 'Musculacao';
+    this.formProgressaoInversa = Boolean(ex.progressaoInversa);
+    this.formTagsTexto = (ex.tags ?? []).join(', ');
+    this.erroForm = '';
+    this.exercicioSelecionado = null;
+    this.isModalFormAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharModalForm() {
+    if (this.salvandoCustomizado) return;
+    this.isModalFormAberto = false;
+    this.erroForm = '';
+    this.cdr.detectChanges();
+  }
+
+  salvarExercicioCustomizado() {
+    const nome = this.formNome.trim();
+    const grupo = this.formGrupoMuscular.trim();
+    if (nome.length < 2 || grupo.length < 2) {
+      this.erroForm = 'Informe nome e grupo muscular (mín. 2 caracteres).';
+      return;
+    }
+
+    const tags = this.formTagsTexto
+      .split(',')
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0);
+
+    const payload = {
+      nome,
+      grupoMuscular: grupo,
+      tipo: this.formTipo,
+      progressaoInversa: this.formTipo === 'Musculacao' && this.formProgressaoInversa,
+      tags,
+    };
+
+    this.salvandoCustomizado = true;
+    this.erroForm = '';
+    this.cdr.detectChanges();
+
+    const op$ = this.editandoExercicioId
+      ? this.exercicioService.atualizar(this.editandoExercicioId, payload)
+      : this.exercicioService.criar(payload);
+
+    op$.subscribe({
+      next: () => {
+        this.salvandoCustomizado = false;
+        this.isModalFormAberto = false;
+        this.exibirToast(
+          this.editandoExercicioId
+            ? 'Exercício customizado atualizado!'
+            : 'Exercício customizado criado!'
+        );
+        this.carregarGruposMusculares();
+        this.carregarCatalogo();
+      },
+      error: (err) => {
+        this.salvandoCustomizado = false;
+        this.erroForm = err?.error?.mensagem || 'Não foi possível salvar o exercício.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  excluirExercicioCustomizado(ex: Exercicio) {
+    if (!ex.customizado || this.excluindoCustomizado) return;
+    this.excluindoCustomizado = true;
+    this.erroModal = '';
+    this.cdr.detectChanges();
+
+    this.exercicioService.deletar(ex.id).subscribe({
+      next: () => {
+        this.excluindoCustomizado = false;
+        this.exercicioSelecionado = null;
+        this.exibirToast('Exercício customizado excluído!');
+        this.carregarGruposMusculares();
+        this.carregarCatalogo();
+      },
+      error: (err) => {
+        this.excluindoCustomizado = false;
+        this.erroModal = err?.error?.mensagem || 'Não foi possível excluir o exercício.';
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   private exibirToast(mensagem: string) {

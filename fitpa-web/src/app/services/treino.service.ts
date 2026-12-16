@@ -58,6 +58,21 @@ export interface UltimaExecucaoExercicioDto {
   nivel?: number | null;
 }
 
+export interface NovoPrDetectadoDto {
+  exercicioId: number;
+  nomeExercicio: string;
+  cargaAnteriorKg?: number | null;
+  novaCargaKg: number;
+  diferencaKg: number;
+  progressaoInversa: boolean;
+}
+
+export interface TreinoSalvoResponseDto {
+  mensagem: string;
+  treinoId: number;
+  novosPrs?: NovoPrDetectadoDto[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class TreinoService {
   private apiUrl = `${environment.apiUrl}/Treinos`;
@@ -90,12 +105,12 @@ export class TreinoService {
     return this.http.get<UltimaExecucaoExercicioDto[]>(`${this.apiUrl}/ultimas-execucoes${query}`);
   }
 
-  registrarTreino(treino: TreinoCreateDto): Observable<{ mensagem: string; treinoId: number }> {
-    return this.http.post<{ mensagem: string; treinoId: number }>(this.apiUrl, treino);
+  registrarTreino(treino: TreinoCreateDto): Observable<TreinoSalvoResponseDto> {
+    return this.http.post<TreinoSalvoResponseDto>(this.apiUrl, treino);
   }
 
-  atualizarTreino(id: number, treino: TreinoCreateDto): Observable<{ mensagem: string; treinoId: number }> {
-    return this.http.put<{ mensagem: string; treinoId: number }>(`${this.apiUrl}/${id}`, treino);
+  atualizarTreino(id: number, treino: TreinoCreateDto): Observable<TreinoSalvoResponseDto> {
+    return this.http.put<TreinoSalvoResponseDto>(`${this.apiUrl}/${id}`, treino);
   }
 
   deletarTreino(id: number): Observable<{ mensagem: string }> {

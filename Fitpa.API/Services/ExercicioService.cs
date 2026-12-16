@@ -1,4 +1,5 @@
 using Fitpa.API.Data;
+using Fitpa.API.Models;
 using Fitpa.API.Models.DTOs;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,14 +7,17 @@ namespace Fitpa.API.Services
 {
     public interface IExercicioService
     {
-        Task<List<ExercicioResponseDto>> ListarTodosAsync(CancellationToken ct = default);
-        Task<List<string>> ObterGruposMuscularesAsync(CancellationToken ct = default);
-        Task<List<ExercicioSimilarDto>?> BuscarSimilaresAsync(int exercicioId, CancellationToken ct = default);
+        Task<List<ExercicioResponseDto>> ListarTodosAsync(int usuarioId, CancellationToken ct = default);
+        Task<List<string>> ObterGruposMuscularesAsync(int usuarioId, CancellationToken ct = default);
+        Task<List<ExercicioSimilarDto>?> BuscarSimilaresAsync(int usuarioId, int exercicioId, CancellationToken ct = default);
+        Task<ServiceResult> CriarCustomizadoAsync(int usuarioId, ExercicioCreateUpdateDto dto, CancellationToken ct = default);
+        Task<ServiceResult> AtualizarCustomizadoAsync(int usuarioId, int exercicioId, ExercicioCreateUpdateDto dto, CancellationToken ct = default);
+        Task<ServiceResult> DeletarCustomizadoAsync(int usuarioId, int exercicioId, CancellationToken ct = default);
     }
 
     /*
      * Serviço de Domínio do Catálogo de Exercícios
-     * Fornece listagem, grupos musculares e motor de recomendação por tags similares.
+     * Fornece listagem (global + customizados do usuário), grupos musculares, CRUD customizado e motor de recomendação por tags.
      */
     public class ExercicioService : IExercicioService
     {
@@ -24,10 +28,11 @@ namespace Fitpa.API.Services
             _context = context;
         }
 
-        public async Task<List<ExercicioResponseDto>> ListarTodosAsync(CancellationToken ct = default)
+        public async Task<List<ExercicioResponseDto>> ListarTodosAsync(int usuarioId, CancellationToken ct = default)
         {
             return await _context.Exercicios
                 .AsNoTracking()
+                .Where(e => e.UsuarioId == null || e.UsuarioId == usuarioId)
                 .Select(e => new ExercicioResponseDto
                 {
                     Id = e.Id,
@@ -35,6 +40,7 @@ namespace Fitpa.API.Services
                     GrupoMuscular = e.GrupoMuscular.Trim(),
                     Tipo = string.IsNullOrWhiteSpace(e.Tipo) ? "Musculacao" : e.Tipo.Trim(),
                     ProgressaoInversa = e.ProgressaoInversa,
+                    Customizado = e.UsuarioId == usuarioId,
                     Tags = e.Tags ?? new List<string>()
                 })
                 .OrderBy(e => e.GrupoMuscular)
@@ -42,22 +48,22 @@ namespace Fitpa.API.Services
                 .ToListAsync(ct);
         }
 
-        public async Task<List<string>> ObterGruposMuscularesAsync(CancellationToken ct = default)
+        public async Task<List<string>> ObterGruposMuscularesAsync(int usuarioId, CancellationToken ct = default)
         {
             return await _context.Exercicios
                 .AsNoTracking()
-                .Where(e => !string.IsNullOrWhiteSpace(e.GrupoMuscular))
+                .Where(e => (e.UsuarioId == null || e.UsuarioId == usuarioId) && !string.IsNullOrWhiteSpace(e.GrupoMuscular))
                 .Select(e => e.GrupoMuscular.Trim())
                 .Distinct()
                 .OrderBy(g => g)
                 .ToListAsync(ct);
         }
 
-        public async Task<List<ExercicioSimilarDto>?> BuscarSimilaresAsync(int exercicioId, CancellationToken ct = default)
+        public async Task<List<ExercicioSimilarDto>?> BuscarSimilaresAsync(int usuarioId, int exercicioId, CancellationToken ct = default)
         {
             var alvo = await _context.Exercicios
                 .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Id == exercicioId, ct);
+                .FirstOrDefaultAsync(e => e.Id == exercicioId && (e.UsuarioId == null || e.UsuarioId == usuarioId), ct);
 
             if (alvo == null)
                 return null;
@@ -72,7 +78,7 @@ namespace Fitpa.API.Services
 
             var candidatos = await _context.Exercicios
                 .AsNoTracking()
-                .Where(e => e.Id != exercicioId)
+                .Where(e => e.Id != exercicioId && (e.UsuarioId == null || e.UsuarioId == usuarioId))
                 .Select(e => new ExercicioResponseDto
                 {
                     Id = e.Id,
@@ -80,6 +86,7 @@ namespace Fitpa.API.Services
                     GrupoMuscular = e.GrupoMuscular.Trim(),
                     Tipo = string.IsNullOrWhiteSpace(e.Tipo) ? "Musculacao" : e.Tipo.Trim(),
                     ProgressaoInversa = e.ProgressaoInversa,
+                    Customizado = e.UsuarioId == usuarioId,
                     Tags = e.Tags ?? new List<string>()
                 })
                 .ToListAsync(ct);
@@ -115,10 +122,125 @@ namespace Fitpa.API.Services
                     GrupoMuscular = x.Exercicio.GrupoMuscular,
                     Tipo = x.Exercicio.Tipo,
                     ProgressaoInversa = x.Exercicio.ProgressaoInversa,
+                    Customizado = x.Exercicio.Customizado,
                     Tags = x.Exercicio.Tags,
                     TagsEmComum = x.TagsEmComum
                 })
                 .ToList();
+        }
+
+        public async Task<ServiceResult> CriarCustomizadoAsync(int usuarioId, ExercicioCreateUpdateDto dto, CancellationToken ct = default)
+        {
+            var nome = dto.Nome.Trim();
+            var grupo = dto.GrupoMuscular.Trim();
+            var tipo = NormalizarTipo(dto.Tipo);
+            var tags = NormalizarTags(dto.Tags, grupo);
+
+            var duplicado = await _context.Exercicios
+                .AnyAsync(e => (e.UsuarioId == null || e.UsuarioId == usuarioId) && e.Nome.ToLower() == nome.ToLower(), ct);
+
+            if (duplicado)
+                return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto { Mensagem = "Já existe um exercício com este nome no catálogo." });
+
+            var exercicio = new Exercicio
+            {
+                Nome = nome,
+                GrupoMuscular = grupo,
+                Tipo = tipo,
+                ProgressaoInversa = tipo == "Musculacao" && dto.ProgressaoInversa,
+                Tags = tags,
+                UsuarioId = usuarioId
+            };
+
+            _context.Exercicios.Add(exercicio);
+            await _context.SaveChangesAsync(ct);
+
+            return new ServiceResult(StatusCodes.Status201Created, new ExercicioResponseDto
+            {
+                Id = exercicio.Id,
+                Nome = exercicio.Nome,
+                GrupoMuscular = exercicio.GrupoMuscular,
+                Tipo = exercicio.Tipo,
+                ProgressaoInversa = exercicio.ProgressaoInversa,
+                Customizado = true,
+                Tags = exercicio.Tags
+            });
+        }
+
+        public async Task<ServiceResult> AtualizarCustomizadoAsync(int usuarioId, int exercicioId, ExercicioCreateUpdateDto dto, CancellationToken ct = default)
+        {
+            var exercicio = await _context.Exercicios
+                .FirstOrDefaultAsync(e => e.Id == exercicioId && e.UsuarioId == usuarioId, ct);
+
+            if (exercicio == null)
+                return new ServiceResult(StatusCodes.Status404NotFound, new MensagemResponseDto { Mensagem = "Exercício customizado não encontrado." });
+
+            var nome = dto.Nome.Trim();
+            var grupo = dto.GrupoMuscular.Trim();
+            var tipo = NormalizarTipo(dto.Tipo);
+
+            var duplicado = await _context.Exercicios
+                .AnyAsync(e => e.Id != exercicioId && (e.UsuarioId == null || e.UsuarioId == usuarioId) && e.Nome.ToLower() == nome.ToLower(), ct);
+
+            if (duplicado)
+                return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto { Mensagem = "Já existe outro exercício com este nome." });
+
+            exercicio.Nome = nome;
+            exercicio.GrupoMuscular = grupo;
+            exercicio.Tipo = tipo;
+            exercicio.ProgressaoInversa = tipo == "Musculacao" && dto.ProgressaoInversa;
+            exercicio.Tags = NormalizarTags(dto.Tags, grupo);
+
+            await _context.SaveChangesAsync(ct);
+
+            return new ServiceResult(StatusCodes.Status200OK, new ExercicioResponseDto
+            {
+                Id = exercicio.Id,
+                Nome = exercicio.Nome,
+                GrupoMuscular = exercicio.GrupoMuscular,
+                Tipo = exercicio.Tipo,
+                ProgressaoInversa = exercicio.ProgressaoInversa,
+                Customizado = true,
+                Tags = exercicio.Tags
+            });
+        }
+
+        public async Task<ServiceResult> DeletarCustomizadoAsync(int usuarioId, int exercicioId, CancellationToken ct = default)
+        {
+            var exercicio = await _context.Exercicios
+                .FirstOrDefaultAsync(e => e.Id == exercicioId && e.UsuarioId == usuarioId, ct);
+
+            if (exercicio == null)
+                return new ServiceResult(StatusCodes.Status404NotFound, new MensagemResponseDto { Mensagem = "Exercício customizado não encontrado." });
+
+            _context.Exercicios.Remove(exercicio);
+            await _context.SaveChangesAsync(ct);
+
+            return new ServiceResult(StatusCodes.Status200OK, new MensagemResponseDto { Mensagem = "Exercício customizado excluído com sucesso!" });
+        }
+
+        private static string NormalizarTipo(string? tipo)
+        {
+            return string.Equals(tipo?.Trim(), "Cardio", StringComparison.OrdinalIgnoreCase)
+                ? "Cardio"
+                : "Musculacao";
+        }
+
+        private static List<string> NormalizarTags(List<string>? tags, string grupoMuscular)
+        {
+            var lista = (tags ?? new List<string>())
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .Select(t => t.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(10)
+                .ToList();
+
+            if (!lista.Any(t => string.Equals(t, grupoMuscular, StringComparison.OrdinalIgnoreCase)))
+            {
+                lista.Insert(0, grupoMuscular);
+            }
+
+            return lista;
         }
     }
 }
