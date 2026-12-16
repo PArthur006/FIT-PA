@@ -4,10 +4,15 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { TipoExercicio } from './exercicio.service';
 
+export type TipoSerie = 'Trabalho' | 'Aquecimento' | 'DropSet' | 'Falha';
+
 export interface TreinoSerieDto {
   repeticoes: number;
   peso: number;
   nota?: string | null;
+  tipoSerie?: TipoSerie;
+  rpe?: number | null;
+  concluida?: boolean;
 }
 
 export interface TreinoExercicioDto {

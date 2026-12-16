@@ -39,6 +39,14 @@ namespace Fitpa.API.Models.DTOs
 
         [MaxLength(200, ErrorMessage = "A nota de execução deve ter no máximo 200 caracteres.")]
         public string? Nota { get; set; }
+
+        [MaxLength(30)]
+        public string? TipoSerie { get; set; } = "Trabalho";
+
+        [Range(1, 10, ErrorMessage = "O RPE deve estar entre 1 e 10.")]
+        public decimal? Rpe { get; set; }
+
+        public bool Concluida { get; set; } = true;
     }
 
     public class TreinoSerieResponseDto
@@ -46,6 +54,9 @@ namespace Fitpa.API.Models.DTOs
         public int Repeticoes { get; set; }
         public double Peso { get; set; }
         public string? Nota { get; set; }
+        public string TipoSerie { get; set; } = "Trabalho";
+        public decimal? Rpe { get; set; }
+        public bool Concluida { get; set; } = true;
     }
 
     public class TreinoExercicioResponseDto

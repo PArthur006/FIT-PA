@@ -200,6 +200,9 @@ namespace Fitpa.API.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("Concluida")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Nota")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -209,6 +212,14 @@ namespace Fitpa.API.Migrations
 
                     b.Property<int>("Repeticoes")
                         .HasColumnType("integer");
+
+                    b.Property<decimal?>("Rpe")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("TipoSerie")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<int>("TreinoExercicioId")
                         .HasColumnType("integer");

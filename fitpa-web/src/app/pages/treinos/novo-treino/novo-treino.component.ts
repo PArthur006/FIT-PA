@@ -8,7 +8,9 @@ import {
   TreinoCreateDto,
   TreinoResponseDto,
   UltimaExecucaoExercicioDto,
+  TipoSerie,
 } from '../../../services/treino.service';
+import { calcularOneRmEpley } from '../../../core/fitness-math';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
 import { TreinoDraftService } from '../../../services/treino-draft.service';
@@ -23,6 +25,9 @@ interface SerieUI {
   repeticoes: number;
   peso: number;
   nota?: string;
+  tipoSerie: TipoSerie;
+  rpe?: number | null;
+  concluida: boolean;
 }
 
 interface ExercicioTreinoUI {
@@ -322,6 +327,10 @@ export class NovoTreinoComponent implements OnInit {
             : Array.from({ length: Math.max(1, ex.series ?? 3) }, () => ({
                 repeticoes: 10,
                 peso: 0,
+                nota: '',
+                tipoSerie: 'Trabalho' as TipoSerie,
+                rpe: null,
+                concluida: false,
               })),
           duracaoMinutos: isCardio ? (ex.duracaoMinutos ?? 20) : null,
           distanciaKm: isCardio ? (ex.distanciaKm ?? null) : null,
@@ -473,6 +482,9 @@ export class NovoTreinoComponent implements OnInit {
               repeticoes: s.repeticoes,
               peso: s.peso,
               nota: s.nota ?? '',
+              tipoSerie: (s.tipoSerie ?? 'Trabalho') as TipoSerie,
+              rpe: s.rpe ?? null,
+              concluida: s.concluida ?? true,
             })),
             duracaoMinutos: ex.duracaoMinutos ?? null,
             distanciaKm: ex.distanciaKm ?? null,
@@ -589,7 +601,7 @@ export class NovoTreinoComponent implements OnInit {
         }
       : {
           exercicio,
-          series: [{ repeticoes: 10, peso: 0 }],
+          series: [{ repeticoes: 10, peso: 0, nota: '', tipoSerie: 'Trabalho', rpe: null, concluida: false }],
           duracaoMinutos: null,
           distanciaKm: null,
           nivel: null,
@@ -629,8 +641,46 @@ export class NovoTreinoComponent implements OnInit {
   // --- Lógica de Edição de Séries (Dentro do Modal) ---
   adicionarSerie() {
     if (this.exercicioAtualEdicao) {
-      this.exercicioAtualEdicao.series.push({ repeticoes: 10, peso: 0, nota: '' });
+      this.exercicioAtualEdicao.series.push({
+        repeticoes: 10,
+        peso: 0,
+        nota: '',
+        tipoSerie: 'Trabalho',
+        rpe: null,
+        concluida: false,
+      });
       this.salvarRascunho();
+    }
+  }
+
+  alternarSerieConcluida(serie: SerieUI) {
+    serie.concluida = !serie.concluida;
+    this.salvarRascunho();
+    if (serie.concluida) {
+      this.iniciarDescansoRapido();
+    }
+    this.cdr.detectChanges();
+  }
+
+  contarSeriesConcluidas(item: ExercicioTreinoUI): number {
+    return item.series.filter((s) => s.concluida).length;
+  }
+
+  calcularOneRmSerie(serie: SerieUI): number {
+    if (serie.tipoSerie === 'Aquecimento') return 0;
+    return calcularOneRmEpley(Number(serie.peso) || 0, Number(serie.repeticoes) || 0);
+  }
+
+  obterSiglaTipoSerie(tipo: TipoSerie | undefined): string {
+    switch (tipo) {
+      case 'Aquecimento':
+        return 'A';
+      case 'DropSet':
+        return 'D';
+      case 'Falha':
+        return 'F';
+      default:
+        return '';
     }
   }
 
@@ -780,6 +830,9 @@ export class NovoTreinoComponent implements OnInit {
                 repeticoes: s.repeticoes,
                 peso: s.peso,
                 nota: s.nota?.trim() ? s.nota.trim() : null,
+                tipoSerie: s.tipoSerie || 'Trabalho',
+                rpe: s.rpe != null && s.rpe >= 1 && s.rpe <= 10 ? s.rpe : null,
+                concluida: s.concluida ?? true,
               })),
           duracaoMinutos: isCardio ? (exUI.duracaoMinutos ?? null) : null,
           distanciaKm: isCardio ? (exUI.distanciaKm ?? null) : null,

@@ -58,7 +58,8 @@ namespace Fitpa.API.Models.DTOs
     {
         public string Data { get; set; } = string.Empty; // YYYY-MM-DD
         public double CargaMaximaKg { get; set; } // PR do dia (Maior carga, ou Menor carga se ProgressaoInversa)
-        public double TonagemKg { get; set; }     // Soma de (Reps * CargaKg) nas séries do exercício
+        public double TonagemKg { get; set; }     // Soma de (Reps * CargaKg) nas séries válidas do exercício
+        public double OneRmEstimadoKg { get; set; } // 1RM estimado (fórmula de Epley)
         public int TotalSeries { get; set; }
         public int? DuracaoMinutos { get; set; }
         public decimal? DistanciaKm { get; set; }
@@ -76,6 +77,7 @@ namespace Fitpa.API.Models.DTOs
         public string? DataPrHistorico { get; set; }
         public double UltimoPesoMaximoKg { get; set; }
         public double UltimaTonagemKg { get; set; }
+        public double MelhorOneRmEstimadoKg { get; set; }
         public decimal? MelhorDistanciaKm { get; set; }
         public string? DataMelhorDistancia { get; set; }
         public int? MelhorNivel { get; set; }

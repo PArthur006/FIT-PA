@@ -159,8 +159,12 @@ namespace Fitpa.API.Services
                     GrupoMuscular = te.Exercicio.GrupoMuscular,
                     Tipo = string.IsNullOrWhiteSpace(te.Exercicio.Tipo) ? "Musculacao" : te.Exercicio.Tipo.Trim(),
                     ProgressaoInversa = te.Exercicio.ProgressaoInversa,
-                    CargaMaxima = te.Series.Max(s => (double?)s.Peso),
-                    CargaMinima = te.Series.Min(s => (double?)s.Peso),
+                    CargaMaxima = te.Series
+                        .Where(s => s.TipoSerie != "Aquecimento")
+                        .Max(s => (double?)s.Peso) ?? te.Series.Max(s => (double?)s.Peso),
+                    CargaMinima = te.Series
+                        .Where(s => s.TipoSerie != "Aquecimento")
+                        .Min(s => (double?)s.Peso) ?? te.Series.Min(s => (double?)s.Peso),
                     te.DistanciaKm,
                     te.Nivel,
                     te.DuracaoMinutos
@@ -286,7 +290,7 @@ namespace Fitpa.API.Services
                 .Select(te => new
                 {
                     Data = te.Treino.Data,
-                    Series = te.Series.Select(s => new { s.Repeticoes, s.Peso }).ToList()
+                    Series = te.Series.Select(s => new { s.Repeticoes, s.Peso, s.TipoSerie }).ToList()
                 })
                 .ToListAsync(ct);
 
@@ -296,19 +300,29 @@ namespace Fitpa.API.Services
                 .Select(g =>
                 {
                     var todasSeriesDoDia = g.SelectMany(x => x.Series).ToList();
-                    var cargaPrDia = todasSeriesDoDia.Count > 0
+                    var seriesValidas = todasSeriesDoDia
+                        .Where(s => !string.Equals(s.TipoSerie, "Aquecimento", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    if (seriesValidas.Count == 0)
+                        seriesValidas = todasSeriesDoDia;
+
+                    var cargaPrDia = seriesValidas.Count > 0
                         ? (exercicio.ProgressaoInversa
-                            ? todasSeriesDoDia.Min(s => s.Peso)
-                            : todasSeriesDoDia.Max(s => s.Peso))
+                            ? seriesValidas.Min(s => s.Peso)
+                            : seriesValidas.Max(s => s.Peso))
                         : 0.0;
-                    var tonagemDia = todasSeriesDoDia.Sum(s => s.Peso * s.Repeticoes);
+                    var tonagemDia = seriesValidas.Sum(s => s.Peso * s.Repeticoes);
+                    var oneRmDia = (!exercicio.ProgressaoInversa && seriesValidas.Count > 0)
+                        ? seriesValidas.Max(s => CalcularOneRmEpley(s.Peso, s.Repeticoes))
+                        : 0.0;
 
                     return new ExercicioProgressaoPontoDto
                     {
                         Data = g.Key,
                         CargaMaximaKg = Math.Round(cargaPrDia, 2),
                         TonagemKg = Math.Round(tonagemDia, 2),
-                        TotalSeries = todasSeriesDoDia.Count
+                        OneRmEstimadoKg = Math.Round(oneRmDia, 1),
+                        TotalSeries = seriesValidas.Count
                     };
                 })
                 .ToList();
@@ -318,6 +332,7 @@ namespace Fitpa.API.Services
                 : pontos.OrderByDescending(p => p.CargaMaximaKg).ThenByDescending(p => p.Data).FirstOrDefault();
 
             var ultimoPonto = pontos.LastOrDefault();
+            var melhorOneRm = pontos.Count > 0 ? pontos.Max(p => p.OneRmEstimadoKg) : 0.0;
 
             return new ExercicioProgressaoResponseDto
             {
@@ -330,6 +345,7 @@ namespace Fitpa.API.Services
                 DataPrHistorico = pontoPr?.Data,
                 UltimoPesoMaximoKg = ultimoPonto?.CargaMaximaKg ?? 0,
                 UltimaTonagemKg = ultimoPonto?.TonagemKg ?? 0,
+                MelhorOneRmEstimadoKg = Math.Round(melhorOneRm, 1),
                 TotalSessoes = pontos.Count,
                 Pontos = pontos
             };
@@ -532,6 +548,13 @@ namespace Fitpa.API.Services
             return new ArquivoCsvResult(
                 GerarBytesCsvUtf8Bom(sb.ToString()),
                 $"fitpa-prs-progressao-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }
+
+        private static double CalcularOneRmEpley(double peso, int repeticoes)
+        {
+            if (peso <= 0 || repeticoes <= 0) return 0;
+            if (repeticoes == 1) return peso;
+            return peso * (1.0 + repeticoes / 30.0);
         }
 
         private static byte[] GerarBytesCsvUtf8Bom(string conteudo)

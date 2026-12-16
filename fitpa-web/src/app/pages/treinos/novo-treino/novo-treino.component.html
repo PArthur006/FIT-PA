@@ -153,7 +153,21 @@
           <h3 class="text-gray-900 dark:text-white font-semibold text-lg truncate">{{ item.exercicio.nome }}</h3>
           <div class="flex items-center gap-2 flex-wrap mt-0.5">
             @if (item.exercicio.tipo !== 'Cardio') {
-              <p class="text-gray-500 text-sm">{{ item.series.length }} {{ item.series.length === 1 ? 'série' : 'séries' }}</p>
+              <p class="text-gray-500 text-sm">
+                {{ item.series.length }} {{ item.series.length === 1 ? 'série' : 'séries' }}
+              </p>
+              @if (!emModoSomenteLeitura && item.series.length > 0) {
+                <span
+                  [ngClass]="
+                    contarSeriesConcluidas(item) === item.series.length
+                      ? 'bg-ultra-green/15 text-emerald-700 dark:text-ultra-green border-ultra-green/30'
+                      : 'bg-gray-100 dark:bg-ultra-dark text-gray-600 dark:text-gray-400 border-gray-300 dark:border-gray-700'
+                  "
+                  class="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                >
+                  {{ contarSeriesConcluidas(item) }}/{{ item.series.length }} feitas
+                </span>
+              }
             }
 
             @if (!emModoSomenteLeitura && obterResumoUltimoExercicio(item.exercicio.id, item.exercicio.tipo)) {
@@ -318,10 +332,18 @@
         <div *ngIf="item.series.length > 0" class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-800/80 flex flex-wrap gap-2">
           <span
             *ngFor="let s of item.series; let si = index"
-            class="text-xs font-medium px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300"
+            [ngClass]="
+              s.concluida && !emModoSomenteLeitura
+                ? 'border-ultra-green/50 bg-ultra-green/5'
+                : 'border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-ultra-dark'
+            "
+            class="text-xs font-medium px-2.5 py-1 rounded-lg border text-gray-700 dark:text-gray-300"
           >
-            <span class="text-gray-500">S{{ si + 1 }}:</span>
+            <span class="text-gray-500">S{{ si + 1 }}@if (obterSiglaTipoSerie(s.tipoSerie); as sigla) {<span class="text-ultra-orange font-bold">({{ sigla }})</span>}:</span>
             {{ s.repeticoes }} reps × <span class="text-emerald-600 dark:text-ultra-green font-semibold">{{ s.peso }} kg</span>
+            @if (s.rpe) {
+              <span class="text-[10px] font-bold text-ultra-purple ml-1">RPE {{ s.rpe }}</span>
+            }
             @if (s.nota) {
               <span class="text-[11px] text-gray-500 dark:text-gray-400 italic ml-1">· {{ s.nota }}</span>
             }
@@ -453,18 +475,36 @@
       <!-- Tabela de Séries -->
       <div class="flex-1 overflow-y-auto p-4 space-y-4">
 
-        <div class="grid grid-cols-12 gap-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center px-2">
-          <div class="col-span-2">Série</div>
+        <div class="grid grid-cols-12 gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center px-1">
+          <div class="col-span-2">OK</div>
           <div class="col-span-4">Reps</div>
           <div class="col-span-4">Kg</div>
           <div class="col-span-2"></div>
         </div>
 
-        <div *ngFor="let serie of exercicioAtualEdicao.series; let i = index" class="space-y-1.5">
-          <div class="grid grid-cols-12 gap-2.5 items-center">
-            <!-- Número Série -->
-            <div class="col-span-2 text-center text-gray-600 dark:text-gray-400 font-bold bg-gray-100 dark:bg-gray-800/50 rounded-lg py-3">
-              {{ i + 1 }}
+        <div *ngFor="let serie of exercicioAtualEdicao.series; let i = index" class="space-y-1.5 pb-2 border-b border-gray-100 dark:border-gray-800/70 last:border-b-0">
+          <div class="grid grid-cols-12 gap-2 items-center">
+            <!-- Check de Série Concluída (dispara cronômetro automaticamente) -->
+            <div class="col-span-2 flex justify-center">
+              <button
+                type="button"
+                (click)="alternarSerieConcluida(serie)"
+                [title]="serie.concluida ? 'Série concluída' : 'Marcar série concluída e iniciar descanso'"
+                [ngClass]="
+                  serie.concluida
+                    ? 'bg-ultra-green text-black border-ultra-green shadow-[0_0_10px_rgba(0,230,118,0.35)]'
+                    : 'bg-gray-100 dark:bg-gray-800/70 text-gray-600 dark:text-gray-400 border-gray-300 dark:border-gray-700 hover:border-ultra-green'
+                "
+                class="w-11 h-11 rounded-xl border font-black text-sm flex items-center justify-center transition active:scale-95"
+              >
+                @if (serie.concluida) {
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                  </svg>
+                } @else {
+                  {{ i + 1 }}
+                }
+              </button>
             </div>
 
             <!-- Input Reps -->
@@ -474,7 +514,7 @@
                 min="1"
                 [(ngModel)]="serie.repeticoes"
                 (ngModelChange)="salvarRascunho()"
-                class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-2 py-3 rounded-lg border border-gray-300 dark:border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
+                class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-2 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
               >
             </div>
 
@@ -486,7 +526,7 @@
                 step="0.5"
                 [(ngModel)]="serie.peso"
                 (ngModelChange)="salvarRascunho()"
-                class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white pl-2 pr-8 py-3 rounded-lg border border-gray-300 dark:border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
+                class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white pl-2 pr-8 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
               >
               <button
                 type="button"
@@ -503,13 +543,47 @@
             <!-- Lixeira Série -->
             <div class="col-span-2 flex justify-center">
               <button (click)="removerSerie(i)" class="text-gray-500 hover:text-red-500 p-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
           </div>
 
+          <!-- Tipo de Série + RPE + 1RM Estimado -->
+          <div class="pl-[16%] pr-2 flex flex-wrap items-center gap-1.5">
+            <select
+              [(ngModel)]="serie.tipoSerie"
+              (ngModelChange)="salvarRascunho()"
+              class="bg-gray-50 dark:bg-ultra-dark text-gray-700 dark:text-gray-300 px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-800 text-[11px] font-semibold focus:outline-none focus:border-ultra-purple"
+            >
+              <option value="Trabalho">Trabalho</option>
+              <option value="Aquecimento">Aquecimento</option>
+              <option value="DropSet">Drop-set</option>
+              <option value="Falha">Falha</option>
+            </select>
+
+            <div class="inline-flex items-center gap-1 bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-lg px-2 py-1">
+              <span class="text-[10px] font-bold text-gray-500">RPE</span>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                step="0.5"
+                placeholder="-"
+                [(ngModel)]="serie.rpe"
+                (ngModelChange)="salvarRascunho()"
+                class="w-9 bg-transparent text-gray-900 dark:text-white text-[11px] font-bold text-center focus:outline-none"
+              >
+            </div>
+
+            @if (!exercicioAtualEdicao.exercicio.progressaoInversa && calcularOneRmSerie(serie) > 0) {
+              <span class="text-[10px] font-bold px-2 py-1 rounded-lg bg-ultra-purple/10 text-ultra-purple border border-ultra-purple/25">
+                1RM ~{{ calcularOneRmSerie(serie) }} kg
+              </span>
+            }
+          </div>
+
           <!-- Nota de Execução da Série (ex: banco no furo 3) -->
-          <div class="pl-[18%] pr-10">
+          <div class="pl-[16%] pr-2">
             <input
               type="text"
               maxlength="200"
@@ -522,7 +596,7 @@
 
           <!-- Texto Mudo da Última Série (referência direta junto ao input de Kg) -->
           @if (obterResumoUltimaSerie(exercicioAtualEdicao.exercicio.id, i); as resumoSerie) {
-            <div class="pl-[18%] pr-10 text-[11px] text-gray-500 dark:text-gray-400 flex items-center justify-end gap-1">
+            <div class="pl-[16%] pr-2 text-[11px] text-gray-500 dark:text-gray-400 flex items-center justify-end gap-1">
               <span>{{ resumoSerie }}</span>
             </div>
           }

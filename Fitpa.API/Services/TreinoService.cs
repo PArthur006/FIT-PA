@@ -58,7 +58,10 @@ namespace Fitpa.API.Services
                                 {
                                     Repeticoes = s.Repeticoes,
                                     Peso = s.Peso,
-                                    Nota = s.Nota
+                                    Nota = s.Nota,
+                                    TipoSerie = string.IsNullOrWhiteSpace(s.TipoSerie) ? "Trabalho" : s.TipoSerie,
+                                    Rpe = s.Rpe,
+                                    Concluida = s.Concluida
                                 })
                                 .ToList()
                         })
@@ -97,7 +100,10 @@ namespace Fitpa.API.Services
                             s.Id,
                             s.Repeticoes,
                             s.Peso,
-                            s.Nota
+                            s.Nota,
+                            s.TipoSerie,
+                            s.Rpe,
+                            s.Concluida
                         })
                         .ToList()
                 })
@@ -114,16 +120,25 @@ namespace Fitpa.API.Services
                         {
                             Repeticoes = s.Repeticoes,
                             Peso = s.Peso,
-                            Nota = s.Nota
+                            Nota = s.Nota,
+                            TipoSerie = string.IsNullOrWhiteSpace(s.TipoSerie) ? "Trabalho" : s.TipoSerie,
+                            Rpe = s.Rpe,
+                            Concluida = s.Concluida
                         })
                         .ToList();
 
+                    var seriesValidas = seriesOrdenadas
+                        .Where(s => !string.Equals(s.TipoSerie, "Aquecimento", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    if (seriesValidas.Count == 0)
+                        seriesValidas = seriesOrdenadas;
+
                     var serieDestaque = ultimo.ProgressaoInversa
-                        ? seriesOrdenadas
+                        ? seriesValidas
                             .OrderBy(s => s.Peso)
                             .ThenByDescending(s => s.Repeticoes)
                             .FirstOrDefault()
-                        : seriesOrdenadas
+                        : seriesValidas
                             .OrderByDescending(s => s.Peso)
                             .ThenByDescending(s => s.Repeticoes)
                             .FirstOrDefault();
@@ -175,7 +190,10 @@ namespace Fitpa.API.Services
                     {
                         Repeticoes = s.Repeticoes,
                         Peso = s.Peso,
-                        Nota = string.IsNullOrWhiteSpace(s.Nota) ? null : s.Nota.Trim()
+                        Nota = string.IsNullOrWhiteSpace(s.Nota) ? null : s.Nota.Trim(),
+                        TipoSerie = NormalizarTipoSerie(s.TipoSerie),
+                        Rpe = s.Rpe,
+                        Concluida = s.Concluida
                     }).ToList()
                 };
 
@@ -235,7 +253,10 @@ namespace Fitpa.API.Services
                     {
                         Repeticoes = s.Repeticoes,
                         Peso = s.Peso,
-                        Nota = string.IsNullOrWhiteSpace(s.Nota) ? null : s.Nota.Trim()
+                        Nota = string.IsNullOrWhiteSpace(s.Nota) ? null : s.Nota.Trim(),
+                        TipoSerie = NormalizarTipoSerie(s.TipoSerie),
+                        Rpe = s.Rpe,
+                        Concluida = s.Concluida
                     }).ToList()
                 };
 
@@ -278,6 +299,17 @@ namespace Fitpa.API.Services
                 .ToListAsync(ct);
 
             return idsDistintos.Except(idsExistentes).ToList();
+        }
+
+        private static string NormalizarTipoSerie(string? tipo)
+        {
+            return tipo?.Trim().ToLowerInvariant() switch
+            {
+                "aquecimento" => "Aquecimento",
+                "dropset" or "drop-set" => "DropSet",
+                "falha" => "Falha",
+                _ => "Trabalho"
+            };
         }
 
         private static DateTime NormalizarDataUtc(DateTime data)

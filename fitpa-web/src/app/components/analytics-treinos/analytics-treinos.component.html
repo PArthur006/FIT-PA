@@ -198,13 +198,27 @@
             <!-- Última Tonagem do Exercício -->
             <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-3">
               <span class="block text-[10px] font-semibold uppercase tracking-wider text-gray-500">
-                Tonagem
+                @if (!isProgressaoInversa && (progressao.melhorOneRmEstimadoKg ?? 0) > 0) {
+                  1RM Est.
+                } @else {
+                  Tonagem
+                }
               </span>
               <div class="mt-1 flex items-baseline gap-1">
-                <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.ultimaTonagemKg | number: '1.0-0' }}</span>
+                @if (!isProgressaoInversa && (progressao.melhorOneRmEstimadoKg ?? 0) > 0) {
+                  <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.melhorOneRmEstimadoKg }}</span>
+                } @else {
+                  <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.ultimaTonagemKg | number: '1.0-0' }}</span>
+                }
                 <span class="text-[11px] text-gray-500 dark:text-gray-400">kg</span>
               </div>
-              <span class="block text-[10px] text-gray-500 mt-0.5">Última sessão</span>
+              <span class="block text-[10px] text-gray-500 mt-0.5">
+                @if (!isProgressaoInversa && (progressao.melhorOneRmEstimadoKg ?? 0) > 0) {
+                  Epley (Recorde)
+                } @else {
+                  Última sessão
+                }
+              </span>
             </div>
           </div>
         }

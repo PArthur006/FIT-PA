@@ -54,6 +54,7 @@ export interface ExercicioProgressaoPonto {
   data: string; // YYYY-MM-DD
   cargaMaximaKg: number;
   tonagemKg: number;
+  oneRmEstimadoKg?: number;
   totalSeries: number;
   duracaoMinutos?: number | null;
   distanciaKm?: number | null;
@@ -70,6 +71,7 @@ export interface ExercicioProgressaoResponse {
   dataPrHistorico: string | null;
   ultimoPesoMaximoKg: number;
   ultimaTonagemKg: number;
+  melhorOneRmEstimadoKg?: number;
   melhorDistanciaKm?: number | null;
   dataMelhorDistancia?: string | null;
   melhorNivel?: number | null;

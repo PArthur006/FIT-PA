@@ -12,5 +12,12 @@ namespace Fitpa.API.Models
 
         [MaxLength(200)]
         public string? Nota { get; set; }
+
+        [MaxLength(30)]
+        public string TipoSerie { get; set; } = "Trabalho"; // Trabalho | Aquecimento | DropSet | Falha
+
+        public decimal? Rpe { get; set; } // 1.0 a 10.0
+
+        public bool Concluida { get; set; } = true;
     }
 }
