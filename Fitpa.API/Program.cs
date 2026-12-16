@@ -2,6 +2,7 @@ using Fitpa.API.Data;
 using Fitpa.API.Middleware;
 using Fitpa.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -103,6 +104,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IMetricasService, MetricasService>();
+builder.Services.AddScoped<ITreinoService, TreinoService>();
+builder.Services.AddScoped<IRotinaService, RotinaService>();
+builder.Services.AddScoped<IExercicioService, ExercicioService>();
+builder.Services.AddScoped<IPesagemService, PesagemService>();
 
 /*
  * Autenticação JWT (UTF-8 padronizado com TokenService)
@@ -128,9 +133,32 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 
 /*
- * API MVC
+ * API MVC + Padronização do envelope de validação (ModelState -> { mensagem, erros, statusCode })
  */
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var erros = context.ModelState
+                .Where(kvp => kvp.Value?.Errors.Count > 0)
+                .ToDictionary(
+                    kvp => kvp.Key,
+                    kvp => kvp.Value!.Errors
+                        .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Valor inválido." : e.ErrorMessage)
+                        .ToArray());
+
+            var primeiraMensagem = erros.Values.SelectMany(v => v).FirstOrDefault()
+                ?? "Dados inválidos na requisição.";
+
+            return new BadRequestObjectResult(new
+            {
+                mensagem = primeiraMensagem,
+                erros,
+                statusCode = StatusCodes.Status400BadRequest
+            });
+        };
+    });
 builder.Services.AddEndpointsApiExplorer();
 
 /*

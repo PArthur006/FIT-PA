@@ -1,10 +1,8 @@
-using Fitpa.API.Data;
 using Fitpa.API.Extensions;
-using Fitpa.API.Models;
 using Fitpa.API.Models.DTOs;
+using Fitpa.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Fitpa.API.Controllers
 {
@@ -13,79 +11,29 @@ namespace Fitpa.API.Controllers
     [ApiController]
     public class RotinasController : ControllerBase
     {
-        private readonly AppDbContext _context;
+        private readonly IRotinaService _rotinaService;
 
-        public RotinasController(AppDbContext context)
+        public RotinasController(IRotinaService rotinaService)
         {
-            _context = context;
+            _rotinaService = rotinaService;
         }
 
         [HttpGet]
-        public async Task<IActionResult> ListarRotinas()
+        public async Task<ActionResult<List<RotinaResponseDto>>> ListarRotinas()
         {
             var usuarioId = User.ObterUsuarioId();
-
-            var rotinas = await _context.Rotinas
-                .AsNoTracking()
-                .Where(r => r.UsuarioId == usuarioId)
-                .Select(r => new RotinaResponseDto
-                {
-                    Id = r.Id,
-                    Nome = r.Nome,
-                    DiaDaSemana = r.DiaDaSemana,
-                    Exercicios = _context.RotinasExercicios
-                        .Where(re => re.RotinaId == r.Id)
-                        .OrderBy(re => re.Ordem)
-                        .Select(re => new RotinaExercicioResponseDto
-                        {
-                            ExercicioId = re.ExercicioId,
-                            NomeExercicio = re.Exercicio.Nome,
-                            GrupoMuscular = re.Exercicio.GrupoMuscular,
-                            Tipo = string.IsNullOrWhiteSpace(re.Exercicio.Tipo) ? "Musculacao" : re.Exercicio.Tipo.Trim(),
-                            Series = re.Series,
-                            Ordem = re.Ordem,
-                            DuracaoMinutos = re.DuracaoMinutos,
-                            DistanciaKm = re.DistanciaKm,
-                            Nivel = re.Nivel
-                        }).ToList()
-                })
-                .ToListAsync();
-
+            var rotinas = await _rotinaService.ListarRotinasAsync(usuarioId);
             return Ok(rotinas);
         }
 
         [HttpGet("{id}")]
-        public async Task<IActionResult> ObterRotinaPorId(int id)
+        public async Task<ActionResult<RotinaResponseDto>> ObterRotinaPorId(int id)
         {
             var usuarioId = User.ObterUsuarioId();
+            var rotina = await _rotinaService.ObterRotinaPorIdAsync(usuarioId, id);
 
-            var rotina = await _context.Rotinas
-                .AsNoTracking()
-                .Where(r => r.Id == id && r.UsuarioId == usuarioId)
-                .Select(r => new RotinaResponseDto
-                {
-                    Id = r.Id,
-                    Nome = r.Nome,
-                    DiaDaSemana = r.DiaDaSemana,
-                    Exercicios = _context.RotinasExercicios
-                        .Where(re => re.RotinaId == r.Id)
-                        .OrderBy(re => re.Ordem)
-                        .Select(re => new RotinaExercicioResponseDto
-                        {
-                            ExercicioId = re.ExercicioId,
-                            NomeExercicio = re.Exercicio.Nome,
-                            GrupoMuscular = re.Exercicio.GrupoMuscular,
-                            Tipo = string.IsNullOrWhiteSpace(re.Exercicio.Tipo) ? "Musculacao" : re.Exercicio.Tipo.Trim(),
-                            Series = re.Series,
-                            Ordem = re.Ordem,
-                            DuracaoMinutos = re.DuracaoMinutos,
-                            DistanciaKm = re.DistanciaKm,
-                            Nivel = re.Nivel
-                        }).ToList()
-                })
-                .FirstOrDefaultAsync();
-
-            if (rotina == null) return NotFound(new { mensagem = "Rotina não encontrada." });
+            if (rotina == null)
+                return NotFound(new { mensagem = "Rotina não encontrada." });
 
             return Ok(rotina);
         }
@@ -93,124 +41,33 @@ namespace Fitpa.API.Controllers
         [HttpPost]
         public async Task<IActionResult> CriarRotina([FromBody] RotinaCreateDto request)
         {
-            var rotina = new Rotina
-            {
-                Nome = request.Nome,
-                DiaDaSemana = request.DiaDaSemana,
-                UsuarioId = User.ObterUsuarioId()
-            };
-
-            _context.Rotinas.Add(rotina);
-            await _context.SaveChangesAsync();
-
-            var vinculos = request.Exercicios.Select(dto => new RotinaExercicio
-            {
-                RotinaId = rotina.Id,
-                ExercicioId = dto.ExercicioId,
-                Series = dto.Series,
-                Ordem = dto.Ordem,
-                DuracaoMinutos = dto.DuracaoMinutos,
-                DistanciaKm = dto.DistanciaKm,
-                Nivel = dto.Nivel
-            });
-
-            _context.RotinasExercicios.AddRange(vinculos);
-            await _context.SaveChangesAsync();
-
-            return Ok(new { id = rotina.Id, mensagem = "Rotina criada com sucesso" });
+            var usuarioId = User.ObterUsuarioId();
+            var result = await _rotinaService.CriarRotinaAsync(usuarioId, request);
+            return StatusCode(result.StatusCode, result.Body);
         }
 
         [HttpPut("{id}")]
         public async Task<IActionResult> AtualizarRotina(int id, [FromBody] RotinaCreateDto request)
         {
             var usuarioId = User.ObterUsuarioId();
-
-            var rotina = await _context.Rotinas
-                .FirstOrDefaultAsync(r => r.Id == id && r.UsuarioId == usuarioId);
-
-            if (rotina == null) return NotFound(new { mensagem = "Rotina não encontrada." });
-
-            rotina.Nome = request.Nome;
-            rotina.DiaDaSemana = request.DiaDaSemana;
-
-            var vinculosAntigos = await _context.RotinasExercicios
-                .Where(re => re.RotinaId == id)
-                .ToListAsync();
-
-            _context.RotinasExercicios.RemoveRange(vinculosAntigos);
-
-            var novosVinculos = request.Exercicios.Select(dto => new RotinaExercicio
-            {
-                RotinaId = rotina.Id,
-                ExercicioId = dto.ExercicioId,
-                Series = dto.Series,
-                Ordem = dto.Ordem,
-                DuracaoMinutos = dto.DuracaoMinutos,
-                DistanciaKm = dto.DistanciaKm,
-                Nivel = dto.Nivel
-            });
-
-            _context.RotinasExercicios.AddRange(novosVinculos);
-            await _context.SaveChangesAsync();
-
-            return Ok(new { mensagem = "Rotina atualizada com sucesso" });
+            var result = await _rotinaService.AtualizarRotinaAsync(usuarioId, id, request);
+            return StatusCode(result.StatusCode, result.Body);
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeletarRotina(int id)
         {
-            var rotina = await _context.Rotinas
-                .FirstOrDefaultAsync(r => r.Id == id && r.UsuarioId == User.ObterUsuarioId());
-
-            if (rotina == null) return NotFound(new { mensagem = "Rotina não encontrada." });
-
-            _context.Rotinas.Remove(rotina);
-            await _context.SaveChangesAsync();
-
-            return Ok(new { mensagem = "Rotina deletada com sucesso" });
+            var usuarioId = User.ObterUsuarioId();
+            var result = await _rotinaService.DeletarRotinaAsync(usuarioId, id);
+            return StatusCode(result.StatusCode, result.Body);
         }
 
         [HttpPost("{rotinaId}/exercicios")]
         public async Task<IActionResult> AdicionarExercicioARotina(int rotinaId, [FromBody] RotinaAdicionarExercicioDto request)
         {
             var usuarioId = User.ObterUsuarioId();
-
-            var rotina = await _context.Rotinas
-                .FirstOrDefaultAsync(r => r.Id == rotinaId && r.UsuarioId == usuarioId);
-
-            if (rotina == null) return NotFound(new { mensagem = "Rotina não encontrada." });
-
-            var exercicio = await _context.Exercicios.FirstOrDefaultAsync(e => e.Id == request.ExercicioId);
-            if (exercicio == null) return NotFound(new { mensagem = "Exercício não encontrado." });
-
-            var jaVinculado = await _context.RotinasExercicios
-                .AnyAsync(re => re.RotinaId == rotinaId && re.ExercicioId == request.ExercicioId);
-
-            if (jaVinculado)
-                return BadRequest(new { mensagem = "Este exercício já está presente nesta rotina." });
-
-            var maiorOrdem = await _context.RotinasExercicios
-                .Where(re => re.RotinaId == rotinaId)
-                .Select(re => (int?)re.Ordem)
-                .MaxAsync() ?? 0;
-
-            var isCardio = string.Equals(exercicio.Tipo?.Trim(), "Cardio", StringComparison.OrdinalIgnoreCase);
-
-            var vinculo = new RotinaExercicio
-            {
-                RotinaId = rotinaId,
-                ExercicioId = request.ExercicioId,
-                Series = isCardio ? null : (request.Series.HasValue && request.Series.Value > 0 ? request.Series.Value : 3),
-                DuracaoMinutos = isCardio ? (request.DuracaoMinutos ?? 20) : null,
-                DistanciaKm = isCardio ? request.DistanciaKm : null,
-                Nivel = isCardio ? request.Nivel : null,
-                Ordem = maiorOrdem + 1
-            };
-
-            _context.RotinasExercicios.Add(vinculo);
-            await _context.SaveChangesAsync();
-
-            return Ok(new { mensagem = "Exercício adicionado à rotina com sucesso!" });
+            var result = await _rotinaService.AdicionarExercicioARotinaAsync(usuarioId, rotinaId, request);
+            return StatusCode(result.StatusCode, result.Body);
         }
     }
 }

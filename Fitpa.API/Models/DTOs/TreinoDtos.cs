@@ -1,23 +1,78 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Fitpa.API.Models.DTOs
 {
     public class TreinoCreateDto
     {
+        [Required(ErrorMessage = "A data do treino é obrigatória.")]
         public DateTime Data { get; set; }
+
+        [Required(ErrorMessage = "Informe os exercícios executados no treino.")]
+        [MinLength(1, ErrorMessage = "O treino deve conter pelo menos 1 exercício.")]
         public List<TreinoExercicioCreateDto> ExerciciosExecutados { get; set; } = new();
     }
 
     public class TreinoExercicioCreateDto
     {
+        [Range(1, int.MaxValue, ErrorMessage = "ExercicioId inválido.")]
         public int ExercicioId { get; set; }
+
         public List<TreinoSerieCreateDto> Series { get; set; } = new();
+
+        [Range(0, 600, ErrorMessage = "A duração deve estar entre 0 e 600 minutos.")]
         public int? DuracaoMinutos { get; set; }
+
+        [Range(0, 500, ErrorMessage = "A distância deve estar entre 0 e 500 km.")]
         public decimal? DistanciaKm { get; set; }
+
+        [Range(0, 100, ErrorMessage = "O nível/velocidade deve estar entre 0 e 100.")]
         public int? Nivel { get; set; }
     }
 
     public class TreinoSerieCreateDto
     {
+        [Range(1, 500, ErrorMessage = "As repetições devem ser maiores que zero (1 a 500).")]
+        public int Repeticoes { get; set; }
+
+        [Range(0, 1000, ErrorMessage = "A carga deve estar entre 0 e 1000 kg.")]
+        public double Peso { get; set; }
+    }
+
+    public class TreinoSerieResponseDto
+    {
         public int Repeticoes { get; set; }
         public double Peso { get; set; }
+    }
+
+    public class TreinoExercicioResponseDto
+    {
+        public int ExercicioId { get; set; }
+        public string NomeExercicio { get; set; } = string.Empty;
+        public string GrupoMuscular { get; set; } = string.Empty;
+        public string Tipo { get; set; } = "Musculacao";
+        public int Ordem { get; set; }
+        public int? DuracaoMinutos { get; set; }
+        public decimal? DistanciaKm { get; set; }
+        public int? Nivel { get; set; }
+        public List<TreinoSerieResponseDto> Series { get; set; } = new();
+    }
+
+    public class TreinoResponseDto
+    {
+        public int Id { get; set; }
+        public DateTime Data { get; set; }
+        public List<TreinoExercicioResponseDto> ExerciciosExecutados { get; set; } = new();
+    }
+
+    public class UltimaExecucaoExercicioDto
+    {
+        public int ExercicioId { get; set; }
+        public string Data { get; set; } = string.Empty;
+        public double PesoDestaque { get; set; }
+        public int RepeticoesDestaque { get; set; }
+        public List<TreinoSerieResponseDto> Series { get; set; } = new();
+        public int? DuracaoMinutos { get; set; }
+        public decimal? DistanciaKm { get; set; }
+        public int? Nivel { get; set; }
     }
 }
