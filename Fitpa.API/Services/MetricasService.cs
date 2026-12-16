@@ -10,12 +10,12 @@ namespace Fitpa.API.Services
 
     public interface IMetricasService
     {
-        Task<MetricasHistoricoResponseDto> ObterHistoricoAsync(int usuarioId, int dias);
-        Task<List<ExercicioPraticadoResumoDto>> ObterExerciciosPraticadosAsync(int usuarioId);
-        Task<ExercicioProgressaoResponseDto?> ObterProgressaoExercicioAsync(int usuarioId, int exercicioId);
-        Task<ArquivoCsvResult> ExportarPesagemCsvAsync(int usuarioId);
-        Task<ArquivoCsvResult> ExportarTreinosCsvAsync(int usuarioId);
-        Task<ArquivoCsvResult> ExportarPrsCsvAsync(int usuarioId);
+        Task<MetricasHistoricoResponseDto> ObterHistoricoAsync(int usuarioId, int dias, CancellationToken ct = default);
+        Task<List<ExercicioPraticadoResumoDto>> ObterExerciciosPraticadosAsync(int usuarioId, CancellationToken ct = default);
+        Task<ExercicioProgressaoResponseDto?> ObterProgressaoExercicioAsync(int usuarioId, int exercicioId, CancellationToken ct = default);
+        Task<ArquivoCsvResult> ExportarPesagemCsvAsync(int usuarioId, CancellationToken ct = default);
+        Task<ArquivoCsvResult> ExportarTreinosCsvAsync(int usuarioId, CancellationToken ct = default);
+        Task<ArquivoCsvResult> ExportarPrsCsvAsync(int usuarioId, CancellationToken ct = default);
     }
 
     /*
@@ -31,7 +31,7 @@ namespace Fitpa.API.Services
             _context = context;
         }
 
-        public async Task<MetricasHistoricoResponseDto> ObterHistoricoAsync(int usuarioId, int dias)
+        public async Task<MetricasHistoricoResponseDto> ObterHistoricoAsync(int usuarioId, int dias, CancellationToken ct = default)
         {
             var janelaDias = Math.Clamp(dias, 7, 365);
 
@@ -56,7 +56,7 @@ namespace Fitpa.API.Services
                     MinutosCardio = t.ExerciciosPraticados
                         .Sum(te => te.DuracaoMinutos ?? 0)
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             var treinosComData = treinosBrutos
                 .Select(t => new
@@ -76,7 +76,7 @@ namespace Fitpa.API.Services
                 .Where(p => p.UsuarioId == usuarioId)
                 .OrderBy(p => p.Data)
                 .Select(p => new { p.Data, p.Peso })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             decimal? pesoInicial = pesagens.FirstOrDefault()?.Peso;
             decimal? pesoAtual = pesagens.LastOrDefault()?.Peso;
@@ -146,7 +146,7 @@ namespace Fitpa.API.Services
             };
         }
 
-        public async Task<List<ExercicioPraticadoResumoDto>> ObterExerciciosPraticadosAsync(int usuarioId)
+        public async Task<List<ExercicioPraticadoResumoDto>> ObterExerciciosPraticadosAsync(int usuarioId, CancellationToken ct = default)
         {
             var registros = await _context.TreinosExercicios
                 .AsNoTracking()
@@ -165,7 +165,7 @@ namespace Fitpa.API.Services
                     te.Nivel,
                     te.DuracaoMinutos
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return registros
                 .GroupBy(r => new { r.ExercicioId, r.Nome, r.GrupoMuscular, r.Tipo, r.ProgressaoInversa })
@@ -204,11 +204,11 @@ namespace Fitpa.API.Services
                 .ToList();
         }
 
-        public async Task<ExercicioProgressaoResponseDto?> ObterProgressaoExercicioAsync(int usuarioId, int exercicioId)
+        public async Task<ExercicioProgressaoResponseDto?> ObterProgressaoExercicioAsync(int usuarioId, int exercicioId, CancellationToken ct = default)
         {
             var exercicio = await _context.Exercicios
                 .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Id == exercicioId);
+                .FirstOrDefaultAsync(e => e.Id == exercicioId, ct);
 
             if (exercicio == null)
                 return null;
@@ -229,7 +229,7 @@ namespace Fitpa.API.Services
                         te.DistanciaKm,
                         te.Nivel
                     })
-                    .ToListAsync();
+                    .ToListAsync(ct);
 
                 var pontosCardio = execucoesCardio
                     .GroupBy(e => e.Data.Date.ToString("yyyy-MM-dd"))
@@ -288,7 +288,7 @@ namespace Fitpa.API.Services
                     Data = te.Treino.Data,
                     Series = te.Series.Select(s => new { s.Repeticoes, s.Peso }).ToList()
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             var pontos = execucoes
                 .GroupBy(e => e.Data.Date.ToString("yyyy-MM-dd"))
@@ -335,7 +335,7 @@ namespace Fitpa.API.Services
             };
         }
 
-        public async Task<ArquivoCsvResult> ExportarPesagemCsvAsync(int usuarioId)
+        public async Task<ArquivoCsvResult> ExportarPesagemCsvAsync(int usuarioId, CancellationToken ct = default)
         {
             var ptBr = new CultureInfo("pt-BR");
 
@@ -344,7 +344,7 @@ namespace Fitpa.API.Services
                 .Where(p => p.UsuarioId == usuarioId)
                 .OrderByDescending(p => p.Data)
                 .Select(p => new { p.Data, p.Peso })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             var sb = new StringBuilder();
             sb.AppendLine("Data;Peso");
@@ -359,7 +359,7 @@ namespace Fitpa.API.Services
                 $"fitpa-pesagem-{DateTime.UtcNow:yyyyMMdd}.csv");
         }
 
-        public async Task<ArquivoCsvResult> ExportarTreinosCsvAsync(int usuarioId)
+        public async Task<ArquivoCsvResult> ExportarTreinosCsvAsync(int usuarioId, CancellationToken ct = default)
         {
             var ptBr = new CultureInfo("pt-BR");
 
@@ -384,7 +384,7 @@ namespace Fitpa.API.Services
                         })
                         .ToList()
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             var sb = new StringBuilder();
             sb.AppendLine("Data;Exercício;Série;Reps;Peso");
@@ -422,7 +422,7 @@ namespace Fitpa.API.Services
                 $"fitpa-treinos-{DateTime.UtcNow:yyyyMMdd}.csv");
         }
 
-        public async Task<ArquivoCsvResult> ExportarPrsCsvAsync(int usuarioId)
+        public async Task<ArquivoCsvResult> ExportarPrsCsvAsync(int usuarioId, CancellationToken ct = default)
         {
             var ptBr = new CultureInfo("pt-BR");
 
@@ -438,7 +438,7 @@ namespace Fitpa.API.Services
                     Data = te.Treino.Data,
                     Series = te.Series.Select(s => new { s.Repeticoes, s.Peso }).ToList()
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             var resumoExercicios = execucoes
                 .GroupBy(e => new { e.ExercicioId, e.Nome, e.GrupoMuscular, e.ProgressaoInversa })
@@ -495,7 +495,7 @@ namespace Fitpa.API.Services
                         .SelectMany(te => te.Series)
                         .Sum(s => (double?)(s.Peso * s.Repeticoes)) ?? 0.0
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             var top5Treinos = treinosComTonagem
                 .Where(t => t.TonagemTotalKg > 0)

@@ -7,10 +7,10 @@ namespace Fitpa.API.Services
 {
     public interface IPesagemService
     {
-        Task<List<PesagemResponseDto>> ObterPesagensAsync(int usuarioId);
-        Task<(int StatusCode, PesagemResponseDto? Criada, object? Erro)> RegistrarPesagemAsync(int usuarioId, PesagemCreateDto dto);
-        Task<ServiceResult?> AtualizarPesagemAsync(int usuarioId, int pesagemId, PesagemUpdateDto dto);
-        Task<ServiceResult?> DeletarPesagemAsync(int usuarioId, int pesagemId);
+        Task<List<PesagemResponseDto>> ObterPesagensAsync(int usuarioId, CancellationToken ct = default);
+        Task<(int StatusCode, PesagemResponseDto? Criada, object? Erro)> RegistrarPesagemAsync(int usuarioId, PesagemCreateDto dto, CancellationToken ct = default);
+        Task<ServiceResult?> AtualizarPesagemAsync(int usuarioId, int pesagemId, PesagemUpdateDto dto, CancellationToken ct = default);
+        Task<ServiceResult?> DeletarPesagemAsync(int usuarioId, int pesagemId, CancellationToken ct = default);
     }
 
     /*
@@ -26,7 +26,7 @@ namespace Fitpa.API.Services
             _context = context;
         }
 
-        public async Task<List<PesagemResponseDto>> ObterPesagensAsync(int usuarioId)
+        public async Task<List<PesagemResponseDto>> ObterPesagensAsync(int usuarioId, CancellationToken ct = default)
         {
             return await _context.Pesagens
                 .AsNoTracking()
@@ -38,17 +38,17 @@ namespace Fitpa.API.Services
                     Data = p.Data,
                     Peso = p.Peso
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
         }
 
-        public async Task<(int StatusCode, PesagemResponseDto? Criada, object? Erro)> RegistrarPesagemAsync(int usuarioId, PesagemCreateDto dto)
+        public async Task<(int StatusCode, PesagemResponseDto? Criada, object? Erro)> RegistrarPesagemAsync(int usuarioId, PesagemCreateDto dto, CancellationToken ct = default)
         {
             var limiteHoje = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
             if (dto.Data > limiteHoje)
                 return (StatusCodes.Status400BadRequest, null, new { mensagem = "Não é possível registrar uma pesagem para uma data futura." });
 
             var jaExiste = await _context.Pesagens
-                .AnyAsync(p => p.Data == dto.Data && p.UsuarioId == usuarioId);
+                .AnyAsync(p => p.Data == dto.Data && p.UsuarioId == usuarioId, ct);
 
             if (jaExiste)
                 return (StatusCodes.Status400BadRequest, null, new { mensagem = "Já existe uma pesagem registrada para esta data." });
@@ -61,7 +61,7 @@ namespace Fitpa.API.Services
             };
 
             _context.Pesagens.Add(pesagem);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             return (StatusCodes.Status201Created, new PesagemResponseDto
             {
@@ -71,7 +71,7 @@ namespace Fitpa.API.Services
             }, null);
         }
 
-        public async Task<ServiceResult?> AtualizarPesagemAsync(int usuarioId, int pesagemId, PesagemUpdateDto dto)
+        public async Task<ServiceResult?> AtualizarPesagemAsync(int usuarioId, int pesagemId, PesagemUpdateDto dto, CancellationToken ct = default)
         {
             var limiteHoje = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
             if (dto.Data > limiteHoje)
@@ -81,34 +81,34 @@ namespace Fitpa.API.Services
                 return new ServiceResult(StatusCodes.Status400BadRequest, new { mensagem = "O ID da URL não corresponde ao ID do objeto." });
 
             var pesagem = await _context.Pesagens
-                .FirstOrDefaultAsync(p => p.Id == pesagemId && p.UsuarioId == usuarioId);
+                .FirstOrDefaultAsync(p => p.Id == pesagemId && p.UsuarioId == usuarioId, ct);
 
             if (pesagem == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Pesagem não encontrada." });
 
             var conflitoData = await _context.Pesagens
-                .AnyAsync(p => p.Data == dto.Data && p.Id != pesagemId && p.UsuarioId == usuarioId);
+                .AnyAsync(p => p.Data == dto.Data && p.Id != pesagemId && p.UsuarioId == usuarioId, ct);
 
             if (conflitoData)
                 return new ServiceResult(StatusCodes.Status400BadRequest, new { mensagem = "Já existe uma pesagem registrada para esta data." });
 
             pesagem.Data = dto.Data;
             pesagem.Peso = dto.Peso;
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             return null;
         }
 
-        public async Task<ServiceResult?> DeletarPesagemAsync(int usuarioId, int pesagemId)
+        public async Task<ServiceResult?> DeletarPesagemAsync(int usuarioId, int pesagemId, CancellationToken ct = default)
         {
             var pesagem = await _context.Pesagens
-                .FirstOrDefaultAsync(p => p.Id == pesagemId && p.UsuarioId == usuarioId);
+                .FirstOrDefaultAsync(p => p.Id == pesagemId && p.UsuarioId == usuarioId, ct);
 
             if (pesagem == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Pesagem não encontrada." });
 
             _context.Pesagens.Remove(pesagem);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             return null;
         }

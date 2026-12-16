@@ -21,26 +21,26 @@ namespace Fitpa.API.Controllers
         }
 
         [HttpGet("historico")]
-        public async Task<ActionResult<MetricasHistoricoResponseDto>> ObterHistorico([FromQuery] int dias = 112)
+        public async Task<ActionResult<MetricasHistoricoResponseDto>> ObterHistorico([FromQuery] int dias = 112, CancellationToken ct = default)
         {
             var usuarioId = User.ObterUsuarioId();
-            var response = await _metricasService.ObterHistoricoAsync(usuarioId, dias);
+            var response = await _metricasService.ObterHistoricoAsync(usuarioId, dias, ct);
             return Ok(response);
         }
 
         [HttpGet("exercicios-praticados")]
-        public async Task<ActionResult<List<ExercicioPraticadoResumoDto>>> ObterExerciciosPraticados()
+        public async Task<ActionResult<List<ExercicioPraticadoResumoDto>>> ObterExerciciosPraticados(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var resumo = await _metricasService.ObterExerciciosPraticadosAsync(usuarioId);
+            var resumo = await _metricasService.ObterExerciciosPraticadosAsync(usuarioId, ct);
             return Ok(resumo);
         }
 
         [HttpGet("exercicio/{exercicioId}")]
-        public async Task<ActionResult<ExercicioProgressaoResponseDto>> ObterProgressaoExercicio(int exercicioId)
+        public async Task<ActionResult<ExercicioProgressaoResponseDto>> ObterProgressaoExercicio(int exercicioId, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var response = await _metricasService.ObterProgressaoExercicioAsync(usuarioId, exercicioId);
+            var response = await _metricasService.ObterProgressaoExercicioAsync(usuarioId, exercicioId, ct);
 
             if (response == null)
                 return NotFound(new { mensagem = "Exercício não encontrado." });
@@ -49,26 +49,26 @@ namespace Fitpa.API.Controllers
         }
 
         [HttpGet("exportar/pesagem")]
-        public async Task<IActionResult> ExportarPesagemCsv()
+        public async Task<IActionResult> ExportarPesagemCsv(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var arquivo = await _metricasService.ExportarPesagemCsvAsync(usuarioId);
+            var arquivo = await _metricasService.ExportarPesagemCsvAsync(usuarioId, ct);
             return File(arquivo.Bytes, "text/csv; charset=utf-8", arquivo.FileName);
         }
 
         [HttpGet("exportar/treinos")]
-        public async Task<IActionResult> ExportarTreinosCsv()
+        public async Task<IActionResult> ExportarTreinosCsv(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var arquivo = await _metricasService.ExportarTreinosCsvAsync(usuarioId);
+            var arquivo = await _metricasService.ExportarTreinosCsvAsync(usuarioId, ct);
             return File(arquivo.Bytes, "text/csv; charset=utf-8", arquivo.FileName);
         }
 
         [HttpGet("exportar/prs")]
-        public async Task<IActionResult> ExportarPrsCsv()
+        public async Task<IActionResult> ExportarPrsCsv(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var arquivo = await _metricasService.ExportarPrsCsvAsync(usuarioId);
+            var arquivo = await _metricasService.ExportarPrsCsvAsync(usuarioId, ct);
             return File(arquivo.Bytes, "text/csv; charset=utf-8", arquivo.FileName);
         }
     }

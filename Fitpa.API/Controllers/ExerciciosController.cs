@@ -20,23 +20,23 @@ namespace Fitpa.API.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<List<ExercicioResponseDto>>> ListarTodos()
+        public async Task<ActionResult<List<ExercicioResponseDto>>> ListarTodos(CancellationToken ct)
         {
-            var exercicios = await _exercicioService.ListarTodosAsync();
+            var exercicios = await _exercicioService.ListarTodosAsync(ct);
             return Ok(exercicios);
         }
 
         [HttpGet("grupos")]
-        public async Task<ActionResult<List<string>>> GetGruposMusculares()
+        public async Task<ActionResult<List<string>>> GetGruposMusculares(CancellationToken ct)
         {
-            var grupos = await _exercicioService.ObterGruposMuscularesAsync();
+            var grupos = await _exercicioService.ObterGruposMuscularesAsync(ct);
             return Ok(grupos);
         }
 
         [HttpGet("{id}/similares")]
-        public async Task<ActionResult<List<ExercicioSimilarDto>>> BuscarSimilares(int id)
+        public async Task<ActionResult<List<ExercicioSimilarDto>>> BuscarSimilares(int id, CancellationToken ct)
         {
-            var similares = await _exercicioService.BuscarSimilaresAsync(id);
+            var similares = await _exercicioService.BuscarSimilaresAsync(id, ct);
             if (similares == null)
                 return NotFound(new { mensagem = "Exercício não encontrado." });
 

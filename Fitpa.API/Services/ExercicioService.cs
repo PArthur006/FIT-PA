@@ -6,9 +6,9 @@ namespace Fitpa.API.Services
 {
     public interface IExercicioService
     {
-        Task<List<ExercicioResponseDto>> ListarTodosAsync();
-        Task<List<string>> ObterGruposMuscularesAsync();
-        Task<List<ExercicioSimilarDto>?> BuscarSimilaresAsync(int exercicioId);
+        Task<List<ExercicioResponseDto>> ListarTodosAsync(CancellationToken ct = default);
+        Task<List<string>> ObterGruposMuscularesAsync(CancellationToken ct = default);
+        Task<List<ExercicioSimilarDto>?> BuscarSimilaresAsync(int exercicioId, CancellationToken ct = default);
     }
 
     /*
@@ -24,7 +24,7 @@ namespace Fitpa.API.Services
             _context = context;
         }
 
-        public async Task<List<ExercicioResponseDto>> ListarTodosAsync()
+        public async Task<List<ExercicioResponseDto>> ListarTodosAsync(CancellationToken ct = default)
         {
             return await _context.Exercicios
                 .AsNoTracking()
@@ -39,10 +39,10 @@ namespace Fitpa.API.Services
                 })
                 .OrderBy(e => e.GrupoMuscular)
                 .ThenBy(e => e.Nome)
-                .ToListAsync();
+                .ToListAsync(ct);
         }
 
-        public async Task<List<string>> ObterGruposMuscularesAsync()
+        public async Task<List<string>> ObterGruposMuscularesAsync(CancellationToken ct = default)
         {
             return await _context.Exercicios
                 .AsNoTracking()
@@ -50,14 +50,14 @@ namespace Fitpa.API.Services
                 .Select(e => e.GrupoMuscular.Trim())
                 .Distinct()
                 .OrderBy(g => g)
-                .ToListAsync();
+                .ToListAsync(ct);
         }
 
-        public async Task<List<ExercicioSimilarDto>?> BuscarSimilaresAsync(int exercicioId)
+        public async Task<List<ExercicioSimilarDto>?> BuscarSimilaresAsync(int exercicioId, CancellationToken ct = default)
         {
             var alvo = await _context.Exercicios
                 .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Id == exercicioId);
+                .FirstOrDefaultAsync(e => e.Id == exercicioId, ct);
 
             if (alvo == null)
                 return null;
@@ -82,7 +82,7 @@ namespace Fitpa.API.Services
                     ProgressaoInversa = e.ProgressaoInversa,
                     Tags = e.Tags ?? new List<string>()
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return candidatos
                 .Select(c =>

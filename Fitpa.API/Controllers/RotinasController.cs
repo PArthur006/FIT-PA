@@ -21,18 +21,18 @@ namespace Fitpa.API.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<List<RotinaResponseDto>>> ListarRotinas()
+        public async Task<ActionResult<List<RotinaResponseDto>>> ListarRotinas(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var rotinas = await _rotinaService.ListarRotinasAsync(usuarioId);
+            var rotinas = await _rotinaService.ListarRotinasAsync(usuarioId, ct);
             return Ok(rotinas);
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<RotinaResponseDto>> ObterRotinaPorId(int id)
+        public async Task<ActionResult<RotinaResponseDto>> ObterRotinaPorId(int id, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var rotina = await _rotinaService.ObterRotinaPorIdAsync(usuarioId, id);
+            var rotina = await _rotinaService.ObterRotinaPorIdAsync(usuarioId, id, ct);
 
             if (rotina == null)
                 return NotFound(new { mensagem = "Rotina não encontrada." });
@@ -41,34 +41,34 @@ namespace Fitpa.API.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> CriarRotina([FromBody] RotinaCreateDto request)
+        public async Task<IActionResult> CriarRotina([FromBody] RotinaCreateDto request, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var result = await _rotinaService.CriarRotinaAsync(usuarioId, request);
+            var result = await _rotinaService.CriarRotinaAsync(usuarioId, request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> AtualizarRotina(int id, [FromBody] RotinaCreateDto request)
+        public async Task<IActionResult> AtualizarRotina(int id, [FromBody] RotinaCreateDto request, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var result = await _rotinaService.AtualizarRotinaAsync(usuarioId, id, request);
+            var result = await _rotinaService.AtualizarRotinaAsync(usuarioId, id, request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeletarRotina(int id)
+        public async Task<IActionResult> DeletarRotina(int id, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var result = await _rotinaService.DeletarRotinaAsync(usuarioId, id);
+            var result = await _rotinaService.DeletarRotinaAsync(usuarioId, id, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 
         [HttpPost("{rotinaId}/exercicios")]
-        public async Task<IActionResult> AdicionarExercicioARotina(int rotinaId, [FromBody] RotinaAdicionarExercicioDto request)
+        public async Task<IActionResult> AdicionarExercicioARotina(int rotinaId, [FromBody] RotinaAdicionarExercicioDto request, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var result = await _rotinaService.AdicionarExercicioARotinaAsync(usuarioId, rotinaId, request);
+            var result = await _rotinaService.AdicionarExercicioARotinaAsync(usuarioId, rotinaId, request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
     }

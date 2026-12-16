@@ -7,11 +7,11 @@ namespace Fitpa.API.Services
 {
     public interface ITreinoService
     {
-        Task<TreinoResponseDto?> ObterTreinoPorDataAsync(int usuarioId, DateOnly dataAlvo);
-        Task<List<UltimaExecucaoExercicioDto>> ObterUltimasExecucoesAsync(int usuarioId, int? excluirTreinoId = null);
-        Task<ServiceResult> RegistrarTreinoAsync(int usuarioId, TreinoCreateDto dto);
-        Task<ServiceResult> AtualizarTreinoAsync(int usuarioId, int treinoId, TreinoCreateDto dto);
-        Task<ServiceResult> DeletarTreinoAsync(int usuarioId, int treinoId);
+        Task<TreinoResponseDto?> ObterTreinoPorDataAsync(int usuarioId, DateOnly dataAlvo, CancellationToken ct = default);
+        Task<List<UltimaExecucaoExercicioDto>> ObterUltimasExecucoesAsync(int usuarioId, int? excluirTreinoId = null, CancellationToken ct = default);
+        Task<ServiceResult> RegistrarTreinoAsync(int usuarioId, TreinoCreateDto dto, CancellationToken ct = default);
+        Task<ServiceResult> AtualizarTreinoAsync(int usuarioId, int treinoId, TreinoCreateDto dto, CancellationToken ct = default);
+        Task<ServiceResult> DeletarTreinoAsync(int usuarioId, int treinoId, CancellationToken ct = default);
     }
 
     /*
@@ -27,7 +27,7 @@ namespace Fitpa.API.Services
             _context = context;
         }
 
-        public async Task<TreinoResponseDto?> ObterTreinoPorDataAsync(int usuarioId, DateOnly dataAlvo)
+        public async Task<TreinoResponseDto?> ObterTreinoPorDataAsync(int usuarioId, DateOnly dataAlvo, CancellationToken ct = default)
         {
             var inicioDia = DateTime.SpecifyKind(dataAlvo.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
             var fimDia = inicioDia.AddDays(1);
@@ -64,10 +64,10 @@ namespace Fitpa.API.Services
                         })
                         .ToList()
                 })
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(ct);
         }
 
-        public async Task<List<UltimaExecucaoExercicioDto>> ObterUltimasExecucoesAsync(int usuarioId, int? excluirTreinoId = null)
+        public async Task<List<UltimaExecucaoExercicioDto>> ObterUltimasExecucoesAsync(int usuarioId, int? excluirTreinoId = null, CancellationToken ct = default)
         {
             var query = _context.TreinosExercicios
                 .AsNoTracking()
@@ -82,6 +82,7 @@ namespace Fitpa.API.Services
                 .OrderByDescending(te => te.Treino.Data)
                 .ThenByDescending(te => te.TreinoId)
                 .ThenByDescending(te => te.Id)
+                .Take(2000)
                 .Select(te => new
                 {
                     te.ExercicioId,
@@ -100,7 +101,7 @@ namespace Fitpa.API.Services
                         })
                         .ToList()
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return registros
                 .GroupBy(r => r.ExercicioId)
@@ -142,9 +143,9 @@ namespace Fitpa.API.Services
                 .ToList();
         }
 
-        public async Task<ServiceResult> RegistrarTreinoAsync(int usuarioId, TreinoCreateDto dto)
+        public async Task<ServiceResult> RegistrarTreinoAsync(int usuarioId, TreinoCreateDto dto, CancellationToken ct = default)
         {
-            var idsInexistentes = await ObterExerciciosInexistentesAsync(dto.ExerciciosExecutados.Select(e => e.ExercicioId));
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(dto.ExerciciosExecutados.Select(e => e.ExercicioId), ct);
             if (idsInexistentes.Count > 0)
             {
                 return new ServiceResult(StatusCodes.Status400BadRequest, new
@@ -182,7 +183,7 @@ namespace Fitpa.API.Services
             }
 
             _context.Treinos.Add(novoTreino);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             return new ServiceResult(StatusCodes.Status200OK, new
             {
@@ -191,17 +192,17 @@ namespace Fitpa.API.Services
             });
         }
 
-        public async Task<ServiceResult> AtualizarTreinoAsync(int usuarioId, int treinoId, TreinoCreateDto dto)
+        public async Task<ServiceResult> AtualizarTreinoAsync(int usuarioId, int treinoId, TreinoCreateDto dto, CancellationToken ct = default)
         {
             var treino = await _context.Treinos
                 .Include(t => t.ExerciciosPraticados)
                     .ThenInclude(te => te.Series)
-                .FirstOrDefaultAsync(t => t.Id == treinoId && t.UsuarioId == usuarioId);
+                .FirstOrDefaultAsync(t => t.Id == treinoId && t.UsuarioId == usuarioId, ct);
 
             if (treino == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Treino não encontrado." });
 
-            var idsInexistentes = await ObterExerciciosInexistentesAsync(dto.ExerciciosExecutados.Select(e => e.ExercicioId));
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(dto.ExerciciosExecutados.Select(e => e.ExercicioId), ct);
             if (idsInexistentes.Count > 0)
             {
                 return new ServiceResult(StatusCodes.Status400BadRequest, new
@@ -241,7 +242,7 @@ namespace Fitpa.API.Services
                 treino.ExerciciosPraticados.Add(treinoExercicio);
             }
 
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             return new ServiceResult(StatusCodes.Status200OK, new
             {
@@ -250,21 +251,21 @@ namespace Fitpa.API.Services
             });
         }
 
-        public async Task<ServiceResult> DeletarTreinoAsync(int usuarioId, int treinoId)
+        public async Task<ServiceResult> DeletarTreinoAsync(int usuarioId, int treinoId, CancellationToken ct = default)
         {
             var treino = await _context.Treinos
-                .FirstOrDefaultAsync(t => t.Id == treinoId && t.UsuarioId == usuarioId);
+                .FirstOrDefaultAsync(t => t.Id == treinoId && t.UsuarioId == usuarioId, ct);
 
             if (treino == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Treino não encontrado." });
 
             _context.Treinos.Remove(treino);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             return new ServiceResult(StatusCodes.Status200OK, new { mensagem = "Treino excluído com sucesso!" });
         }
 
-        private async Task<List<int>> ObterExerciciosInexistentesAsync(IEnumerable<int> exercicioIds)
+        private async Task<List<int>> ObterExerciciosInexistentesAsync(IEnumerable<int> exercicioIds, CancellationToken ct = default)
         {
             var idsDistintos = exercicioIds.Distinct().ToList();
             if (idsDistintos.Count == 0)
@@ -274,7 +275,7 @@ namespace Fitpa.API.Services
                 .AsNoTracking()
                 .Where(e => idsDistintos.Contains(e.Id))
                 .Select(e => e.Id)
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return idsDistintos.Except(idsExistentes).ToList();
         }

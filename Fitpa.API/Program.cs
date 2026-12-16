@@ -2,6 +2,7 @@ using Fitpa.API.Data;
 using Fitpa.API.Middleware;
 using Fitpa.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -113,11 +114,24 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 /*
+ * Forwarded Headers (Proxy Reverso do Render / Nginx)
+ * Garante que RemoteIpAddress reflita o IP real do cliente para o Rate Limiting.
+ */
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+/*
  * Persistência
- * Configura o contexto do banco com PostgreSQL (Neon / Local).
+ * Configura o contexto do banco com PostgreSQL (Neon / Local) usando SplitQuery por padrão.
  */
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        npgsql => npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
 /*
  * Serviços de Domínio / Aplicação (Arquitetura em Camadas)
@@ -131,10 +145,20 @@ builder.Services.AddScoped<IExercicioService, ExercicioService>();
 builder.Services.AddScoped<IPesagemService, PesagemService>();
 
 /*
- * Autenticação JWT (UTF-8 padronizado com TokenService)
+ * Autenticação JWT (UTF-8 padronizado com TokenService + validação fail-fast no startup)
  */
 var jwtKey = builder.Configuration["Jwt:Key"];
-var keyBytes = Encoding.UTF8.GetBytes(jwtKey!);
+if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException("Configuração inválida: 'Jwt:Key' deve estar definida e ter no mínimo 32 bytes.");
+}
+
+if (!builder.Environment.IsDevelopment() && jwtKey.Contains("INSERIR_", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Configuração insegura: substitua o placeholder de 'Jwt:Key' nas variáveis de ambiente de produção.");
+}
+
+var keyBytes = Encoding.UTF8.GetBytes(jwtKey);
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
@@ -229,10 +253,11 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"Ocorreu um erro ao migrar o banco de dados: {ex.Message}");
+        app.Logger.LogError(ex, "Ocorreu um erro ao migrar o banco de dados no startup.");
     }
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())

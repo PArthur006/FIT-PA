@@ -98,4 +98,39 @@ namespace Fitpa.API.Models.DTOs
         [Required]
         public string Tema { get; set; } = "system";
     }
+
+    public class MensagemResponseDto
+    {
+        public string Mensagem { get; set; } = string.Empty;
+    }
+
+    public class AuthLoginResponseDto
+    {
+        public string Token { get; set; } = string.Empty;
+        public string TrustToken { get; set; } = string.Empty;
+        public bool SetupMfaRequired { get; set; }
+        public string TemaPreferido { get; set; } = "system";
+    }
+
+    public class PerfilResponseDto
+    {
+        public int Id { get; set; }
+        public string Username { get; set; } = string.Empty;
+        public string Nome { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public bool IsMfaEnabled { get; set; }
+        public string TemaPreferido { get; set; } = "system";
+    }
+
+    public class AtualizarPerfilResponseDto
+    {
+        public string Mensagem { get; set; } = string.Empty;
+        public string Token { get; set; } = string.Empty;
+    }
+
+    public class AtualizarTemaResponseDto
+    {
+        public string TemaPreferido { get; set; } = "system";
+        public string Mensagem { get; set; } = string.Empty;
+    }
 }

@@ -20,63 +20,63 @@ namespace Fitpa.API.Controllers
 
         [HttpPost("registrar")]
         [EnableRateLimiting("AuthLimit")]
-        public async Task<IActionResult> Registrar([FromBody] RegistroDto request)
+        public async Task<IActionResult> Registrar([FromBody] RegistroDto request, CancellationToken ct)
         {
-            var result = await _authService.RegistrarAsync(request);
+            var result = await _authService.RegistrarAsync(request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 
         [HttpPost("login")]
         [EnableRateLimiting("AuthLimit")]
-        public async Task<IActionResult> Login([FromBody] LoginDto request)
+        public async Task<IActionResult> Login([FromBody] LoginDto request, CancellationToken ct)
         {
-            var result = await _authService.LoginAsync(request);
+            var result = await _authService.LoginAsync(request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 
         [Authorize]
         [EnableRateLimiting("AuthenticatedUserLimit")]
         [HttpGet("me")]
-        public async Task<IActionResult> ObterPerfil()
+        public async Task<IActionResult> ObterPerfil(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var result = await _authService.ObterPerfilAsync(usuarioId);
+            var result = await _authService.ObterPerfilAsync(usuarioId, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 
         [Authorize]
         [EnableRateLimiting("AuthenticatedUserLimit")]
         [HttpPut("tema")]
-        public async Task<IActionResult> AtualizarTema([FromBody] AtualizarTemaDto request)
+        public async Task<IActionResult> AtualizarTema([FromBody] AtualizarTemaDto request, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var result = await _authService.AtualizarTemaAsync(usuarioId, request);
+            var result = await _authService.AtualizarTemaAsync(usuarioId, request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 
         [Authorize]
         [EnableRateLimiting("AuthenticatedUserLimit")]
         [HttpPut("perfil")]
-        public async Task<IActionResult> AtualizarPerfil([FromBody] AtualizarPerfilDto request)
+        public async Task<IActionResult> AtualizarPerfil([FromBody] AtualizarPerfilDto request, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var result = await _authService.AtualizarPerfilAsync(usuarioId, request);
+            var result = await _authService.AtualizarPerfilAsync(usuarioId, request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 
         [HttpPost("esqueci-senha")]
         [EnableRateLimiting("AuthLimit")]
-        public async Task<IActionResult> EsqueciSenha([FromBody] EsqueciSenhaDto request)
+        public async Task<IActionResult> EsqueciSenha([FromBody] EsqueciSenhaDto request, CancellationToken ct)
         {
-            var result = await _authService.EsqueciSenhaAsync(request);
+            var result = await _authService.EsqueciSenhaAsync(request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 
         [HttpPost("redefinir-senha")]
         [EnableRateLimiting("AuthLimit")]
-        public async Task<IActionResult> RedefinirSenha([FromBody] RedefinirSenhaDto request)
+        public async Task<IActionResult> RedefinirSenha([FromBody] RedefinirSenhaDto request, CancellationToken ct)
         {
-            var result = await _authService.RedefinirSenhaAsync(request);
+            var result = await _authService.RedefinirSenhaAsync(request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Fitpa.API.Middleware
 {
@@ -25,6 +27,11 @@ namespace Fitpa.API.Middleware
                 UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, exception.Message),
                 KeyNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
                 ArgumentException => (StatusCodes.Status400BadRequest, exception.Message),
+                DbUpdateException dbEx when dbEx.InnerException is PostgresException pgEx && pgEx.SqlState == PostgresErrorCodes.UniqueViolation
+                    => (StatusCodes.Status409Conflict, "Já existe um registro cadastrado com esses dados."),
+                DbUpdateException dbEx when dbEx.InnerException is PostgresException pgEx && pgEx.SqlState == PostgresErrorCodes.ForeignKeyViolation
+                    => (StatusCodes.Status400BadRequest, "Referência inválida: o item relacionado não existe."),
+                OperationCanceledException => (StatusCodes.Status499ClientClosedRequest, "Requisição cancelada pelo cliente."),
                 _ => (StatusCodes.Status500InternalServerError, "Ocorreu um erro interno inesperado. Tente novamente em instantes.")
             };
 

@@ -7,12 +7,12 @@ namespace Fitpa.API.Services
 {
     public interface IRotinaService
     {
-        Task<List<RotinaResponseDto>> ListarRotinasAsync(int usuarioId);
-        Task<RotinaResponseDto?> ObterRotinaPorIdAsync(int usuarioId, int rotinaId);
-        Task<ServiceResult> CriarRotinaAsync(int usuarioId, RotinaCreateDto request);
-        Task<ServiceResult> AtualizarRotinaAsync(int usuarioId, int rotinaId, RotinaCreateDto request);
-        Task<ServiceResult> DeletarRotinaAsync(int usuarioId, int rotinaId);
-        Task<ServiceResult> AdicionarExercicioARotinaAsync(int usuarioId, int rotinaId, RotinaAdicionarExercicioDto request);
+        Task<List<RotinaResponseDto>> ListarRotinasAsync(int usuarioId, CancellationToken ct = default);
+        Task<RotinaResponseDto?> ObterRotinaPorIdAsync(int usuarioId, int rotinaId, CancellationToken ct = default);
+        Task<ServiceResult> CriarRotinaAsync(int usuarioId, RotinaCreateDto request, CancellationToken ct = default);
+        Task<ServiceResult> AtualizarRotinaAsync(int usuarioId, int rotinaId, RotinaCreateDto request, CancellationToken ct = default);
+        Task<ServiceResult> DeletarRotinaAsync(int usuarioId, int rotinaId, CancellationToken ct = default);
+        Task<ServiceResult> AdicionarExercicioARotinaAsync(int usuarioId, int rotinaId, RotinaAdicionarExercicioDto request, CancellationToken ct = default);
     }
 
     /*
@@ -28,7 +28,7 @@ namespace Fitpa.API.Services
             _context = context;
         }
 
-        public async Task<List<RotinaResponseDto>> ListarRotinasAsync(int usuarioId)
+        public async Task<List<RotinaResponseDto>> ListarRotinasAsync(int usuarioId, CancellationToken ct = default)
         {
             return await _context.Rotinas
                 .AsNoTracking()
@@ -54,10 +54,10 @@ namespace Fitpa.API.Services
                             Nivel = re.Nivel
                         }).ToList()
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
         }
 
-        public async Task<RotinaResponseDto?> ObterRotinaPorIdAsync(int usuarioId, int rotinaId)
+        public async Task<RotinaResponseDto?> ObterRotinaPorIdAsync(int usuarioId, int rotinaId, CancellationToken ct = default)
         {
             return await _context.Rotinas
                 .AsNoTracking()
@@ -83,12 +83,12 @@ namespace Fitpa.API.Services
                             Nivel = re.Nivel
                         }).ToList()
                 })
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(ct);
         }
 
-        public async Task<ServiceResult> CriarRotinaAsync(int usuarioId, RotinaCreateDto request)
+        public async Task<ServiceResult> CriarRotinaAsync(int usuarioId, RotinaCreateDto request, CancellationToken ct = default)
         {
-            var idsInexistentes = await ObterExerciciosInexistentesAsync(request.Exercicios.Select(e => e.ExercicioId));
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(request.Exercicios.Select(e => e.ExercicioId), ct);
             if (idsInexistentes.Count > 0)
             {
                 return new ServiceResult(StatusCodes.Status400BadRequest, new
@@ -111,7 +111,7 @@ namespace Fitpa.API.Services
                 });
             }
 
-            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await using var transaction = await _context.Database.BeginTransactionAsync(ct);
 
             var rotina = new Rotina
             {
@@ -121,7 +121,7 @@ namespace Fitpa.API.Services
             };
 
             _context.Rotinas.Add(rotina);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             var vinculos = request.Exercicios.Select(dto => new RotinaExercicio
             {
@@ -135,9 +135,9 @@ namespace Fitpa.API.Services
             });
 
             _context.RotinasExercicios.AddRange(vinculos);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
-            await transaction.CommitAsync();
+            await transaction.CommitAsync(ct);
 
             return new ServiceResult(StatusCodes.Status200OK, new
             {
@@ -146,15 +146,15 @@ namespace Fitpa.API.Services
             });
         }
 
-        public async Task<ServiceResult> AtualizarRotinaAsync(int usuarioId, int rotinaId, RotinaCreateDto request)
+        public async Task<ServiceResult> AtualizarRotinaAsync(int usuarioId, int rotinaId, RotinaCreateDto request, CancellationToken ct = default)
         {
             var rotina = await _context.Rotinas
-                .FirstOrDefaultAsync(r => r.Id == rotinaId && r.UsuarioId == usuarioId);
+                .FirstOrDefaultAsync(r => r.Id == rotinaId && r.UsuarioId == usuarioId, ct);
 
             if (rotina == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Rotina não encontrada." });
 
-            var idsInexistentes = await ObterExerciciosInexistentesAsync(request.Exercicios.Select(e => e.ExercicioId));
+            var idsInexistentes = await ObterExerciciosInexistentesAsync(request.Exercicios.Select(e => e.ExercicioId), ct);
             if (idsInexistentes.Count > 0)
             {
                 return new ServiceResult(StatusCodes.Status400BadRequest, new
@@ -182,7 +182,7 @@ namespace Fitpa.API.Services
 
             var vinculosAntigos = await _context.RotinasExercicios
                 .Where(re => re.RotinaId == rotinaId)
-                .ToListAsync();
+                .ToListAsync(ct);
 
             _context.RotinasExercicios.RemoveRange(vinculosAntigos);
 
@@ -198,42 +198,42 @@ namespace Fitpa.API.Services
             });
 
             _context.RotinasExercicios.AddRange(novosVinculos);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             return new ServiceResult(StatusCodes.Status200OK, new { mensagem = "Rotina atualizada com sucesso" });
         }
 
-        public async Task<ServiceResult> DeletarRotinaAsync(int usuarioId, int rotinaId)
+        public async Task<ServiceResult> DeletarRotinaAsync(int usuarioId, int rotinaId, CancellationToken ct = default)
         {
             var rotina = await _context.Rotinas
-                .FirstOrDefaultAsync(r => r.Id == rotinaId && r.UsuarioId == usuarioId);
+                .FirstOrDefaultAsync(r => r.Id == rotinaId && r.UsuarioId == usuarioId, ct);
 
             if (rotina == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Rotina não encontrada." });
 
             _context.Rotinas.Remove(rotina);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             return new ServiceResult(StatusCodes.Status200OK, new { mensagem = "Rotina deletada com sucesso" });
         }
 
-        public async Task<ServiceResult> AdicionarExercicioARotinaAsync(int usuarioId, int rotinaId, RotinaAdicionarExercicioDto request)
+        public async Task<ServiceResult> AdicionarExercicioARotinaAsync(int usuarioId, int rotinaId, RotinaAdicionarExercicioDto request, CancellationToken ct = default)
         {
             var rotina = await _context.Rotinas
-                .FirstOrDefaultAsync(r => r.Id == rotinaId && r.UsuarioId == usuarioId);
+                .FirstOrDefaultAsync(r => r.Id == rotinaId && r.UsuarioId == usuarioId, ct);
 
             if (rotina == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Rotina não encontrada." });
 
             var exercicio = await _context.Exercicios
                 .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Id == request.ExercicioId);
+                .FirstOrDefaultAsync(e => e.Id == request.ExercicioId, ct);
 
             if (exercicio == null)
                 return new ServiceResult(StatusCodes.Status404NotFound, new { mensagem = "Exercício não encontrado." });
 
             var jaVinculado = await _context.RotinasExercicios
-                .AnyAsync(re => re.RotinaId == rotinaId && re.ExercicioId == request.ExercicioId);
+                .AnyAsync(re => re.RotinaId == rotinaId && re.ExercicioId == request.ExercicioId, ct);
 
             if (jaVinculado)
                 return new ServiceResult(StatusCodes.Status400BadRequest, new { mensagem = "Este exercício já está presente nesta rotina." });
@@ -241,7 +241,7 @@ namespace Fitpa.API.Services
             var maiorOrdem = await _context.RotinasExercicios
                 .Where(re => re.RotinaId == rotinaId)
                 .Select(re => (int?)re.Ordem)
-                .MaxAsync() ?? 0;
+                .MaxAsync(ct) ?? 0;
 
             var isCardio = string.Equals(exercicio.Tipo?.Trim(), "Cardio", StringComparison.OrdinalIgnoreCase);
 
@@ -257,12 +257,12 @@ namespace Fitpa.API.Services
             };
 
             _context.RotinasExercicios.Add(vinculo);
-            await _context.SaveChangesAsync();
+            await _context.SaveChangesAsync(ct);
 
             return new ServiceResult(StatusCodes.Status200OK, new { mensagem = "Exercício adicionado à rotina com sucesso!" });
         }
 
-        private async Task<List<int>> ObterExerciciosInexistentesAsync(IEnumerable<int> exercicioIds)
+        private async Task<List<int>> ObterExerciciosInexistentesAsync(IEnumerable<int> exercicioIds, CancellationToken ct = default)
         {
             var idsDistintos = exercicioIds.Distinct().ToList();
             if (idsDistintos.Count == 0)
@@ -272,7 +272,7 @@ namespace Fitpa.API.Services
                 .AsNoTracking()
                 .Where(e => idsDistintos.Contains(e.Id))
                 .Select(e => e.Id)
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return idsDistintos.Except(idsExistentes).ToList();
         }

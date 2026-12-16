@@ -21,18 +21,18 @@ namespace Fitpa.API.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<List<PesagemResponseDto>>> GetPesagens()
+        public async Task<ActionResult<List<PesagemResponseDto>>> GetPesagens(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var pesagens = await _pesagemService.ObterPesagensAsync(usuarioId);
+            var pesagens = await _pesagemService.ObterPesagensAsync(usuarioId, ct);
             return Ok(pesagens);
         }
 
         [HttpPost]
-        public async Task<IActionResult> RegistrarPesagem([FromBody] PesagemCreateDto dto)
+        public async Task<IActionResult> RegistrarPesagem([FromBody] PesagemCreateDto dto, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var (statusCode, criada, erro) = await _pesagemService.RegistrarPesagemAsync(usuarioId, dto);
+            var (statusCode, criada, erro) = await _pesagemService.RegistrarPesagemAsync(usuarioId, dto, ct);
 
             if (criada == null)
                 return StatusCode(statusCode, erro);
@@ -41,10 +41,10 @@ namespace Fitpa.API.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> AtualizarPesagem(int id, [FromBody] PesagemUpdateDto dto)
+        public async Task<IActionResult> AtualizarPesagem(int id, [FromBody] PesagemUpdateDto dto, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var erro = await _pesagemService.AtualizarPesagemAsync(usuarioId, id, dto);
+            var erro = await _pesagemService.AtualizarPesagemAsync(usuarioId, id, dto, ct);
 
             if (erro != null)
                 return StatusCode(erro.StatusCode, erro.Body);
@@ -53,10 +53,10 @@ namespace Fitpa.API.Controllers
         }
 
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeletarPesagem(int id)
+        public async Task<IActionResult> DeletarPesagem(int id, CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var erro = await _pesagemService.DeletarPesagemAsync(usuarioId, id);
+            var erro = await _pesagemService.DeletarPesagemAsync(usuarioId, id, ct);
 
             if (erro != null)
                 return StatusCode(erro.StatusCode, erro.Body);
