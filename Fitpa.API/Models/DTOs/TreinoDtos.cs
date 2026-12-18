@@ -4,6 +4,9 @@ namespace Fitpa.API.Models.DTOs
 {
     public class TreinoCreateDto
     {
+        [MaxLength(64)]
+        public string? OperationId { get; set; }
+
         [Required(ErrorMessage = "A data do treino é obrigatória.")]
         public DateTime Data { get; set; }
 

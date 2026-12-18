@@ -4,6 +4,9 @@ namespace Fitpa.API.Models.DTOs
 {
     public class PesagemCreateDto
     {
+        [MaxLength(64)]
+        public string? OperationId { get; set; }
+
         [Required(ErrorMessage = "A data da pesagem é obrigatória.")]
         public DateOnly Data { get; set; }
 

@@ -12,6 +12,9 @@ namespace Fitpa.API.Models
         public DateOnly Data { get; set; }
         public decimal Peso { get; set; }
 
+        [System.ComponentModel.DataAnnotations.MaxLength(64)]
+        public string? OperationId { get; set; }
+
         // Relacionamento com o usuário
         public int UsuarioId { get; set; }
         [JsonIgnore] // Evita referência circular durante a serialização

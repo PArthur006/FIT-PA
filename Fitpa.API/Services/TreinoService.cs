@@ -160,6 +160,24 @@ namespace Fitpa.API.Services
 
         public async Task<ServiceResult> RegistrarTreinoAsync(int usuarioId, TreinoCreateDto dto, CancellationToken ct = default)
         {
+            var operationId = dto.OperationId?.Trim();
+            if (!string.IsNullOrWhiteSpace(operationId))
+            {
+                var existente = await _context.Treinos
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(t => t.UsuarioId == usuarioId && t.OperationId == operationId, ct);
+
+                if (existente != null)
+                {
+                    return new ServiceResult(StatusCodes.Status200OK, new TreinoSalvoResponseDto
+                    {
+                        Mensagem = "Treino já havia sido registrado.",
+                        TreinoId = existente.Id,
+                        NovosPrs = new List<NovoPrDetectadoDto>()
+                    });
+                }
+            }
+
             var idsInexistentes = await ObterExerciciosInexistentesAsync(usuarioId, dto.ExerciciosExecutados.Select(e => e.ExercicioId), ct);
             if (idsInexistentes.Count > 0)
             {
@@ -174,6 +192,7 @@ namespace Fitpa.API.Services
             var novoTreino = new Treino
             {
                 UsuarioId = usuarioId,
+                OperationId = operationId,
                 Data = NormalizarDataUtc(dto.Data),
                 ExerciciosPraticados = new List<TreinoExercicio>()
             };

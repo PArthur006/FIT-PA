@@ -43,6 +43,24 @@ namespace Fitpa.API.Services
 
         public async Task<(int StatusCode, PesagemResponseDto? Criada, object? Erro)> RegistrarPesagemAsync(int usuarioId, PesagemCreateDto dto, CancellationToken ct = default)
         {
+            var operationId = dto.OperationId?.Trim();
+            if (!string.IsNullOrWhiteSpace(operationId))
+            {
+                var existente = await _context.Pesagens
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(p => p.UsuarioId == usuarioId && p.OperationId == operationId, ct);
+
+                if (existente != null)
+                {
+                    return (StatusCodes.Status200OK, new PesagemResponseDto
+                    {
+                        Id = existente.Id,
+                        Data = existente.Data,
+                        Peso = existente.Peso
+                    }, null);
+                }
+            }
+
             var limiteHoje = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
             if (dto.Data > limiteHoje)
                 return (StatusCodes.Status400BadRequest, null, new { mensagem = "Não é possível registrar uma pesagem para uma data futura." });
@@ -57,6 +75,7 @@ namespace Fitpa.API.Services
             {
                 Data = dto.Data,
                 Peso = dto.Peso,
+                OperationId = operationId,
                 UsuarioId = usuarioId
             };
 

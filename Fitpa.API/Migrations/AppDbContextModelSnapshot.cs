@@ -117,6 +117,10 @@ namespace Fitpa.API.Migrations
                     b.Property<DateOnly>("Data")
                         .HasColumnType("date");
 
+                    b.Property<string>("OperationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<decimal>("Peso")
                         .HasColumnType("numeric");
 
@@ -127,6 +131,10 @@ namespace Fitpa.API.Migrations
 
                     b.HasIndex("UsuarioId", "Data")
                         .IsUnique();
+
+                    b.HasIndex("UsuarioId", "OperationId")
+                        .IsUnique()
+                        .HasFilter("\"OperationId\" IS NOT NULL");
 
                     b.ToTable("Pesagens");
                 });
@@ -237,12 +245,20 @@ namespace Fitpa.API.Migrations
                     b.Property<DateTime>("Data")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("OperationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int>("UsuarioId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
                     b.HasIndex("UsuarioId", "Data");
+
+                    b.HasIndex("UsuarioId", "OperationId")
+                        .IsUnique()
+                        .HasFilter("\"OperationId\" IS NOT NULL");
 
                     b.ToTable("Treinos");
                 });

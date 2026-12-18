@@ -6,8 +6,19 @@ import { PesagemService } from './pesagem.service';
 
 export type OfflineOperation =
   | { id: string; tipo: 'treino_create'; payload: TreinoCreateDto; criadoEm: string }
-  | { id: string; tipo: 'treino_update'; treinoId: number; payload: TreinoCreateDto; criadoEm: string }
-  | { id: string; tipo: 'pesagem_create'; payload: { data: string; peso: number }; criadoEm: string };
+  | {
+      id: string;
+      tipo: 'treino_update';
+      treinoId: number;
+      payload: TreinoCreateDto;
+      criadoEm: string;
+    }
+  | {
+      id: string;
+      tipo: 'pesagem_create';
+      payload: { operationId: string; data: string; peso: number };
+      criadoEm: string;
+    };
 
 @Injectable({
   providedIn: 'root',
@@ -23,7 +34,7 @@ export class OfflineSyncService {
   constructor(
     private treinoService: TreinoService,
     private pesagemService: PesagemService,
-    @Inject(PLATFORM_ID) platformId: Object
+    @Inject(PLATFORM_ID) platformId: Object,
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
 
@@ -47,6 +58,7 @@ export class OfflineSyncService {
   }
 
   enfileirarTreino(payload: TreinoCreateDto, treinoIdParaAtualizar?: number | null): void {
+    payload.operationId ??= `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const fila = this.lerFila();
     const item: OfflineOperation = treinoIdParaAtualizar
       ? {
@@ -72,7 +84,11 @@ export class OfflineSyncService {
     fila.push({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       tipo: 'pesagem_create',
-      payload: { data, peso },
+      payload: {
+        operationId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        data,
+        peso,
+      },
       criadoEm: new Date().toISOString(),
     });
     this.salvarFila(fila);

@@ -117,31 +117,52 @@ namespace Fitpa.API.Services
                 return new ServiceResult(StatusCodes.Status401Unauthorized, new MensagemResponseDto { Mensagem = "Sessão expirada ou revogada. Faça login novamente." });
 
             // Rotação segura: revoga o token anterior e emite um novo par
-            existente.RevogadoEmUtc = DateTime.UtcNow;
+            Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction = null;
+            if (_context.Database.IsRelational())
+                transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
 
-            var novoRefreshRaw = _tokenService.GerarRefreshTokenRaw();
-            var novoRefresh = new RefreshToken
+            try
             {
-                UsuarioId = existente.UsuarioId,
-                TokenHash = _tokenService.ComputarHashRefreshToken(novoRefreshRaw),
-                Dispositivo = NormalizarDispositivo(dispositivo ?? existente.Dispositivo),
-                CriadoEmUtc = DateTime.UtcNow,
-                ExpiraEmUtc = DateTime.UtcNow.AddDays(30)
-            };
+                existente.RevogadoEmUtc = DateTime.UtcNow;
 
-            _context.RefreshTokens.Add(novoRefresh);
-            await _context.SaveChangesAsync(ct);
+                var novoRefreshRaw = _tokenService.GerarRefreshTokenRaw();
+                var novoRefresh = new RefreshToken
+                {
+                    UsuarioId = existente.UsuarioId,
+                    TokenHash = _tokenService.ComputarHashRefreshToken(novoRefreshRaw),
+                    Dispositivo = NormalizarDispositivo(dispositivo ?? existente.Dispositivo),
+                    CriadoEmUtc = DateTime.UtcNow,
+                    ExpiraEmUtc = DateTime.UtcNow.AddDays(30)
+                };
 
-            var novoJwt = _tokenService.CriarTokenJwt(existente.Usuario);
+                _context.RefreshTokens.Add(novoRefresh);
+                await _context.SaveChangesAsync(ct);
 
-            return new ServiceResult(StatusCodes.Status200OK, new AuthLoginResponseDto
+                var novoJwt = _tokenService.CriarTokenJwt(existente.Usuario);
+
+                if (transaction != null)
+                    await transaction.CommitAsync(ct);
+
+                return new ServiceResult(StatusCodes.Status200OK, new AuthLoginResponseDto
+                {
+                    Token = novoJwt,
+                    RefreshToken = novoRefreshRaw,
+                    TrustToken = string.Empty,
+                    SetupMfaRequired = false,
+                    TemaPreferido = NormalizarTema(existente.Usuario.TemaPreferido)
+                });
+            }
+            catch
             {
-                Token = novoJwt,
-                RefreshToken = novoRefreshRaw,
-                TrustToken = string.Empty,
-                SetupMfaRequired = false,
-                TemaPreferido = NormalizarTema(existente.Usuario.TemaPreferido)
-            });
+                if (transaction != null)
+                    await transaction.RollbackAsync(ct);
+                throw;
+            }
+            finally
+            {
+                if (transaction != null)
+                    await transaction.DisposeAsync();
+            }
         }
 
         public async Task<List<SessaoAtivaDto>> ListarSessoesAtivasAsync(int usuarioId, CancellationToken ct = default)

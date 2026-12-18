@@ -1,4 +1,12 @@
-import { Component, OnInit, PLATFORM_ID, Inject, ChangeDetectorRef, HostListener, ViewChild } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  PLATFORM_ID,
+  Inject,
+  ChangeDetectorRef,
+  HostListener,
+  ViewChild,
+} from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -133,7 +141,7 @@ export class NovoTreinoComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
   ) {
     this.dataTreino = this.treinoService.obterDataSelecionada();
 
@@ -368,7 +376,12 @@ export class NovoTreinoComponent implements OnInit {
 
   carregarUltimasExecucoes(excluirTreinoId?: number | null) {
     this.carregandoUltimasExecucoes = true;
-    const idParaExcluir = excluirTreinoId !== undefined ? excluirTreinoId : (this.modoEdicaoTreino ? this.treinoIdAtual : null);
+    const idParaExcluir =
+      excluirTreinoId !== undefined
+        ? excluirTreinoId
+        : this.modoEdicaoTreino
+          ? this.treinoIdAtual
+          : null;
 
     this.treinoService.obterUltimasExecucoes(idParaExcluir).subscribe({
       next: (lista) => {
@@ -611,7 +624,16 @@ export class NovoTreinoComponent implements OnInit {
         }
       : {
           exercicio,
-          series: [{ repeticoes: 10, peso: 0, nota: '', tipoSerie: 'Trabalho', rpe: null, concluida: false }],
+          series: [
+            {
+              repeticoes: 10,
+              peso: 0,
+              nota: '',
+              tipoSerie: 'Trabalho',
+              rpe: null,
+              concluida: false,
+            },
+          ],
           duracaoMinutos: null,
           distanciaKm: null,
           nivel: null,
@@ -733,11 +755,17 @@ export class NovoTreinoComponent implements OnInit {
         const validas = item.series.filter((s) => s.tipoSerie !== 'Aquecimento');
         const base = validas.length > 0 ? validas : item.series;
         totalSeries += base.length;
-        volumeTotalKg += base.reduce((acc, s) => acc + (Number(s.peso) || 0) * (Number(s.repeticoes) || 0), 0);
+        volumeTotalKg += base.reduce(
+          (acc, s) => acc + (Number(s.peso) || 0) * (Number(s.repeticoes) || 0),
+          0,
+        );
         const pesos = base.map((s) => Number(s.peso) || 0);
-        const melhorCargaKg = pesos.length > 0
-          ? (item.exercicio.progressaoInversa ? Math.min(...pesos) : Math.max(...pesos))
-          : 0;
+        const melhorCargaKg =
+          pesos.length > 0
+            ? item.exercicio.progressaoInversa
+              ? Math.min(...pesos)
+              : Math.max(...pesos)
+            : 0;
 
         return {
           nome: item.exercicio.nome,
@@ -887,7 +915,10 @@ export class NovoTreinoComponent implements OnInit {
   }
 
   substituirExercicioPorSimilar(similar: ExercicioSimilar) {
-    if (this.indexParaSubstituir < 0 || this.indexParaSubstituir >= this.exerciciosExecutados.length) {
+    if (
+      this.indexParaSubstituir < 0 ||
+      this.indexParaSubstituir >= this.exerciciosExecutados.length
+    ) {
       return;
     }
 
@@ -909,12 +940,14 @@ export class NovoTreinoComponent implements OnInit {
 
   // --- Salvamento (POST ou PUT) ---
   salvarTreino() {
-    if (this.exerciciosExecutados.length === 0 || this.emModoSomenteLeitura || this.salvando) return;
+    if (this.exerciciosExecutados.length === 0 || this.emModoSomenteLeitura || this.salvando)
+      return;
 
     this.salvando = true;
     this.mensagemErro = '';
 
     const dto: TreinoCreateDto = {
+      operationId: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       data: new Date(`${this.dataTreino}T12:00:00Z`).toISOString(),
       exerciciosExecutados: this.exerciciosExecutados.map((exUI) => {
         const isCardio = exUI.exercicio.tipo === 'Cardio';
@@ -963,13 +996,12 @@ export class NovoTreinoComponent implements OnInit {
         this.salvando = false;
 
         const semConexao =
-          (isPlatformBrowser(this.platformId) && !navigator.onLine) ||
-          err?.status === 0;
+          (isPlatformBrowser(this.platformId) && !navigator.onLine) || err?.status === 0;
 
         if (semConexao) {
           this.offlineSyncService.enfileirarTreino(
             dto,
-            this.modoEdicaoTreino && this.treinoIdAtual ? this.treinoIdAtual : null
+            this.modoEdicaoTreino && this.treinoIdAtual ? this.treinoIdAtual : null,
           );
           this.limparRascunho();
           this.treinoConcluido = true;

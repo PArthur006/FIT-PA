@@ -31,7 +31,7 @@ namespace Fitpa.API.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
-            
+
             modelBuilder.Entity<Usuario>()
                 .HasIndex(u => u.Email)
                 .IsUnique()
@@ -48,6 +48,16 @@ namespace Fitpa.API.Data
             modelBuilder.Entity<Treino>()
                 .HasIndex(t => new { t.UsuarioId, t.Data });
 
+            modelBuilder.Entity<Treino>()
+                .HasIndex(t => new { t.UsuarioId, t.OperationId })
+                .IsUnique()
+                .HasFilter("\"OperationId\" IS NOT NULL");
+
+            modelBuilder.Entity<Pesagem>()
+                .HasIndex(p => new { p.UsuarioId, p.OperationId })
+                .IsUnique()
+                .HasFilter("\"OperationId\" IS NOT NULL");
+
             // Configura a relação 1:N (Pesagem -> Usuario)
             modelBuilder.Entity<Pesagem>()
                 .HasOne(p => p.Usuario)
@@ -61,7 +71,7 @@ namespace Fitpa.API.Data
                 .WithMany(u => u.Treinos)
                 .HasForeignKey(t => t.UsuarioId)
                 .OnDelete(DeleteBehavior.Cascade); // Exclui treinos (e em cascata exercícios/séries) ao remover usuário
-            
+
 
             modelBuilder.Entity<Rotina>()
                 .HasMany(r => r.Exercicios)
@@ -77,13 +87,13 @@ namespace Fitpa.API.Data
                     {
                         j.HasKey(re => new { re.RotinaId, re.ExercicioId });
                     });
-            
+
             modelBuilder.Entity<TreinoExercicio>()
                 .HasMany(te => te.Series)
                 .WithOne(s => s.TreinoExercicio)
                 .HasForeignKey(s => s.TreinoExercicioId)
-                .OnDelete(DeleteBehavior.Cascade); 
-            
+                .OnDelete(DeleteBehavior.Cascade);
+
             modelBuilder.Entity<Treino>()
                 .HasMany(t => t.ExerciciosPraticados)
                 .WithOne(te => te.Treino)

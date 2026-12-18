@@ -24,6 +24,7 @@ export interface TreinoExercicioDto {
 }
 
 export interface TreinoCreateDto {
+  operationId?: string;
   data: string;
   exerciciosExecutados: TreinoExercicioDto[];
 }

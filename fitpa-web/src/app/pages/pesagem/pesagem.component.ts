@@ -27,8 +27,17 @@ import { MetricaService } from '../../services/metrica.service';
 import { ThemeService } from '../../services/theme.service';
 import { Pesagem } from '../../models/pesagem.model';
 import { MedidasCorporaisComponent } from '../../components/medidas-corporais/medidas-corporais.component';
+import { OfflineSyncService } from '../../services/offline-sync.service';
 
-Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler);
+Chart.register(
+  LineController,
+  LineElement,
+  PointElement,
+  LinearScale,
+  CategoryScale,
+  Tooltip,
+  Filler,
+);
 
 export type PeriodoPesagem = 'semanal' | 'mensal' | 'trimestral';
 
@@ -70,8 +79,9 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
     private pesagemService: PesagemService,
     private metricaService: MetricaService,
     private themeService: ThemeService,
+    private offlineSyncService: OfflineSyncService,
     @Inject(PLATFORM_ID) platformId: Object,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
   }
@@ -100,7 +110,8 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: (err) => {
         console.error('Erro ao exportar histórico de pesagem:', err);
-        this.erroExportacao = 'Não foi possível exportar o histórico de pesagem. Verifique se a API está atualizada.';
+        this.erroExportacao =
+          'Não foi possível exportar o histórico de pesagem. Verifique se a API está atualizada.';
         this.exportandoCsv = false;
         this.cdr.detectChanges();
       },
@@ -202,7 +213,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Ordenação cronológica crescente por string ISO YYYY-MM-DD
     const ordenadas = [...this.pesagens].sort((a, b) =>
-      this.extrairDataParaInput(a.data).localeCompare(this.extrairDataParaInput(b.data))
+      this.extrairDataParaInput(a.data).localeCompare(this.extrairDataParaInput(b.data)),
     );
 
     const maisAntiga = ordenadas[0];
@@ -221,7 +232,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
     const prefixoMesAtual = hojeIso.slice(0, 7); // YYYY-MM
 
     let registrosMes = ordenadas.filter((p) =>
-      this.extrairDataParaInput(p.data).startsWith(prefixoMesAtual)
+      this.extrairDataParaInput(p.data).startsWith(prefixoMesAtual),
     );
 
     if (registrosMes.length > 0) {
@@ -250,18 +261,14 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private obterPesagensDoPeriodo(): Pesagem[] {
     const dias =
-      this.periodoSelecionado === 'semanal'
-        ? 7
-        : this.periodoSelecionado === 'mensal'
-          ? 30
-          : 90;
+      this.periodoSelecionado === 'semanal' ? 7 : this.periodoSelecionado === 'mensal' ? 30 : 90;
 
     const dataLimiteIso = this.obterDataDeslocadaIso(-(dias - 1));
 
     return [...this.pesagens]
       .filter((p) => this.extrairDataParaInput(p.data) >= dataLimiteIso)
       .sort((a, b) =>
-        this.extrairDataParaInput(a.data).localeCompare(this.extrairDataParaInput(b.data))
+        this.extrairDataParaInput(a.data).localeCompare(this.extrairDataParaInput(b.data)),
       );
   }
 
@@ -428,6 +435,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
       });
     } else {
       const novaPesagem: Pesagem = {
+        operationId: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
         data: this.dataSelecionada,
         peso: this.novoPeso,
       };
@@ -436,6 +444,14 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
         next: () => this.cancelarEdicao(),
         error: (err) => {
           console.error('Erro ao registrar pesagem:', err);
+          if (err?.status === 0 || (this.isBrowser && !navigator.onLine)) {
+            this.offlineSyncService.enfileirarPesagem(novaPesagem.data, novaPesagem.peso);
+            this.cancelarEdicao();
+            alert(
+              'Sem conexão. A pesagem foi salva na fila offline e será sincronizada automaticamente.',
+            );
+            return;
+          }
           alert('Erro ao registrar. Verifique se a data já existe.');
         },
       });

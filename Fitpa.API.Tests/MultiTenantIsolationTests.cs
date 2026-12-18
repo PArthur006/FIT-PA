@@ -85,4 +85,57 @@ public class MultiTenantIsolationTests
         var medidasUser2 = await medidaService.ListarAsync(2);
         Assert.Empty(medidasUser2);
     }
+
+    [Fact]
+    public async Task OperacoesOffline_ReenviadasDevemSerIdempotentes()
+    {
+        await using var db = TestDbFactory.CriarContexto();
+        db.Exercicios.Add(new Exercicio
+        {
+            Id = 10,
+            Nome = "Supino",
+            GrupoMuscular = "Peito",
+            Tipo = "Musculacao"
+        });
+        await db.SaveChangesAsync();
+
+        var treinoService = new TreinoService(db);
+        var treinoDto = new TreinoCreateDto
+        {
+            OperationId = "offline-treino-123",
+            Data = DateTime.UtcNow,
+            ExerciciosExecutados = new()
+            {
+                new()
+                {
+                    ExercicioId = 10,
+                    Series = new() { new() { Repeticoes = 10, Peso = 80, TipoSerie = "Trabalho" } }
+                }
+            }
+        };
+
+        var primeiro = await treinoService.RegistrarTreinoAsync(1, treinoDto);
+        var segundo = await treinoService.RegistrarTreinoAsync(1, treinoDto);
+        var primeiroBody = Assert.IsType<TreinoSalvoResponseDto>(primeiro.Body);
+        var segundoBody = Assert.IsType<TreinoSalvoResponseDto>(segundo.Body);
+
+        Assert.Equal(primeiroBody.TreinoId, segundoBody.TreinoId);
+        Assert.Single(db.Treinos.Where(t => t.UsuarioId == 1 && t.OperationId == "offline-treino-123"));
+
+        var pesagemService = new PesagemService(db);
+        var pesagemDto = new PesagemCreateDto
+        {
+            OperationId = "offline-peso-123",
+            Data = DateOnly.FromDateTime(DateTime.UtcNow),
+            Peso = 75.5m
+        };
+
+        var (_, primeiraPesagem, _) = await pesagemService.RegistrarPesagemAsync(1, pesagemDto);
+        var (_, segundaPesagem, _) = await pesagemService.RegistrarPesagemAsync(1, pesagemDto);
+
+        Assert.NotNull(primeiraPesagem);
+        Assert.NotNull(segundaPesagem);
+        Assert.Equal(primeiraPesagem!.Id, segundaPesagem!.Id);
+        Assert.Single(db.Pesagens.Where(p => p.UsuarioId == 1 && p.OperationId == "offline-peso-123"));
+    }
 }
