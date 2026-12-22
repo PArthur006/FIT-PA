@@ -20,6 +20,12 @@ export interface WorkoutShareData {
   novosPrs: NovoPrDetectadoDto[];
 }
 
+interface PrRenderItem {
+  linhasNome: string[];
+  valorTexto: string;
+  alturaBloco: number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -68,26 +74,62 @@ export class WorkoutShareCardService {
   }
 
   private gerarImagemBlob(dados: WorkoutShareData): Promise<Blob | null> {
+    const largura = 1080;
     const canvas = document.createElement('canvas');
-    canvas.width = 1080;
+    canvas.width = largura;
     canvas.height = 1350;
+    const ctxMedicao = canvas.getContext('2d');
+    if (!ctxMedicao) return Promise.resolve(null);
+
+    const listaEx = dados.exercicios.slice(0, 6);
+    const exerciciosRestantes = Math.max(0, dados.exercicios.length - listaEx.length);
+
+    // Pré-calcula quebra de linhas para cada PR (lista vertical, 1 abaixo do outro)
+    ctxMedicao.font = '600 26px system-ui, -apple-system, sans-serif';
+    const larguraMaxNomePr = 560;
+    const lineHeightPr = 34;
+
+    const prsCalculados: PrRenderItem[] = (dados.novosPrs ?? []).map((pr) => {
+      const sinal = pr.diferencaKg > 0 ? '+' : '';
+      const valorTexto = `${pr.novaCargaKg} kg (${sinal}${pr.diferencaKg} kg)`;
+      const linhasNome = this.quebrarTextoEmLinhas(ctxMedicao, `• ${pr.nomeExercicio}`, larguraMaxNomePr);
+      const alturaBloco = Math.max(46, linhasNome.length * lineHeightPr + 16);
+      return { linhasNome, valorTexto, alturaBloco };
+    });
+
+    const yInicioExercicios = 520;
+    const alturaListaEx = listaEx.length * 102 + (exerciciosRestantes > 0 ? 44 : 0);
+    const yAposExercicios = yInicioExercicios + alturaListaEx;
+
+    const alturaCaixaPr =
+      prsCalculados.length > 0
+        ? 78 + prsCalculados.reduce((acc, item) => acc + item.alturaBloco, 0) + 18
+        : 0;
+
+    const yFimConteudo =
+      prsCalculados.length > 0 ? yAposExercicios + 24 + alturaCaixaPr : yAposExercicios;
+
+    // Altura dinâmica garantindo no mínimo 1350px e espaço folgado para o rodapé
+    const alturaFinal = Math.max(1350, yFimConteudo + 165);
+    canvas.height = alturaFinal;
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return Promise.resolve(null);
 
     // Fundo Ultra Dark com brilho roxo neon
-    const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1350);
+    const bgGrad = ctx.createLinearGradient(0, 0, largura, alturaFinal);
     bgGrad.addColorStop(0, '#0A0A0A');
     bgGrad.addColorStop(0.5, '#120820');
     bgGrad.addColorStop(1, '#0A0A0A');
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 1080, 1350);
+    ctx.fillRect(0, 0, largura, alturaFinal);
 
-    // Faixa superior roxo neon
-    const topGrad = ctx.createLinearGradient(0, 0, 1080, 0);
+    // Faixa superior roxo neon -> verde
+    const topGrad = ctx.createLinearGradient(0, 0, largura, 0);
     topGrad.addColorStop(0, '#9d00ff');
     topGrad.addColorStop(1, '#00e676');
     ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, 1080, 14);
+    ctx.fillRect(0, 0, largura, 14);
 
     // Tag superior
     ctx.fillStyle = '#00e676';
@@ -127,14 +169,13 @@ export class WorkoutShareCardService {
       '#ff6b00'
     );
 
-    // Lista de exercícios (até 6)
+    // Lista de exercícios
     let y = 490;
     ctx.fillStyle = '#9ca3af';
     ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
     ctx.fillText('RESUMO DA SESSÃO', 72, y);
     y += 30;
 
-    const listaEx = dados.exercicios.slice(0, 6);
     for (const ex of listaEx) {
       this.desenharRetanguloArredondado(ctx, 72, y, 936, 86, 18, '#141414', '#262626');
       ctx.fillStyle = '#ffffff';
@@ -158,38 +199,95 @@ export class WorkoutShareCardService {
       y += 102;
     }
 
-    // Banner de PRs (se houver)
-    if (dados.novosPrs.length > 0 && y < 1140) {
-      y += 14;
-      this.desenharRetanguloArredondado(ctx, 72, y, 936, 110, 20, 'rgba(255,107,0,0.14)', '#ff6b00');
-      ctx.fillStyle = '#ff6b00';
-      ctx.font = '900 24px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`NOVOS PRs HOJE (${dados.novosPrs.length})`, 102, y + 44);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 24px system-ui, -apple-system, sans-serif';
-      const textoPrs = dados.novosPrs
-        .slice(0, 2)
-        .map((p) => `${p.nomeExercicio}: ${p.novaCargaKg}kg`)
-        .join('  •  ');
-      ctx.fillText(this.truncar(textoPrs, 58), 102, y + 84);
+    if (exerciciosRestantes > 0) {
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        `+ ${exerciciosRestantes} ${exerciciosRestantes === 1 ? 'outro exercício registrado' : 'outros exercícios registrados'}`,
+        84,
+        y + 22
+      );
+      y += 44;
     }
 
-    // Assinatura FIT-PA
+    // Bloco vertical de PRs (todos os PRs listados um abaixo do outro com quebra de linha)
+    if (prsCalculados.length > 0) {
+      y += 24;
+      this.desenharRetanguloArredondado(ctx, 72, y, 936, alturaCaixaPr, 20, 'rgba(255,107,0,0.12)', '#ff6b00');
+
+      ctx.fillStyle = '#ff6b00';
+      ctx.font = '900 26px system-ui, -apple-system, sans-serif';
+      const tituloPr =
+        prsCalculados.length === 1 ? 'NOVO PR HOJE (1)' : `NOVOS PRs HOJE (${prsCalculados.length})`;
+      ctx.fillText(tituloPr, 102, y + 48);
+
+      let yPr = y + 84;
+      for (let idx = 0; idx < prsCalculados.length; idx++) {
+        const item = prsCalculados[idx];
+
+        if (idx > 0) {
+          ctx.fillStyle = 'rgba(255,107,0,0.22)';
+          ctx.fillRect(102, yPr - 12, 876, 1);
+        }
+
+        // Nome do exercício (quebrado em múltiplas linhas se necessário)
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 26px system-ui, -apple-system, sans-serif';
+        item.linhasNome.forEach((linha, lineIdx) => {
+          ctx.fillText(linha, 102, yPr + 20 + lineIdx * lineHeightPr);
+        });
+
+        // Valor do PR alinhado à direita
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#00e676';
+        ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+        ctx.fillText(item.valorTexto, 978, yPr + 20);
+        ctx.textAlign = 'left';
+
+        yPr += item.alturaBloco;
+      }
+    }
+
+    // Assinatura FIT-PA ancorada no rodapé
+    const yLinhaRodape = alturaFinal - 110;
     ctx.fillStyle = '#262626';
-    ctx.fillRect(72, 1240, 936, 2);
+    ctx.fillRect(72, yLinhaRodape, 936, 2);
 
     ctx.fillStyle = '#9d00ff';
     ctx.font = '900 38px system-ui, -apple-system, sans-serif';
-    ctx.fillText('FIT-PA', 72, 1300);
+    ctx.fillText('FIT-PA', 72, yLinhaRodape + 60);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#6b7280';
     ctx.font = '600 24px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Cloud to Code · Ultra Performance', 1008, 1298);
+    ctx.fillText('Cloud to Code · Ultra Performance', 1008, yLinhaRodape + 58);
     ctx.textAlign = 'left';
 
     return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
+  }
+
+  private quebrarTextoEmLinhas(ctx: CanvasRenderingContext2D, texto: string, maxWidth: number): string[] {
+    const palavras = texto.split(/\s+/);
+    const linhas: string[] = [];
+    let linhaAtual = '';
+
+    for (const palavra of palavras) {
+      const teste = linhaAtual ? `${linhaAtual} ${palavra}` : palavra;
+      if (ctx.measureText(teste).width <= maxWidth) {
+        linhaAtual = teste;
+      } else {
+        if (linhaAtual) {
+          linhas.push(linhaAtual);
+        }
+        linhaAtual = palavra;
+      }
+    }
+
+    if (linhaAtual) {
+      linhas.push(linhaAtual);
+    }
+
+    return linhas.length > 0 ? linhas : [texto];
   }
 
   private desenharCardKpi(

@@ -2,11 +2,12 @@ import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angu
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MedidaService, MedidaCreateDto, MedidaResponseDto } from '../../services/medida.service';
+import { DecimalInputDirective } from '../../directives/decimal-input.directive';
 
 @Component({
   selector: 'app-medidas-corporais',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DecimalInputDirective],
   templateUrl: './medidas-corporais.component.html',
 })
 export class MedidasCorporaisComponent implements OnInit {

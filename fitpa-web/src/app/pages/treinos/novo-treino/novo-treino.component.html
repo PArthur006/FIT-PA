@@ -90,6 +90,20 @@
       >
         Cancelar edição
       </button>
+
+      <!-- Botão Descartar Rascunho -->
+      <button
+        *ngIf="!emModoSomenteLeitura && !modoEdicaoTreino && exerciciosExecutados.length > 0"
+        type="button"
+        (click)="abrirModalDescartarRascunho()"
+        title="Descartar rascunho atual"
+        class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+        Descartar rascunho
+      </button>
     </div>
 
     <div *ngIf="isDataDiferenteDeHoje && !emModoSomenteLeitura" class="mt-1">
@@ -311,9 +325,9 @@
             <div>
               <label class="block text-[10px] font-semibold uppercase text-gray-600 dark:text-gray-400 mb-1">Km</label>
               <input
-                type="number"
-                min="0"
-                step="0.1"
+                type="text"
+                inputmode="decimal"
+                appDecimalInput
                 placeholder="Km"
                 [(ngModel)]="item.distanciaKm"
                 (ngModelChange)="salvarRascunho()"
@@ -545,9 +559,10 @@
             <!-- Input Peso + Atalho Calculadora de Anilhas -->
             <div class="col-span-4 relative">
               <input
-                type="number"
-                min="0"
-                step="0.5"
+                type="text"
+                inputmode="decimal"
+                appDecimalInput
+                [emptyValue]="0"
                 [(ngModel)]="serie.peso"
                 (ngModelChange)="salvarRascunho()"
                 class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white pl-2 pr-8 py-2.5 rounded-lg border border-gray-300 dark:border-gray-700 text-center text-lg font-semibold focus:outline-none focus:border-ultra-purple"
@@ -588,10 +603,10 @@
             <div class="inline-flex items-center gap-1 bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-lg px-2 py-1">
               <span class="text-[10px] font-bold text-gray-500">RPE</span>
               <input
-                type="number"
-                min="1"
-                max="10"
-                step="0.5"
+                type="text"
+                inputmode="decimal"
+                appDecimalInput
+                [maxDecimals]="1"
                 placeholder="-"
                 [(ngModel)]="serie.rpe"
                 (ngModelChange)="salvarRascunho()"
@@ -707,6 +722,69 @@
       </div>
     </div>
   </div>
+
+  <!-- ========================================= -->
+  <!-- MODAL 3B: CONFIRMAR DESCARTE DE RASCUNHO  -->
+  <!-- ========================================= -->
+  <div
+    *ngIf="isModalDescartarRascunhoAberto"
+    class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in"
+    (click)="fecharModalDescartarRascunho()"
+  >
+    <div
+      class="bg-white dark:bg-ultra-card w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl p-6 animate-modal-pop"
+      (click)="$event.stopPropagation()"
+    >
+      <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">Descartar rascunho?</h3>
+      <p class="text-gray-600 dark:text-gray-400 text-sm mb-6">
+        Todos os exercícios, cargas e anotações não salvos deste treino serão apagados permanentemente.
+      </p>
+      <div class="flex gap-3">
+        <button
+          type="button"
+          (click)="fecharModalDescartarRascunho()"
+          class="flex-1 py-3 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-300 dark:hover:bg-gray-700 transition"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmarDescarteRascunho()"
+          class="flex-1 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-500 transition"
+        >
+          Descartar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================= -->
+  <!-- OVERLAY DE SALVAMENTO (BLOQUEIO DE TELA)  -->
+  <!-- ========================================= -->
+  @if (salvando) {
+    <div
+      class="fixed inset-0 z-[85] bg-black/75 backdrop-blur-md flex items-center justify-center p-6 animate-backdrop-in select-none"
+      role="status"
+      aria-live="assertive"
+      aria-busy="true"
+    >
+      <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-ultra-purple/40 rounded-3xl px-8 py-7 max-w-xs w-full text-center shadow-[0_0_40px_rgba(157,0,255,0.28)] space-y-4 animate-modal-pop">
+        <div class="relative mx-auto w-16 h-16 flex items-center justify-center">
+          <span class="absolute inset-0 rounded-full border-4 border-ultra-purple/20"></span>
+          <span class="absolute inset-0 rounded-full border-4 border-transparent border-t-ultra-purple border-r-ultra-green animate-spin"></span>
+          <span class="w-3 h-3 rounded-full bg-ultra-green animate-pulse shadow-[0_0_12px_rgba(0,230,118,0.8)]"></span>
+        </div>
+        <div class="space-y-1">
+          <p class="text-base font-extrabold text-gray-900 dark:text-white tracking-tight">
+            {{ modoEdicaoTreino ? 'Atualizando treino...' : 'Salvando treino...' }}
+          </p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            Sincronizando cargas e verificando recordes...
+          </p>
+        </div>
+      </div>
+    </div>
+  }
 
   <!-- ========================================= -->
   <!-- MODAL 4: BUSCAR EXERCÍCIOS SIMILARES      -->

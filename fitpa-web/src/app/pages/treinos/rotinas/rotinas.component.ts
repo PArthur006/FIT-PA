@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ExercicioService, Exercicio } from '../../../services/exercicio.service';
 import { RotinaService, RotinaCreateDto } from '../../../services/rotina.service';
+import { DecimalInputDirective } from '../../../directives/decimal-input.directive';
 
 interface ExercicioRotinaUI {
   exercicio: Exercicio;
@@ -16,7 +17,7 @@ interface ExercicioRotinaUI {
 @Component({
   selector: 'app-rotinas',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, DecimalInputDirective],
   templateUrl: './rotinas.component.html',
 })
 export class RotinasComponent implements OnInit {

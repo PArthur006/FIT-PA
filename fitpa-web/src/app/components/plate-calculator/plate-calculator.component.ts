@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { DecimalInputDirective } from '../../directives/decimal-input.directive';
 
 export interface AnilhaCalculada {
   peso: number;
@@ -31,7 +32,7 @@ export interface ResultadoAnilhas {
 @Component({
   selector: 'app-plate-calculator',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DecimalInputDirective],
   templateUrl: './plate-calculator.component.html',
 })
 export class PlateCalculatorComponent implements OnInit, OnChanges {

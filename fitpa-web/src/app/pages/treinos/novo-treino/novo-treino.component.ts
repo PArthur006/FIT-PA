@@ -31,6 +31,7 @@ import { PlateCalculatorComponent } from '../../../components/plate-calculator/p
 import { ExercicioBuscaModalComponent } from '../../../components/exercicio-busca-modal/exercicio-busca-modal.component';
 import { ExerciciosSimilaresModalComponent } from '../../../components/exercicios-similares-modal/exercicios-similares-modal.component';
 import { SwipeToDeleteDirective } from '../../../directives/swipe-to-delete.directive';
+import { DecimalInputDirective } from '../../../directives/decimal-input.directive';
 
 interface SerieUI {
   repeticoes: number;
@@ -61,6 +62,7 @@ interface ExercicioTreinoUI {
     ExercicioBuscaModalComponent,
     ExerciciosSimilaresModalComponent,
     SwipeToDeleteDirective,
+    DecimalInputDirective,
   ],
   templateUrl: './novo-treino.component.html',
 })
@@ -109,6 +111,7 @@ export class NovoTreinoComponent implements OnInit {
   isModalBuscaAberto: boolean = false;
   isModalEdicaoAberto: boolean = false;
   isModalExcluirTreinoAberto: boolean = false;
+  isModalDescartarRascunhoAberto: boolean = false;
   exercicioAtualEdicao: ExercicioTreinoUI | null = null;
   indexEdicaoAtual: number = -1;
 
@@ -562,6 +565,34 @@ export class NovoTreinoComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
+  abrirModalDescartarRascunho() {
+    if (this.emModoSomenteLeitura || this.exerciciosExecutados.length === 0) return;
+    this.isModalDescartarRascunhoAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharModalDescartarRascunho() {
+    this.isModalDescartarRascunhoAberto = false;
+    this.cdr.detectChanges();
+  }
+
+  confirmarDescarteRascunho() {
+    this.isModalDescartarRascunhoAberto = false;
+    this.limparRascunho();
+    this.exerciciosExecutados = [];
+    this.rotinaOrigemNome = '';
+    this.rotinaImportada = null;
+    this.treinoIdAtual = null;
+    this.treinoConcluido = false;
+    this.modoEdicaoTreino = false;
+    this.exercicioRemovidoUndo = null;
+    this.mensagemErro = '';
+    this.mensagemSucesso = '';
+    this.exibirToastRascunho('Rascunho descartado!');
+    this.carregarTreinoPorData();
+    this.cdr.detectChanges();
+  }
+
   abrirModalExcluirTreino() {
     if (!this.treinoIdAtual) return;
     this.isModalExcluirTreinoAberto = true;
@@ -945,6 +976,7 @@ export class NovoTreinoComponent implements OnInit {
 
     this.salvando = true;
     this.mensagemErro = '';
+    this.cdr.detectChanges();
 
     const dto: TreinoCreateDto = {
       operationId: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,

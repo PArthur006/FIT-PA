@@ -27,6 +27,7 @@ import { MetricaService } from '../../services/metrica.service';
 import { ThemeService } from '../../services/theme.service';
 import { Pesagem } from '../../models/pesagem.model';
 import { MedidasCorporaisComponent } from '../../components/medidas-corporais/medidas-corporais.component';
+import { DecimalInputDirective } from '../../directives/decimal-input.directive';
 import { OfflineSyncService } from '../../services/offline-sync.service';
 
 Chart.register(
@@ -44,7 +45,7 @@ export type PeriodoPesagem = 'semanal' | 'mensal' | 'trimestral';
 @Component({
   selector: 'app-pesagem',
   standalone: true,
-  imports: [CommonModule, FormsModule, MedidasCorporaisComponent],
+  imports: [CommonModule, FormsModule, MedidasCorporaisComponent, DecimalInputDirective],
   templateUrl: './pesagem.component.html',
 })
 export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {

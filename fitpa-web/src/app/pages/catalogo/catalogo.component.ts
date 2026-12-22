@@ -8,6 +8,7 @@ import {
   TipoExercicio,
 } from '../../services/exercicio.service';
 import { RotinaService, RotinaResponseDto } from '../../services/rotina.service';
+import { DecimalInputDirective } from '../../directives/decimal-input.directive';
 
 interface GrupoCatalogo {
   grupo: string;
@@ -17,7 +18,7 @@ interface GrupoCatalogo {
 @Component({
   selector: 'app-catalogo',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, DecimalInputDirective],
   templateUrl: './catalogo.component.html',
 })
 export class CatalogoComponent implements OnInit {
