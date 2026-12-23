@@ -93,7 +93,7 @@ html.dark {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -104,7 +104,7 @@ html.dark {
   }
   to {
     opacity: 1;
-    transform: translateY(0) scaleY(1);
+    transform: none;
   }
 }
 
@@ -143,14 +143,12 @@ html.dark {
   }
 
   .animate-fade-slide-up {
-    animation: fitpaFadeSlideUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    will-change: transform, opacity;
+    animation: fitpaFadeSlideUp 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .animate-expand-in {
-    animation: fitpaExpandIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: fitpaExpandIn 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
     transform-origin: top center;
-    will-change: transform, opacity;
   }
 }
 
