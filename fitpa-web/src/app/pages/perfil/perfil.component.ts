@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 // [MFA STANDBY] import QRCode from 'qrcode';
 import { AuthService, PerfilUsuario, SessaoAtiva } from '../../services/auth.service';
 import { ThemeService, ThemePreference } from '../../services/theme.service';
+import { PwaUpdateService } from '../../services/pwa-update.service';
 import { AnalyticsTreinosComponent } from '../../components/analytics-treinos/analytics-treinos.component';
 import { APP_VERSION } from '../../core/app-version';
 
@@ -46,6 +47,7 @@ export class PerfilComponent implements OnInit {
   constructor(
     private authService: AuthService,
     public themeService: ThemeService,
+    public pwaUpdateService: PwaUpdateService,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
     private cdr: ChangeDetectorRef
