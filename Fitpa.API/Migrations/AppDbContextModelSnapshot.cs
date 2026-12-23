@@ -60,6 +60,43 @@ namespace Fitpa.API.Migrations
                     b.ToTable("Exercicios");
                 });
 
+            modelBuilder.Entity("Fitpa.API.Models.Feedback", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CriadoEmUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Mensagem")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("character varying(1500)");
+
+                    b.Property<string>("RotaOrigem")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CriadoEmUtc");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("Feedbacks");
+                });
+
             modelBuilder.Entity("Fitpa.API.Models.MedidaCorporal", b =>
                 {
                     b.Property<int>("Id")
@@ -390,6 +427,17 @@ namespace Fitpa.API.Migrations
                         .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Fitpa.API.Models.Feedback", b =>
+                {
+                    b.HasOne("Fitpa.API.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Usuario");
                 });

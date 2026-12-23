@@ -25,6 +25,7 @@ import { MetricaService, MetricasHistoricoResponse } from '../../../services/met
 import { TreinoDraftService } from '../../../services/treino-draft.service';
 import { OfflineSyncService } from '../../../services/offline-sync.service';
 import { WorkoutShareCardService } from '../../../services/workout-share-card.service';
+import { FeedbackService } from '../../../services/feedback.service';
 import { HomeCalendarComponent } from '../../../components/home-calendar/home-calendar.component';
 import { RestTimerComponent } from '../../../components/rest-timer/rest-timer.component';
 import { PlateCalculatorComponent } from '../../../components/plate-calculator/plate-calculator.component';
@@ -141,6 +142,7 @@ export class NovoTreinoComponent implements OnInit {
     private draftService: TreinoDraftService,
     private offlineSyncService: OfflineSyncService,
     private shareCardService: WorkoutShareCardService,
+    public feedbackService: FeedbackService,
     private route: ActivatedRoute,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,

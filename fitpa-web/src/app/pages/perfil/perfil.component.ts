@@ -1,11 +1,13 @@
-import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 // [MFA STANDBY] import QRCode from 'qrcode';
 import { AuthService, PerfilUsuario, SessaoAtiva } from '../../services/auth.service';
 import { ThemeService, ThemePreference } from '../../services/theme.service';
 import { PwaUpdateService } from '../../services/pwa-update.service';
+import { FeedbackService, FeedbackItem, TipoFeedback } from '../../services/feedback.service';
 import { AnalyticsTreinosComponent } from '../../components/analytics-treinos/analytics-treinos.component';
 import { APP_VERSION } from '../../core/app-version';
 
@@ -15,7 +17,7 @@ import { APP_VERSION } from '../../core/app-version';
   imports: [CommonModule, FormsModule, AnalyticsTreinosComponent],
   templateUrl: './perfil.component.html',
 })
-export class PerfilComponent implements OnInit {
+export class PerfilComponent implements OnInit, OnDestroy {
   readonly appVersion = APP_VERSION;
   abaAtiva: 'conta' | 'analytics' = 'conta';
   perfil: PerfilUsuario | null = null;
@@ -40,6 +42,22 @@ export class PerfilComponent implements OnInit {
   carregandoSessoes: boolean = false;
   revogandoTodas: boolean = false;
 
+  // Envio de Feedback do Aplicativo
+  readonly tiposFeedback: TipoFeedback[] = ['Erro', 'Melhoria', 'Elogio'];
+  formularioFeedbackAberto: boolean = false;
+  tipoFeedback: TipoFeedback = 'Erro';
+  mensagemFeedback: string = '';
+  enviandoFeedback: boolean = false;
+
+  // Painel Admin de Feedbacks (exclusivo inuteis06@gmail.com)
+  feedbacksAdmin: FeedbackItem[] = [];
+  carregandoFeedbacksAdmin: boolean = false;
+  filtroTipoFeedbackAdmin: 'Todos' | TipoFeedback = 'Todos';
+  feedbackExcluidoUndo: { item: FeedbackItem; index: number } | null = null;
+  private undoFeedbackTimeout: ReturnType<typeof setTimeout> | null = null;
+  private feedbackCriadoSub: Subscription | null = null;
+  private feedbacksAdminCarregados = false;
+
   // Feedback
   mensagemSucesso: string = '';
   mensagemErro: string = '';
@@ -48,6 +66,7 @@ export class PerfilComponent implements OnInit {
     private authService: AuthService,
     public themeService: ThemeService,
     public pwaUpdateService: PwaUpdateService,
+    private feedbackService: FeedbackService,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
     private cdr: ChangeDetectorRef
@@ -67,7 +86,34 @@ export class PerfilComponent implements OnInit {
       }
       this.carregarPerfil();
       this.carregarSessoes();
+
+      if (this.isAdminFeedback) {
+        this.carregarFeedbacksAdmin();
+      }
+
+      this.feedbackCriadoSub = this.feedbackService.feedbackEnviado$.subscribe((novo) => {
+        if (this.isAdminFeedback && !this.feedbacksAdmin.some((f) => f.id === novo.id)) {
+          this.feedbacksAdmin = [novo, ...this.feedbacksAdmin];
+          this.cdr.detectChanges();
+        }
+      });
     }
+  }
+
+  ngOnDestroy() {
+    this.feedbackCriadoSub?.unsubscribe();
+    this.efetivarExclusaoFeedbackPendente();
+  }
+
+  get isAdminFeedback(): boolean {
+    return this.feedbackService.ehAdmin(this.perfil?.email);
+  }
+
+  get feedbacksAdminFiltrados(): FeedbackItem[] {
+    if (this.filtroTipoFeedbackAdmin === 'Todos') {
+      return this.feedbacksAdmin;
+    }
+    return this.feedbacksAdmin.filter((f) => f.tipo === this.filtroTipoFeedbackAdmin);
   }
 
   carregarSessoes() {
@@ -126,6 +172,9 @@ export class PerfilComponent implements OnInit {
           this.themeService.aplicarTemaLocal(dados.temaPreferido);
         }
         this.carregandoPerfil = false;
+        if (this.isAdminFeedback && !this.feedbacksAdminCarregados) {
+          this.carregarFeedbacksAdmin();
+        }
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -295,6 +344,124 @@ export class PerfilComponent implements OnInit {
   selecionarTema(tema: ThemePreference) {
     this.themeService.setTema(tema);
     this.cdr.detectChanges();
+  }
+
+  // --- Feedbacks do Aplicativo ---
+  alternarFormularioFeedback() {
+    this.formularioFeedbackAberto = !this.formularioFeedbackAberto;
+    this.mensagemErro = '';
+    this.cdr.detectChanges();
+  }
+
+  enviarFeedbackInline() {
+    const texto = this.mensagemFeedback.trim();
+    if (texto.length < 3 || this.enviandoFeedback) {
+      this.mensagemErro = 'Digite pelo menos 3 caracteres para enviar o feedback.';
+      return;
+    }
+
+    this.enviandoFeedback = true;
+    this.mensagemErro = '';
+    this.mensagemSucesso = '';
+    this.cdr.detectChanges();
+
+    this.feedbackService
+      .enviarFeedback({
+        tipo: this.tipoFeedback,
+        mensagem: texto,
+        rotaOrigem: '/perfil',
+      })
+      .subscribe({
+        next: () => {
+          this.enviandoFeedback = false;
+          this.mensagemFeedback = '';
+          this.tipoFeedback = 'Erro';
+          this.formularioFeedbackAberto = false;
+          this.mensagemSucesso = 'Feedback enviado com sucesso! Obrigado pela contribuição.';
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          console.error('Erro ao enviar feedback:', err);
+          this.enviandoFeedback = false;
+          this.mensagemErro =
+            err?.error?.mensagem || 'Não foi possível enviar o feedback no momento.';
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  carregarFeedbacksAdmin() {
+    if (!this.isAdminFeedback || this.carregandoFeedbacksAdmin) return;
+    this.carregandoFeedbacksAdmin = true;
+    this.feedbacksAdminCarregados = true;
+
+    this.feedbackService.listarTodosAdmin().subscribe({
+      next: (lista) => {
+        this.feedbacksAdmin = lista;
+        this.carregandoFeedbacksAdmin = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao listar feedbacks admin:', err);
+        this.carregandoFeedbacksAdmin = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  excluirFeedbackAdmin(item: FeedbackItem) {
+    if (!this.isAdminFeedback) return;
+
+    // Se já havia outra exclusão aguardando o timer de Desfazer, efetiva-a imediatamente
+    this.efetivarExclusaoFeedbackPendente();
+
+    const index = this.feedbacksAdmin.findIndex((f) => f.id === item.id);
+    if (index === -1) return;
+
+    this.feedbacksAdmin.splice(index, 1);
+    this.feedbackExcluidoUndo = { item, index };
+    this.cdr.detectChanges();
+
+    this.undoFeedbackTimeout = setTimeout(() => {
+      this.efetivarExclusaoFeedbackPendente();
+    }, 5500);
+  }
+
+  desfazerExclusaoFeedback() {
+    if (!this.feedbackExcluidoUndo) return;
+
+    if (this.undoFeedbackTimeout) {
+      clearTimeout(this.undoFeedbackTimeout);
+      this.undoFeedbackTimeout = null;
+    }
+
+    const { item, index } = this.feedbackExcluidoUndo;
+    const pos = Math.min(index, this.feedbacksAdmin.length);
+    this.feedbacksAdmin.splice(pos, 0, item);
+    this.feedbackExcluidoUndo = null;
+    this.cdr.detectChanges();
+  }
+
+  private efetivarExclusaoFeedbackPendente() {
+    if (this.undoFeedbackTimeout) {
+      clearTimeout(this.undoFeedbackTimeout);
+      this.undoFeedbackTimeout = null;
+    }
+
+    if (!this.feedbackExcluidoUndo) return;
+
+    const pendente = this.feedbackExcluidoUndo;
+    this.feedbackExcluidoUndo = null;
+    this.cdr.detectChanges();
+
+    this.feedbackService.deletarAdmin(pendente.item.id).subscribe({
+      error: (err) => {
+        console.error('Erro ao excluir feedback no servidor:', err);
+        this.feedbacksAdmin = [pendente.item, ...this.feedbacksAdmin];
+        this.mensagemErro = 'Não foi possível excluir o feedback no servidor.';
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   logout() {

@@ -27,6 +27,7 @@ namespace Fitpa.API.Data
         public DbSet<TreinoSerie> TreinosSeries { get; set; }
         public DbSet<MedidaCorporal> MedidasCorporais { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+        public DbSet<Feedback> Feedbacks { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -126,6 +127,15 @@ namespace Fitpa.API.Data
                 .HasOne(rt => rt.Usuario)
                 .WithMany()
                 .HasForeignKey(rt => rt.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Feedback>()
+                .HasIndex(f => f.CriadoEmUtc);
+
+            modelBuilder.Entity<Feedback>()
+                .HasOne(f => f.Usuario)
+                .WithMany()
+                .HasForeignKey(f => f.UsuarioId)
                 .OnDelete(DeleteBehavior.Cascade);
         }
     }

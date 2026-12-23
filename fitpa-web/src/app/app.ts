@@ -8,10 +8,11 @@ import { PwaUpdateService } from './services/pwa-update.service';
 import { OfflineSyncService } from './services/offline-sync.service';
 import { routeTransitionAnimations } from './animations/route.animations';
 import { TabSwipeNavDirective } from './directives/tab-swipe-nav.directive';
+import { FeedbackModalComponent } from './components/feedback-modal/feedback-modal.component';
 
 @Component({
   selector: 'app-root',
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, TabSwipeNavDirective],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, TabSwipeNavDirective, FeedbackModalComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
   animations: [routeTransitionAnimations],
