@@ -61,6 +61,11 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
   historico: MetricasHistoricoResponse | null = null;
   volumeSemanal: VolumeGrupoMuscularDto[] = [];
 
+  // Seletor categorizado de exercícios (Modal Bottom-Sheet)
+  isSeletorExercicioAberto = false;
+  categoriaSelecionada = 'Todos';
+  termoBuscaExercicio = '';
+
   // Alternância dinâmica do Eixo Y (Musculação: Peso vs Tonagem | Cardio: Distância vs Nível)
   metricaMusculacao: 'peso' | 'tonagem' = 'peso';
   metricaCardio: 'distancia' | 'nivel' = 'distancia';
@@ -132,6 +137,97 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
   get temDadosNivelCardio(): boolean {
     return (this.progressao?.pontos ?? []).some((p) => p.nivel != null);
+  }
+
+  get exercicioSelecionadoResumo(): ExercicioPraticadoResumo | null {
+    if (this.exercicioSelecionadoId == null) return null;
+    return (
+      this.exerciciosPraticados.find((e) => e.exercicioId === this.exercicioSelecionadoId) ?? null
+    );
+  }
+
+  get categoriasDisponiveis(): { nome: string; quantidade: number }[] {
+    const mapa = new Map<string, number>();
+    for (const ex of this.exerciciosPraticados) {
+      const cat = ex.grupoMuscular?.trim() || (ex.tipo === 'Cardio' ? 'Cardio' : 'Outros');
+      mapa.set(cat, (mapa.get(cat) ?? 0) + 1);
+    }
+
+    return Array.from(mapa.entries())
+      .map(([nome, quantidade]) => ({ nome, quantidade }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  get gruposExerciciosFiltrados(): { categoria: string; exercicios: ExercicioPraticadoResumo[] }[] {
+    const termo = this.termoBuscaExercicio.trim().toLowerCase();
+    const filtrados = this.exerciciosPraticados.filter((ex) => {
+      const cat = ex.grupoMuscular?.trim() || (ex.tipo === 'Cardio' ? 'Cardio' : 'Outros');
+      const bateCategoria =
+        this.categoriaSelecionada === 'Todos' || cat === this.categoriaSelecionada;
+      const bateBusca =
+        !termo ||
+        ex.nome.toLowerCase().includes(termo) ||
+        cat.toLowerCase().includes(termo);
+      return bateCategoria && bateBusca;
+    });
+
+    const agrupado = new Map<string, ExercicioPraticadoResumo[]>();
+    for (const ex of filtrados) {
+      const cat = ex.grupoMuscular?.trim() || (ex.tipo === 'Cardio' ? 'Cardio' : 'Outros');
+      const lista = agrupado.get(cat) ?? [];
+      lista.push(ex);
+      agrupado.set(cat, lista);
+    }
+
+    return Array.from(agrupado.entries())
+      .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'))
+      .map(([categoria, exercicios]) => ({
+        categoria,
+        exercicios: exercicios.sort(
+          (a, b) => b.totalSessoes - a.totalSessoes || a.nome.localeCompare(b.nome, 'pt-BR')
+        ),
+      }));
+  }
+
+  get totalExerciciosFiltrados(): number {
+    return this.gruposExerciciosFiltrados.reduce((acc, g) => acc + g.exercicios.length, 0);
+  }
+
+  abrirSeletorExercicio(): void {
+    this.isSeletorExercicioAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharSeletorExercicio(): void {
+    this.isSeletorExercicioAberto = false;
+    this.termoBuscaExercicio = '';
+    this.cdr.detectChanges();
+  }
+
+  selecionarCategoria(categoria: string): void {
+    this.categoriaSelecionada = categoria;
+    this.cdr.detectChanges();
+  }
+
+  selecionarExercicioDoModal(ex: ExercicioPraticadoResumo): void {
+    const mudou = this.exercicioSelecionadoId !== ex.exercicioId;
+    this.exercicioSelecionadoId = ex.exercicioId;
+    this.isSeletorExercicioAberto = false;
+    this.termoBuscaExercicio = '';
+    this.cdr.detectChanges();
+    if (mudou) {
+      this.carregarProgressao(ex.exercicioId);
+    }
+  }
+
+  formatarBadgeMetrica(ex: ExercicioPraticadoResumo): string {
+    if (ex.tipo === 'Cardio') {
+      if (ex.melhorDistanciaKm != null) return `${ex.melhorDistanciaKm} km`;
+      if (ex.melhorNivel != null) return `Nível ${ex.melhorNivel}`;
+      if (ex.melhorDuracaoMinutos != null) return `${ex.melhorDuracaoMinutos} min`;
+      return 'Cardio';
+    }
+    return `${ex.prKg} kg`;
   }
 
   formatarResumoOpcaoSelect(ex: ExercicioPraticadoResumo): string {
