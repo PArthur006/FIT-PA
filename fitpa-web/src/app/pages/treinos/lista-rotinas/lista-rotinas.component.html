@@ -17,115 +17,211 @@
     }
   </div>
 
+  <!-- Alerta Sucesso -->
+  @if (mensagemSucesso) {
+    <div class="mb-6 p-4 bg-ultra-green/10 border border-ultra-green text-emerald-700 dark:text-ultra-green rounded-xl text-sm font-medium flex items-center justify-between gap-2 animate-fade-slide-up">
+      <span>{{ mensagemSucesso }}</span>
+      <button type="button" (click)="mensagemSucesso = ''" class="text-xs font-bold opacity-70 hover:opacity-100">✕</button>
+    </div>
+  }
+
   <!-- Alerta de Erro -->
-  <div *ngIf="erro" class="mb-6 p-4 bg-red-500/10 border border-red-500/50 text-red-600 dark:text-red-400 rounded-xl text-sm flex items-center justify-between">
-    <span>{{ erro }}</span>
-    <button (click)="carregarRotinas()" class="text-xs font-bold underline hover:text-red-700 dark:hover:text-red-300">Tentar novamente</button>
-  </div>
+  @if (erro) {
+    <div class="mb-6 p-4 bg-red-500/10 border border-red-500/50 text-red-600 dark:text-red-400 rounded-xl text-sm flex items-center justify-between">
+      <span>{{ erro }}</span>
+      <button (click)="carregarRotinas()" class="text-xs font-bold underline hover:text-red-700 dark:hover:text-red-300">Tentar novamente</button>
+    </div>
+  }
 
   <!-- Loading Skeleton -->
-  <div *ngIf="carregando" class="space-y-4 mb-8">
-    <div *ngFor="let s of [1, 2]" class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 animate-pulse">
-      <div class="h-6 bg-gray-200 dark:bg-gray-800 rounded w-1/2 mb-3"></div>
-      <div class="h-4 bg-gray-200 dark:bg-gray-800 rounded w-1/3 mb-4"></div>
-      <div class="h-10 bg-gray-200 dark:bg-gray-800 rounded-xl w-full"></div>
+  @if (carregando) {
+    <div class="space-y-4 mb-8">
+      @for (s of [1, 2]; track s) {
+        <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 animate-pulse">
+          <div class="h-6 bg-gray-200 dark:bg-gray-800 rounded w-1/2 mb-3"></div>
+          <div class="h-4 bg-gray-200 dark:bg-gray-800 rounded w-1/3 mb-4"></div>
+          <div class="h-10 bg-gray-200 dark:bg-gray-800 rounded-xl w-full"></div>
+        </div>
+      }
     </div>
-  </div>
+  }
 
-  <!-- Estado Vazio (Nenhuma rotina cadastrada) -->
-  <div *ngIf="!carregando && rotinas.length === 0" class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-10 text-center flex flex-col items-center shadow-lg mb-8">
-    <div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-full mb-4 text-ultra-purple">
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-      </svg>
+  <!-- Estado Vazio com Onboarding de Templates Prontos (PPL / Upper-Lower / Full Body) -->
+  @if (!carregando && rotinas.length === 0) {
+    <div class="space-y-5 mb-8">
+      <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-7 text-center flex flex-col items-center shadow-lg">
+        <div class="bg-ultra-purple/15 p-4 rounded-full mb-3 text-ultra-purple">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-9 w-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-1.5">Comece em 1 clique</h2>
+        <p class="text-gray-500 text-sm max-w-md">
+          Importe um template pronto baseado no catálogo do FIT-PA e personalize depois, ou monte sua própria ficha do zero.
+        </p>
+      </div>
+
+      <!-- Cards de Templates -->
+      <div class="grid grid-cols-1 gap-3">
+        @for (tpl of templatesProntos; track tpl.id) {
+          <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 hover:border-ultra-purple/50 rounded-2xl p-5 shadow-md transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-base font-bold text-gray-900 dark:text-white">{{ tpl.titulo }}</h3>
+                <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-ultra-purple/15 text-ultra-purple border border-ultra-purple/30">
+                  {{ tpl.badge }}
+                </span>
+              </div>
+              <p class="text-xs text-gray-600 dark:text-gray-400">{{ tpl.subtitulo }}</p>
+              <p class="text-[11px] font-semibold text-ultra-orange">{{ tpl.fichasResumo }}</p>
+            </div>
+            <button
+              type="button"
+              (click)="importarTemplate(tpl)"
+              [disabled]="importandoTemplateId !== null"
+              class="px-4 py-3 rounded-xl bg-ultra-purple text-white font-bold text-xs shadow-[0_0_14px_rgba(157,0,255,0.35)] hover:brightness-110 disabled:opacity-50 transition shrink-0"
+            >
+              {{ importandoTemplateId === tpl.id ? 'Importando...' : 'Importar Template' }}
+            </button>
+          </div>
+        }
+      </div>
     </div>
-    <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-2">Nenhuma rotina encontrada</h2>
-    <p class="text-gray-500 mb-6 max-w-sm">Você ainda não tem fichas de treino estruturadas. Crie sua primeira rotina para começar.</p>
-  </div>
+  }
 
   <!-- Lista de Rotinas -->
-  <div *ngIf="!carregando && rotinas.length > 0" class="space-y-4 mb-8">
-    <div
-      *ngFor="let rotina of rotinas"
-      class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 hover:border-ultra-purple/50 rounded-2xl p-5 shadow-lg transition-all animate-fade-slide-up"
-    >
-      <!-- Topo do Card -->
-      <div class="flex items-start justify-between gap-3 mb-4">
-        <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="text-xl font-bold text-gray-900 dark:text-white">{{ rotina.nome }}</h2>
-            <span
-              *ngIf="rotina.diaDaSemana"
-              class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-ultra-orange/15 text-orange-700 dark:text-ultra-orange border border-ultra-orange/30"
-            >
-              {{ rotina.diaDaSemana }}
-            </span>
-          </div>
-          <p class="text-gray-600 dark:text-gray-400 text-xs mt-1">
-            {{ rotina.exercicios.length }} {{ rotina.exercicios.length === 1 ? 'exercício' : 'exercícios' }}
-          </p>
-        </div>
+  @if (!carregando && rotinas.length > 0) {
+    <div class="space-y-4 mb-6">
+      @for (rotina of rotinas; track rotina.id) {
+        <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 hover:border-ultra-purple/50 rounded-2xl p-5 shadow-lg transition-all animate-fade-slide-up">
+          <!-- Topo do Card -->
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-xl font-bold text-gray-900 dark:text-white">{{ rotina.nome }}</h2>
+                @if (rotina.diaDaSemana) {
+                  <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-ultra-orange/15 text-orange-700 dark:text-ultra-orange border border-ultra-orange/30">
+                    {{ rotina.diaDaSemana }}
+                  </span>
+                }
+              </div>
+              <p class="text-gray-600 dark:text-gray-400 text-xs mt-1">
+                {{ rotina.exercicios.length }} {{ rotina.exercicios.length === 1 ? 'exercício' : 'exercícios' }}
+              </p>
+            </div>
 
-        <!-- Ações Rápidas: Editar / Excluir -->
-        <div class="flex items-center gap-2">
-          <button
-            (click)="editarRotina(rotina)"
-            title="Editar rotina"
-            class="p-2.5 bg-gray-100 dark:bg-gray-800/80 text-ultra-purple rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-            </svg>
-          </button>
-          <button
-            (click)="abrirModalExclusao(rotina)"
-            title="Excluir rotina"
-            class="p-2.5 bg-gray-100 dark:bg-gray-800/80 text-red-500 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Resumo dos Exercícios -->
-      <div class="space-y-1.5 mb-5">
-        <div
-          *ngFor="let ex of rotina.exercicios"
-          class="flex items-center justify-between text-sm bg-gray-50 dark:bg-ultra-dark/70 border border-gray-200 dark:border-gray-800/80 rounded-lg px-3 py-2"
-        >
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-xs font-bold text-gray-500 w-5">{{ ex.ordem }}.</span>
-            <span class="text-gray-800 dark:text-gray-200 font-medium truncate">{{ ex.nomeExercicio }}</span>
+            <!-- Ações Rápidas: Duplicar / Editar / Excluir -->
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="duplicarRotina(rotina)"
+                [disabled]="duplicandoId !== null"
+                title="Duplicar rotina"
+                class="p-2.5 bg-gray-100 dark:bg-gray-800/80 text-emerald-600 dark:text-ultra-green rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 transition"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                (click)="editarRotina(rotina)"
+                title="Editar rotina"
+                class="p-2.5 bg-gray-100 dark:bg-gray-800/80 text-ultra-purple rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                (click)="abrirModalExclusao(rotina)"
+                title="Excluir rotina"
+                class="p-2.5 bg-gray-100 dark:bg-gray-800/80 text-red-500 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0 ml-2">
-            <span class="text-[11px] text-gray-500 dark:text-gray-400 hidden sm:inline">{{ ex.grupoMuscular }}</span>
-            @if (ex.tipo === 'Cardio') {
-              <span class="text-xs font-bold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-700 dark:text-cyan-400">
-                {{ ex.duracaoMinutos ? ex.duracaoMinutos + ' min' : 'Cardio' }}
-              </span>
-            } @else {
-              <span class="text-xs font-bold px-2 py-0.5 rounded bg-gray-200 dark:bg-gray-800 text-ultra-purple">
-                {{ ex.series ?? 3 }}x
-              </span>
+
+          <!-- Resumo dos Exercícios -->
+          <div class="space-y-1.5 mb-5">
+            @for (ex of rotina.exercicios; track ex.exercicioId) {
+              <div class="flex items-center justify-between text-sm bg-gray-50 dark:bg-ultra-dark/70 border border-gray-200 dark:border-gray-800/80 rounded-lg px-3 py-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-xs font-bold text-gray-500 w-5">{{ ex.ordem }}.</span>
+                  <span class="text-gray-800 dark:text-gray-200 font-medium truncate">{{ ex.nomeExercicio }}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 ml-2">
+                  <span class="text-[11px] text-gray-500 dark:text-gray-400 hidden sm:inline">{{ ex.grupoMuscular }}</span>
+                  @if (ex.tipo === 'Cardio') {
+                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-700 dark:text-cyan-400">
+                      {{ ex.duracaoMinutos ? ex.duracaoMinutos + ' min' : 'Cardio' }}
+                    </span>
+                  } @else if (ex.tipo === 'Isometria') {
+                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-400">
+                      {{ ex.series ?? 3 }}x tempo
+                    </span>
+                  } @else {
+                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-gray-200 dark:bg-gray-800 text-ultra-purple">
+                      {{ ex.series ?? 3 }}x
+                    </span>
+                  }
+                </div>
+              </div>
             }
           </div>
-        </div>
-      </div>
 
-      <!-- Botão Iniciar Treino a partir desta ficha -->
-      <button
-        (click)="iniciarTreinoDeRotina(rotina)"
-        class="w-full bg-ultra-purple text-white font-bold py-3.5 rounded-xl shadow-[0_0_15px_rgba(157,0,255,0.35)] hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
-        </svg>
-        INICIAR TREINO
-      </button>
+          <!-- Botão Iniciar Treino a partir desta ficha -->
+          <button
+            type="button"
+            (click)="iniciarTreinoDeRotina(rotina)"
+            class="w-full bg-ultra-purple text-white font-bold py-3.5 rounded-xl shadow-[0_0_15px_rgba(157,0,255,0.35)] hover:brightness-110 active:scale-[0.99] transition flex items-center justify-center gap-2"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+            </svg>
+            INICIAR TREINO
+          </button>
+        </div>
+      }
     </div>
-  </div>
+
+    <!-- Atalho para Importar Templates mesmo já tendo rotinas -->
+    <div class="mb-6">
+      <button
+        type="button"
+        (click)="mostrarTemplatesExtras = !mostrarTemplatesExtras"
+        class="w-full py-2.5 px-4 rounded-xl bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 text-xs font-bold text-gray-600 dark:text-gray-300 hover:border-ultra-purple/50 transition flex items-center justify-between"
+      >
+        <span>Explorar Templates Prontos (PPL / Upper-Lower / Full Body)</span>
+        <span>{{ mostrarTemplatesExtras ? '▲' : '▼' }}</span>
+      </button>
+
+      @if (mostrarTemplatesExtras) {
+        <div class="mt-3 grid grid-cols-1 gap-2.5 animate-expand-in">
+          @for (tpl of templatesProntos; track tpl.id) {
+            <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-xl p-4 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-gray-900 dark:text-white">{{ tpl.titulo }}</p>
+                <p class="text-[11px] text-gray-500">{{ tpl.fichasResumo }}</p>
+              </div>
+              <button
+                type="button"
+                (click)="importarTemplate(tpl)"
+                [disabled]="importandoTemplateId !== null"
+                class="px-3 py-2 rounded-lg bg-ultra-purple/15 text-ultra-purple border border-ultra-purple/30 hover:bg-ultra-purple hover:text-white text-xs font-bold disabled:opacity-50 transition shrink-0"
+              >
+                {{ importandoTemplateId === tpl.id ? 'Importando...' : 'Importar' }}
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
 
   <!-- Botão de Ação: Criar Nova Rotina -->
   <button
@@ -139,32 +235,31 @@
   </button>
 
   <!-- Modal de Confirmação de Exclusão (Backdrop Blur) -->
-  <div
-    *ngIf="rotinaParaExcluir"
-    class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in"
-  >
-    <div class="bg-white dark:bg-ultra-card w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl p-6 animate-modal-pop">
-      <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">Excluir rotina?</h3>
-      <p class="text-gray-600 dark:text-gray-400 text-sm mb-6">
-        A ficha <span class="text-gray-900 dark:text-white font-semibold">"{{ rotinaParaExcluir.nome }}"</span> será removida permanentemente.
-      </p>
-      <div class="flex gap-3">
-        <button
-          (click)="fecharModalExclusao()"
-          [disabled]="excluindo"
-          class="flex-1 py-3 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-300 dark:hover:bg-gray-700 transition"
-        >
-          Cancelar
-        </button>
-        <button
-          (click)="confirmarExclusao()"
-          [disabled]="excluindo"
-          class="flex-1 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-500 disabled:opacity-50 transition"
-        >
-          {{ excluindo ? 'Excluindo...' : 'Excluir' }}
-        </button>
+  @if (rotinaParaExcluir) {
+    <div class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in">
+      <div class="bg-white dark:bg-ultra-card w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl p-6 animate-modal-pop">
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2">Excluir rotina?</h3>
+        <p class="text-gray-600 dark:text-gray-400 text-sm mb-6">
+          A ficha <span class="text-gray-900 dark:text-white font-semibold">"{{ rotinaParaExcluir.nome }}"</span> será removida permanentemente.
+        </p>
+        <div class="flex gap-3">
+          <button
+            (click)="fecharModalExclusao()"
+            [disabled]="excluindo"
+            class="flex-1 py-3 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-300 dark:hover:bg-gray-700 transition"
+          >
+            Cancelar
+          </button>
+          <button
+            (click)="confirmarExclusao()"
+            [disabled]="excluindo"
+            class="flex-1 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-500 disabled:opacity-50 transition"
+          >
+            {{ excluindo ? 'Excluindo...' : 'Excluir' }}
+          </button>
+        </div>
       </div>
     </div>
-  </div>
+  }
 
 </div>

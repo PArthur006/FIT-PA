@@ -1,8 +1,32 @@
 import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
+import { forkJoin } from 'rxjs';
+import {
+  RotinaService,
+  RotinaResponseDto,
+  RotinaCreateDto,
+  RotinaExercicioDto,
+} from '../../../services/rotina.service';
+import { ExercicioService, Exercicio } from '../../../services/exercicio.service';
 import { TreinoService } from '../../../services/treino.service';
+
+export type TemplateId = 'ppl' | 'upper-lower' | 'full-body';
+
+interface TemplateFichaSpec {
+  nome: string;
+  diaDaSemana: string;
+  blocos: { grupos: string[]; quantidade: number; series: number; offset?: number }[];
+}
+
+export interface TemplateRotinaInfo {
+  id: TemplateId;
+  titulo: string;
+  subtitulo: string;
+  fichasResumo: string;
+  badge: string;
+  fichas: TemplateFichaSpec[];
+}
 
 @Component({
   selector: 'app-lista-rotinas',
@@ -14,6 +38,108 @@ export class ListaRotinasComponent implements OnInit {
   rotinas: RotinaResponseDto[] = [];
   carregando: boolean = false;
   erro: string = '';
+  mensagemSucesso: string = '';
+
+  // Duplicação e Templates Prontos (Onboarding)
+  duplicandoId: number | null = null;
+  importandoTemplateId: TemplateId | null = null;
+  mostrarTemplatesExtras: boolean = false;
+
+  readonly templatesProntos: TemplateRotinaInfo[] = [
+    {
+      id: 'ppl',
+      titulo: 'PPL (Push / Pull / Legs)',
+      subtitulo: 'Divisão clássica em 3 treinos para hipertrofia equilibrada.',
+      fichasResumo: '3 fichas · Empurrar, Puxar e Pernas',
+      badge: 'Mais Popular',
+      fichas: [
+        {
+          nome: 'Push (Peito, Ombro e Tríceps)',
+          diaDaSemana: 'Segunda-feira',
+          blocos: [
+            { grupos: ['peito', 'peitoral'], quantidade: 2, series: 4 },
+            { grupos: ['ombro', 'deltoide'], quantidade: 2, series: 3 },
+            { grupos: ['triceps'], quantidade: 1, series: 3 },
+          ],
+        },
+        {
+          nome: 'Pull (Costas e Bíceps)',
+          diaDaSemana: 'Quarta-feira',
+          blocos: [
+            { grupos: ['costas', 'dorsal'], quantidade: 3, series: 4 },
+            { grupos: ['biceps'], quantidade: 2, series: 3 },
+          ],
+        },
+        {
+          nome: 'Legs (Pernas e Core)',
+          diaDaSemana: 'Sexta-feira',
+          blocos: [
+            { grupos: ['perna', 'quadriceps', 'coxa', 'gluteo', 'posterior'], quantidade: 4, series: 4 },
+            { grupos: ['abdomen', 'core'], quantidade: 1, series: 3 },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'upper-lower',
+      titulo: 'Upper / Lower',
+      subtitulo: 'Alternância entre superiores e inferiores (ótimo para 4x/sem).',
+      fichasResumo: '2 fichas · Superiores e Inferiores',
+      badge: 'Equilibrado',
+      fichas: [
+        {
+          nome: 'Upper (Superiores)',
+          diaDaSemana: 'Segunda-feira',
+          blocos: [
+            { grupos: ['peito', 'peitoral'], quantidade: 2, series: 4 },
+            { grupos: ['costas', 'dorsal'], quantidade: 2, series: 4 },
+            { grupos: ['ombro', 'deltoide'], quantidade: 1, series: 3 },
+            { grupos: ['biceps'], quantidade: 1, series: 3 },
+            { grupos: ['triceps'], quantidade: 1, series: 3 },
+          ],
+        },
+        {
+          nome: 'Lower (Inferiores e Core)',
+          diaDaSemana: 'Quarta-feira',
+          blocos: [
+            { grupos: ['perna', 'quadriceps', 'coxa', 'gluteo', 'posterior'], quantidade: 4, series: 4 },
+            { grupos: ['abdomen', 'core'], quantidade: 2, series: 3 },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'full-body',
+      titulo: 'Full Body (A / B)',
+      subtitulo: 'Corpo inteiro por sessão, ideal para 2x a 3x na semana.',
+      fichasResumo: '2 fichas · Full Body A e B',
+      badge: 'Iniciante / Prático',
+      fichas: [
+        {
+          nome: 'Full Body A',
+          diaDaSemana: 'Segunda-feira',
+          blocos: [
+            { grupos: ['perna', 'quadriceps', 'coxa'], quantidade: 2, series: 3, offset: 0 },
+            { grupos: ['peito', 'peitoral'], quantidade: 1, series: 3, offset: 0 },
+            { grupos: ['costas', 'dorsal'], quantidade: 1, series: 3, offset: 0 },
+            { grupos: ['ombro', 'deltoide'], quantidade: 1, series: 3, offset: 0 },
+            { grupos: ['abdomen', 'core'], quantidade: 1, series: 3, offset: 0 },
+          ],
+        },
+        {
+          nome: 'Full Body B',
+          diaDaSemana: 'Quinta-feira',
+          blocos: [
+            { grupos: ['perna', 'posterior', 'gluteo', 'coxa'], quantidade: 2, series: 3, offset: 2 },
+            { grupos: ['peito', 'peitoral'], quantidade: 1, series: 3, offset: 1 },
+            { grupos: ['costas', 'dorsal'], quantidade: 1, series: 3, offset: 1 },
+            { grupos: ['biceps', 'triceps'], quantidade: 1, series: 3, offset: 0 },
+            { grupos: ['abdomen', 'core'], quantidade: 1, series: 3, offset: 1 },
+          ],
+        },
+      ],
+    },
+  ];
 
   // Modal de confirmação de exclusão
   rotinaParaExcluir: RotinaResponseDto | null = null;
@@ -21,6 +147,7 @@ export class ListaRotinasComponent implements OnInit {
 
   constructor(
     private rotinaService: RotinaService,
+    private exercicioService: ExercicioService,
     private treinoService: TreinoService,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
@@ -75,6 +202,157 @@ export class ListaRotinasComponent implements OnInit {
 
   editarRotina(rotina: RotinaResponseDto) {
     this.router.navigate(['/nova-rotina', rotina.id]);
+  }
+
+  duplicarRotina(rotina: RotinaResponseDto) {
+    if (this.duplicandoId !== null) return;
+
+    this.duplicandoId = rotina.id;
+    this.erro = '';
+    this.mensagemSucesso = '';
+    this.cdr.detectChanges();
+
+    const nomeCopia = rotina.nome.endsWith('(Cópia)')
+      ? `${rotina.nome} 2`
+      : `${rotina.nome} (Cópia)`;
+
+    const dto: RotinaCreateDto = {
+      nome: nomeCopia.slice(0, 120),
+      diaDaSemana: rotina.diaDaSemana ?? null,
+      exercicios: [...rotina.exercicios]
+        .sort((a, b) => a.ordem - b.ordem)
+        .map((ex, idx) => ({
+          exercicioId: ex.exercicioId,
+          series: ex.tipo === 'Cardio' ? null : (ex.series ?? 3),
+          ordem: idx + 1,
+          duracaoMinutos: ex.tipo === 'Cardio' ? (ex.duracaoMinutos ?? null) : null,
+          distanciaKm: ex.tipo === 'Cardio' ? (ex.distanciaKm ?? null) : null,
+          nivel: ex.tipo === 'Cardio' ? (ex.nivel ?? null) : null,
+        })),
+    };
+
+    this.rotinaService.criarRotina(dto).subscribe({
+      next: () => {
+        this.duplicandoId = null;
+        this.mensagemSucesso = `Rotina "${nomeCopia}" criada com sucesso!`;
+        this.carregarRotinas();
+      },
+      error: (err) => {
+        console.error('Erro ao duplicar rotina:', err);
+        this.duplicandoId = null;
+        this.erro = 'Não foi possível duplicar a rotina.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  importarTemplate(template: TemplateRotinaInfo) {
+    if (this.importandoTemplateId !== null) return;
+
+    this.importandoTemplateId = template.id;
+    this.erro = '';
+    this.mensagemSucesso = '';
+    this.cdr.detectChanges();
+
+    this.exercicioService.listarTodos().subscribe({
+      next: (catalogo) => {
+        const payloads = this.montarPayloadsTemplate(template, catalogo);
+        if (payloads.length === 0) {
+          this.importandoTemplateId = null;
+          this.erro = 'Não há exercícios suficientes no catálogo para montar este template.';
+          this.cdr.detectChanges();
+          return;
+        }
+
+        forkJoin(payloads.map((dto) => this.rotinaService.criarRotina(dto))).subscribe({
+          next: () => {
+            this.importandoTemplateId = null;
+            this.mostrarTemplatesExtras = false;
+            this.mensagemSucesso = `Template "${template.titulo}" importado (${payloads.length} fichas prontas)!`;
+            this.carregarRotinas();
+          },
+          error: (err) => {
+            console.error('Erro ao importar template:', err);
+            this.importandoTemplateId = null;
+            this.erro = 'Não foi possível importar o template agora. Tente novamente.';
+            this.cdr.detectChanges();
+          },
+        });
+      },
+      error: (err) => {
+        console.error('Erro ao carregar catálogo para template:', err);
+        this.importandoTemplateId = null;
+        this.erro = 'Não foi possível acessar o catálogo de exercícios.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  private montarPayloadsTemplate(
+    template: TemplateRotinaInfo,
+    catalogo: Exercicio[]
+  ): RotinaCreateDto[] {
+    const elegiveis = catalogo.filter((e) => e.tipo !== 'Cardio');
+    if (elegiveis.length === 0) return [];
+
+    const normalizar = (texto: string) =>
+      texto
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+
+    const payloads: RotinaCreateDto[] = [];
+
+    for (const ficha of template.fichas) {
+      const escolhidos: RotinaExercicioDto[] = [];
+      const idsUsados = new Set<number>();
+
+      for (const bloco of ficha.blocos) {
+        const candidatos = elegiveis.filter((ex) => {
+          if (idsUsados.has(ex.id)) return false;
+          const grupoNorm = normalizar(ex.grupoMuscular);
+          const nomeNorm = normalizar(ex.nome);
+          return bloco.grupos.some((g) => grupoNorm.includes(g) || nomeNorm.includes(g));
+        });
+
+        const inicio = bloco.offset ? Math.min(bloco.offset, Math.max(0, candidatos.length - 1)) : 0;
+        const selecionados = candidatos.slice(inicio, inicio + bloco.quantidade);
+        const faltantes = bloco.quantidade - selecionados.length;
+        if (faltantes > 0 && inicio > 0) {
+          selecionados.push(...candidatos.slice(0, Math.min(faltantes, inicio)));
+        }
+
+        for (const ex of selecionados) {
+          idsUsados.add(ex.id);
+          escolhidos.push({
+            exercicioId: ex.id,
+            series: bloco.series,
+            ordem: escolhidos.length + 1,
+          });
+        }
+      }
+
+      // Fallback caso algum grupo não exista no catálogo: garante ficha válida com exercícios disponíveis
+      if (escolhidos.length === 0) {
+        for (const ex of elegiveis.slice(0, 4)) {
+          escolhidos.push({
+            exercicioId: ex.id,
+            series: 3,
+            ordem: escolhidos.length + 1,
+          });
+        }
+      }
+
+      if (escolhidos.length > 0) {
+        payloads.push({
+          nome: ficha.nome,
+          diaDaSemana: ficha.diaDaSemana,
+          exercicios: escolhidos,
+        });
+      }
+    }
+
+    return payloads;
   }
 
   abrirModalExclusao(rotina: RotinaResponseDto) {

@@ -1,0 +1,129 @@
+<div class="rounded-2xl bg-gray-50 dark:bg-ultra-dark border border-indigo-500/35 p-3.5 space-y-3">
+  <!-- Cabeçalho + Seletor de Modo -->
+  <div class="flex items-center justify-between gap-2">
+    <div class="flex items-center gap-1.5">
+      <span class="w-2 h-2 rounded-full" [ngClass]="rodando ? 'bg-ultra-green animate-pulse' : preparando ? 'bg-ultra-orange animate-ping' : 'bg-indigo-500'"></span>
+      <span class="text-xs font-bold text-gray-800 dark:text-gray-200">
+        Temporizador · Série {{ serieNumero }}
+      </span>
+    </div>
+
+    <div class="inline-flex bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-lg p-0.5 text-[11px] font-bold">
+      <button
+        type="button"
+        (click)="selecionarModo('regressivo')"
+        [ngClass]="
+          modo === 'regressivo'
+            ? 'bg-indigo-600 text-white'
+            : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+        "
+        class="px-2.5 py-1 rounded-md transition"
+      >
+        Meta
+      </button>
+      <button
+        type="button"
+        (click)="selecionarModo('livre')"
+        [ngClass]="
+          modo === 'livre'
+            ? 'bg-indigo-600 text-white'
+            : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+        "
+        class="px-2.5 py-1 rounded-md transition"
+      >
+        Livre
+      </button>
+    </div>
+  </div>
+
+  <!-- Display Digital + Barra de Progresso -->
+  <div class="text-center py-1">
+    @if (preparando) {
+      <p class="text-[11px] font-bold uppercase tracking-wider text-ultra-orange animate-pulse">
+        Prepare-se na posição...
+      </p>
+      <p class="text-4xl font-black font-mono tabular-nums text-ultra-orange mt-0.5">
+        {{ segundosPreparo }}
+      </p>
+    } @else {
+      <p class="text-4xl font-black font-mono tabular-nums text-gray-900 dark:text-white tracking-tight">
+        {{ tempoFormatado }}
+      </p>
+      @if (modo === 'regressivo') {
+        <div class="mt-2 h-1.5 w-full bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
+          <div
+            class="h-full bg-gradient-to-r from-indigo-500 to-ultra-green transition-all duration-200"
+            [style.width.%]="progressoPercentual"
+          ></div>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Presets Rápidos (modo regressivo parado) -->
+  @if (modo === 'regressivo' && !rodando && !preparando) {
+    <div class="flex items-center justify-center gap-1.5 flex-wrap">
+      @for (preset of presetsSegundos; track preset) {
+        <button
+          type="button"
+          (click)="selecionarPreset(preset)"
+          [ngClass]="
+            segundosAlvoAtual === preset
+              ? 'bg-indigo-600 text-white border-indigo-500'
+              : 'bg-white dark:bg-ultra-card text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:border-indigo-500'
+          "
+          class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition"
+        >
+          {{ preset >= 60 ? (preset / 60) + 'm' : preset + 's' }}
+        </button>
+      }
+    </div>
+  }
+
+  <!-- Botões de Ação -->
+  <div class="flex items-center gap-2">
+    @if (!rodando && !preparando) {
+      <button
+        type="button"
+        (click)="iniciar()"
+        class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs shadow-[0_0_14px_rgba(99,102,241,0.35)] hover:brightness-110 transition"
+      >
+        ▶ Iniciar
+      </button>
+    } @else {
+      <button
+        type="button"
+        (click)="pausar()"
+        class="flex-1 py-2.5 rounded-xl bg-amber-500/15 text-amber-700 dark:text-ultra-orange border border-amber-500/40 font-bold text-xs transition"
+      >
+        {{ preparando ? 'Cancelar' : '⏸ Pausar' }}
+      </button>
+      @if (rodando) {
+        <button
+          type="button"
+          (click)="finalizarESalvar()"
+          class="flex-1 py-2.5 rounded-xl bg-ultra-green text-black font-extrabold text-xs hover:brightness-110 transition"
+        >
+          ✓ Salvar Série
+        </button>
+      }
+    }
+
+    @if (!rodando && !preparando && (modo === 'livre' ? segundosExibidos > 0 : segundosExibidos !== segundosAlvoAtual)) {
+      <button
+        type="button"
+        (click)="finalizarESalvar()"
+        class="px-3 py-2.5 rounded-xl bg-ultra-green text-black font-extrabold text-xs transition"
+      >
+        ✓ Salvar
+      </button>
+      <button
+        type="button"
+        (click)="resetar()"
+        class="px-3 py-2.5 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-bold text-xs transition"
+      >
+        Zerar
+      </button>
+    }
+  </div>
+</div>

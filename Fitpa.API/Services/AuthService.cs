@@ -470,6 +470,7 @@ namespace Fitpa.API.Services
                                 {
                                     s.Repeticoes,
                                     s.Peso,
+                                    s.DuracaoSegundos,
                                     s.TipoSerie,
                                     s.Rpe,
                                     s.Nota,

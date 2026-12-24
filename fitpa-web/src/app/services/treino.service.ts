@@ -9,6 +9,7 @@ export type TipoSerie = 'Trabalho' | 'Aquecimento' | 'DropSet' | 'Falha';
 export interface TreinoSerieDto {
   repeticoes: number;
   peso: number;
+  duracaoSegundos?: number | null;
   nota?: string | null;
   tipoSerie?: TipoSerie;
   rpe?: number | null;
@@ -53,6 +54,7 @@ export interface UltimaExecucaoExercicioDto {
   data: string; // YYYY-MM-DD
   pesoDestaque: number;
   repeticoesDestaque: number;
+  duracaoSegundosDestaque?: number | null;
   series: TreinoSerieDto[];
   duracaoMinutos?: number | null;
   distanciaKm?: number | null;
@@ -99,6 +101,10 @@ export class TreinoService {
 
   obterTreinoPorData(data: string): Observable<TreinoResponseDto | null> {
     return this.http.get<TreinoResponseDto | null>(`${this.apiUrl}/data/${data}`);
+  }
+
+  obterUltimoTreino(): Observable<TreinoResponseDto | null> {
+    return this.http.get<TreinoResponseDto | null>(`${this.apiUrl}/ultimo`);
   }
 
   obterUltimasExecucoes(excluirTreinoId?: number | null): Observable<UltimaExecucaoExercicioDto[]> {

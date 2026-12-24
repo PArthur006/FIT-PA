@@ -119,7 +119,12 @@ export class RotinasComponent implements OnInit {
         this.exerciciosNaRotina = rotina.exercicios
           .sort((a, b) => a.ordem - b.ordem)
           .map((ex) => {
-            const tipo = ex.tipo === 'Cardio' ? 'Cardio' : 'Musculacao';
+            const tipo =
+              ex.tipo === 'Cardio'
+                ? 'Cardio'
+                : ex.tipo === 'Isometria'
+                  ? 'Isometria'
+                  : 'Musculacao';
             const isCardio = tipo === 'Cardio';
             return {
               exercicio: {

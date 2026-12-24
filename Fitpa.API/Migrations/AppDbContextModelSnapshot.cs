@@ -346,6 +346,9 @@ namespace Fitpa.API.Migrations
                     b.Property<bool>("Concluida")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("DuracaoSegundos")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Nota")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

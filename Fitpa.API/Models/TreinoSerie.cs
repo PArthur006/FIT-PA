@@ -10,6 +10,9 @@ namespace Fitpa.API.Models
         public int Repeticoes { get; set; }
         public double Peso { get; set; }
 
+        // Tempo em segundos por série para exercícios isométricos (ex: Prancha, Wall Sit)
+        public int? DuracaoSegundos { get; set; }
+
         [MaxLength(200)]
         public string? Nota { get; set; }
 

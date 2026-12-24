@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
-export type TipoExercicio = 'Musculacao' | 'Cardio';
+export type TipoExercicio = 'Musculacao' | 'Cardio' | 'Isometria';
 
 export interface Exercicio {
   id: number;

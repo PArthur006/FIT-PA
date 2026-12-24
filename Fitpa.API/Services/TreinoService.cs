@@ -8,6 +8,7 @@ namespace Fitpa.API.Services
     public interface ITreinoService
     {
         Task<TreinoResponseDto?> ObterTreinoPorDataAsync(int usuarioId, DateOnly dataAlvo, CancellationToken ct = default);
+        Task<TreinoResponseDto?> ObterUltimoTreinoAsync(int usuarioId, CancellationToken ct = default);
         Task<List<UltimaExecucaoExercicioDto>> ObterUltimasExecucoesAsync(int usuarioId, int? excluirTreinoId = null, CancellationToken ct = default);
         Task<ServiceResult> RegistrarTreinoAsync(int usuarioId, TreinoCreateDto dto, CancellationToken ct = default);
         Task<ServiceResult> AtualizarTreinoAsync(int usuarioId, int treinoId, TreinoCreateDto dto, CancellationToken ct = default);
@@ -58,6 +59,50 @@ namespace Fitpa.API.Services
                                 {
                                     Repeticoes = s.Repeticoes,
                                     Peso = s.Peso,
+                                    DuracaoSegundos = s.DuracaoSegundos,
+                                    Nota = s.Nota,
+                                    TipoSerie = string.IsNullOrWhiteSpace(s.TipoSerie) ? "Trabalho" : s.TipoSerie,
+                                    Rpe = s.Rpe,
+                                    Concluida = s.Concluida
+                                })
+                                .ToList()
+                        })
+                        .ToList()
+                })
+                .FirstOrDefaultAsync(ct);
+        }
+
+        public async Task<TreinoResponseDto?> ObterUltimoTreinoAsync(int usuarioId, CancellationToken ct = default)
+        {
+            return await _context.Treinos
+                .AsNoTracking()
+                .Where(t => t.UsuarioId == usuarioId && t.ExerciciosPraticados.Any())
+                .OrderByDescending(t => t.Data)
+                .ThenByDescending(t => t.Id)
+                .Select(t => new TreinoResponseDto
+                {
+                    Id = t.Id,
+                    Data = t.Data,
+                    ExerciciosExecutados = t.ExerciciosPraticados
+                        .OrderBy(te => te.Ordem)
+                        .Select(te => new TreinoExercicioResponseDto
+                        {
+                            ExercicioId = te.ExercicioId,
+                            NomeExercicio = te.Exercicio.Nome,
+                            GrupoMuscular = te.Exercicio.GrupoMuscular,
+                            Tipo = string.IsNullOrWhiteSpace(te.Exercicio.Tipo) ? "Musculacao" : te.Exercicio.Tipo.Trim(),
+                            ProgressaoInversa = te.Exercicio.ProgressaoInversa,
+                            Ordem = te.Ordem,
+                            DuracaoMinutos = te.DuracaoMinutos,
+                            DistanciaKm = te.DistanciaKm,
+                            Nivel = te.Nivel,
+                            Series = te.Series
+                                .OrderBy(s => s.Id)
+                                .Select(s => new TreinoSerieResponseDto
+                                {
+                                    Repeticoes = s.Repeticoes,
+                                    Peso = s.Peso,
+                                    DuracaoSegundos = s.DuracaoSegundos,
                                     Nota = s.Nota,
                                     TipoSerie = string.IsNullOrWhiteSpace(s.TipoSerie) ? "Trabalho" : s.TipoSerie,
                                     Rpe = s.Rpe,
@@ -100,6 +145,7 @@ namespace Fitpa.API.Services
                             s.Id,
                             s.Repeticoes,
                             s.Peso,
+                            s.DuracaoSegundos,
                             s.Nota,
                             s.TipoSerie,
                             s.Rpe,
@@ -120,6 +166,7 @@ namespace Fitpa.API.Services
                         {
                             Repeticoes = s.Repeticoes,
                             Peso = s.Peso,
+                            DuracaoSegundos = s.DuracaoSegundos,
                             Nota = s.Nota,
                             TipoSerie = string.IsNullOrWhiteSpace(s.TipoSerie) ? "Trabalho" : s.TipoSerie,
                             Rpe = s.Rpe,
@@ -143,12 +190,18 @@ namespace Fitpa.API.Services
                             .ThenByDescending(s => s.Repeticoes)
                             .FirstOrDefault();
 
+                    var duracoesValidas = seriesValidas
+                        .Where(s => s.DuracaoSegundos.HasValue && s.DuracaoSegundos.Value > 0)
+                        .Select(s => s.DuracaoSegundos!.Value)
+                        .ToList();
+
                     return new UltimaExecucaoExercicioDto
                     {
                         ExercicioId = ultimo.ExercicioId,
                         Data = ultimo.Data.Date.ToString("yyyy-MM-dd"),
                         PesoDestaque = serieDestaque?.Peso ?? 0.0,
                         RepeticoesDestaque = serieDestaque?.Repeticoes ?? 0,
+                        DuracaoSegundosDestaque = duracoesValidas.Count > 0 ? duracoesValidas.Max() : null,
                         Series = seriesOrdenadas,
                         DuracaoMinutos = ultimo.DuracaoMinutos,
                         DistanciaKm = ultimo.DistanciaKm,
@@ -214,6 +267,7 @@ namespace Fitpa.API.Services
                     {
                         Repeticoes = s.Repeticoes,
                         Peso = s.Peso,
+                        DuracaoSegundos = s.DuracaoSegundos,
                         Nota = string.IsNullOrWhiteSpace(s.Nota) ? null : s.Nota.Trim(),
                         TipoSerie = NormalizarTipoSerie(s.TipoSerie),
                         Rpe = s.Rpe,
@@ -283,6 +337,7 @@ namespace Fitpa.API.Services
                     {
                         Repeticoes = s.Repeticoes,
                         Peso = s.Peso,
+                        DuracaoSegundos = s.DuracaoSegundos,
                         Nota = string.IsNullOrWhiteSpace(s.Nota) ? null : s.Nota.Trim(),
                         TipoSerie = NormalizarTipoSerie(s.TipoSerie),
                         Rpe = s.Rpe,
@@ -317,7 +372,7 @@ namespace Fitpa.API.Services
             return new ServiceResult(StatusCodes.Status200OK, new { mensagem = "Treino excluído com sucesso!" });
         }
 
-        private sealed record ExercicioMeta(int Id, string Nome, bool ProgressaoInversa);
+        private sealed record ExercicioMeta(int Id, string Nome, string Tipo, bool ProgressaoInversa);
 
         private async Task<List<NovoPrDetectadoDto>> DetectarNovosPrsAsync(
             int usuarioId,
@@ -371,6 +426,9 @@ namespace Fitpa.API.Services
             foreach (var grupoAtual in exerciciosComSeries.GroupBy(e => e.ExercicioId))
             {
                 if (!metaExercicios.TryGetValue(grupoAtual.Key, out var meta))
+                    continue;
+
+                if (!string.Equals(meta.Tipo, "Musculacao", StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 var seriesAtuais = grupoAtual.SelectMany(x => x.Series).ToList();
@@ -438,7 +496,11 @@ namespace Fitpa.API.Services
             var existentes = await _context.Exercicios
                 .AsNoTracking()
                 .Where(e => idsDistintos.Contains(e.Id) && (e.UsuarioId == null || e.UsuarioId == usuarioId))
-                .Select(e => new ExercicioMeta(e.Id, e.Nome, e.ProgressaoInversa))
+                .Select(e => new ExercicioMeta(
+                    e.Id,
+                    e.Nome,
+                    string.IsNullOrWhiteSpace(e.Tipo) ? "Musculacao" : e.Tipo.Trim(),
+                    e.ProgressaoInversa))
                 .ToListAsync(ct);
 
             var metadados = existentes.ToDictionary(e => e.Id);

@@ -221,9 +221,12 @@ namespace Fitpa.API.Services
 
         private static string NormalizarTipo(string? tipo)
         {
-            return string.Equals(tipo?.Trim(), "Cardio", StringComparison.OrdinalIgnoreCase)
-                ? "Cardio"
-                : "Musculacao";
+            var limpo = tipo?.Trim();
+            if (string.Equals(limpo, "Cardio", StringComparison.OrdinalIgnoreCase))
+                return "Cardio";
+            if (string.Equals(limpo, "Isometria", StringComparison.OrdinalIgnoreCase))
+                return "Isometria";
+            return "Musculacao";
         }
 
         private static List<string> NormalizarTags(List<string>? tags, string grupoMuscular)

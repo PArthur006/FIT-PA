@@ -29,6 +29,7 @@ import { FeedbackService } from '../../../services/feedback.service';
 import { HomeCalendarComponent } from '../../../components/home-calendar/home-calendar.component';
 import { RestTimerComponent } from '../../../components/rest-timer/rest-timer.component';
 import { PlateCalculatorComponent } from '../../../components/plate-calculator/plate-calculator.component';
+import { IsometricTimerComponent } from '../../../components/isometric-timer/isometric-timer.component';
 import { ExercicioBuscaModalComponent } from '../../../components/exercicio-busca-modal/exercicio-busca-modal.component';
 import { ExerciciosSimilaresModalComponent } from '../../../components/exercicios-similares-modal/exercicios-similares-modal.component';
 import { SwipeToDeleteDirective } from '../../../directives/swipe-to-delete.directive';
@@ -37,6 +38,7 @@ import { DecimalInputDirective } from '../../../directives/decimal-input.directi
 interface SerieUI {
   repeticoes: number;
   peso: number;
+  duracaoSegundos?: number | null;
   nota?: string;
   tipoSerie: TipoSerie;
   rpe?: number | null;
@@ -60,6 +62,7 @@ interface ExercicioTreinoUI {
     HomeCalendarComponent,
     RestTimerComponent,
     PlateCalculatorComponent,
+    IsometricTimerComponent,
     ExercicioBuscaModalComponent,
     ExerciciosSimilaresModalComponent,
     SwipeToDeleteDirective,
@@ -101,6 +104,7 @@ export class NovoTreinoComponent implements OnInit {
 
   // Estados de carregamento, CRUD e modo leitura
   carregandoTreino: boolean = false;
+  copiandoUltimoTreino: boolean = false;
   salvando: boolean = false;
   excluindo: boolean = false;
   treinoConcluido: boolean = false;
@@ -128,6 +132,9 @@ export class NovoTreinoComponent implements OnInit {
   isCalculadoraAnilhasAberta: boolean = false;
   pesoAlvoCalculadora: number = 60;
   indexSerieCalculadora: number | null = null;
+
+  // Temporizador de Isometria (série selecionada dentro do modal)
+  indexSerieTimerIsometria: number = 0;
 
   // Celebração de Novos PRs detectados ao salvar o treino
   novosPrsCelebracao: NovoPrDetectadoDto[] = [];
@@ -326,6 +333,20 @@ export class NovoTreinoComponent implements OnInit {
     });
   }
 
+  private normalizarTipoExercicio(tipo?: string | null): 'Musculacao' | 'Cardio' | 'Isometria' {
+    if (tipo === 'Cardio') return 'Cardio';
+    if (tipo === 'Isometria') return 'Isometria';
+    return 'Musculacao';
+  }
+
+  formatarTempoSegundos(seg?: number | null): string {
+    const total = Math.max(0, Math.round(Number(seg) || 0));
+    if (total < 60) return `${total}s`;
+    const min = Math.floor(total / 60);
+    const resto = total % 60;
+    return `${min}m ${String(resto).padStart(2, '0')}s`;
+  }
+
   private preencherComRotina(rotina: RotinaResponseDto) {
     this.treinoIdAtual = null;
     this.treinoConcluido = false;
@@ -335,8 +356,9 @@ export class NovoTreinoComponent implements OnInit {
     this.exerciciosExecutados = [...rotina.exercicios]
       .sort((a, b) => a.ordem - b.ordem)
       .map((ex) => {
-        const tipo = ex.tipo === 'Cardio' ? 'Cardio' : 'Musculacao';
+        const tipo = this.normalizarTipoExercicio(ex.tipo);
         const isCardio = tipo === 'Cardio';
+        const isIsometria = tipo === 'Isometria';
 
         return {
           exercicio: {
@@ -348,8 +370,9 @@ export class NovoTreinoComponent implements OnInit {
           series: isCardio
             ? []
             : Array.from({ length: Math.max(1, ex.series ?? 3) }, () => ({
-                repeticoes: 10,
+                repeticoes: isIsometria ? 0 : 10,
                 peso: 0,
+                duracaoSegundos: isIsometria ? 45 : null,
                 nota: '',
                 tipoSerie: 'Trabalho' as TipoSerie,
                 rpe: null,
@@ -423,17 +446,29 @@ export class NovoTreinoComponent implements OnInit {
       return partes.length > 0 ? `Último: ${partes.join(' · ')}` : '';
     }
 
+    if (tipo === 'Isometria') {
+      if (ultimo.duracaoSegundosDestaque != null && ultimo.duracaoSegundosDestaque > 0) {
+        return `Último: ${this.formatarTempoSegundos(ultimo.duracaoSegundosDestaque)}`;
+      }
+      const primeiraDuracao = ultimo.series?.find((s) => (s.duracaoSegundos ?? 0) > 0)?.duracaoSegundos;
+      return primeiraDuracao ? `Último: ${this.formatarTempoSegundos(primeiraDuracao)}` : '';
+    }
+
     if (!ultimo.series || ultimo.series.length === 0) return '';
     return `Último: ${ultimo.pesoDestaque}kg - ${ultimo.repeticoesDestaque} reps`;
   }
 
-  obterResumoUltimaSerie(exercicioId: number, indexSerie: number): string {
+  obterResumoUltimaSerie(exercicioId: number, indexSerie: number, tipo?: string): string {
     const ultimo = this.ultimasExecucoes[exercicioId];
     if (!ultimo || !ultimo.series || ultimo.series.length === 0) return '';
 
     const serieRef = ultimo.series[indexSerie] ?? ultimo.series[ultimo.series.length - 1];
     if (!serieRef) return '';
     const sufixoNota = serieRef.nota ? ` · "${serieRef.nota}"` : '';
+    if (tipo === 'Isometria') {
+      if (!serieRef.duracaoSegundos) return '';
+      return `Último: ${this.formatarTempoSegundos(serieRef.duracaoSegundos)}${sufixoNota}`;
+    }
     return `Último: ${serieRef.peso}kg - ${serieRef.repeticoes} reps${sufixoNota}`;
   }
 
@@ -498,26 +533,30 @@ export class NovoTreinoComponent implements OnInit {
           this.treinoConcluido = true;
           this.modoEdicaoTreino = false;
           this.rotinaOrigemNome = '';
-          this.exerciciosExecutados = treino.exerciciosExecutados.map((ex) => ({
-            exercicio: {
-              id: ex.exercicioId,
-              nome: ex.nomeExercicio,
-              grupoMuscular: ex.grupoMuscular,
-              tipo: ex.tipo === 'Cardio' ? 'Cardio' : 'Musculacao',
-              progressaoInversa: Boolean(ex.progressaoInversa),
-            },
-            series: (ex.series ?? []).map((s) => ({
-              repeticoes: s.repeticoes,
-              peso: s.peso,
-              nota: s.nota ?? '',
-              tipoSerie: (s.tipoSerie ?? 'Trabalho') as TipoSerie,
-              rpe: s.rpe ?? null,
-              concluida: s.concluida ?? true,
-            })),
-            duracaoMinutos: ex.duracaoMinutos ?? null,
-            distanciaKm: ex.distanciaKm ?? null,
-            nivel: ex.nivel ?? null,
-          }));
+          this.exerciciosExecutados = treino.exerciciosExecutados.map((ex) => {
+            const tipo = this.normalizarTipoExercicio(ex.tipo);
+            return {
+              exercicio: {
+                id: ex.exercicioId,
+                nome: ex.nomeExercicio,
+                grupoMuscular: ex.grupoMuscular,
+                tipo,
+                progressaoInversa: Boolean(ex.progressaoInversa),
+              },
+              series: (ex.series ?? []).map((s) => ({
+                repeticoes: s.repeticoes,
+                peso: s.peso,
+                duracaoSegundos: s.duracaoSegundos ?? (tipo === 'Isometria' ? 45 : null),
+                nota: s.nota ?? '',
+                tipoSerie: (s.tipoSerie ?? 'Trabalho') as TipoSerie,
+                rpe: s.rpe ?? null,
+                concluida: s.concluida ?? true,
+              })),
+              duracaoMinutos: ex.duracaoMinutos ?? null,
+              distanciaKm: ex.distanciaKm ?? null,
+              nivel: ex.nivel ?? null,
+            };
+          });
         } else {
           this.treinoIdAtual = null;
           this.treinoConcluido = false;
@@ -646,21 +685,25 @@ export class NovoTreinoComponent implements OnInit {
   }
 
   selecionarExercicioDoCatalogo(exercicio: Exercicio) {
-    const isCardio = exercicio.tipo === 'Cardio';
+    const tipo = this.normalizarTipoExercicio(exercicio.tipo);
+    const isCardio = tipo === 'Cardio';
+    const isIsometria = tipo === 'Isometria';
+
     const novoExercicio: ExercicioTreinoUI = isCardio
       ? {
-          exercicio,
+          exercicio: { ...exercicio, tipo },
           series: [],
           duracaoMinutos: 20,
           distanciaKm: null,
           nivel: null,
         }
       : {
-          exercicio,
+          exercicio: { ...exercicio, tipo },
           series: [
             {
-              repeticoes: 10,
+              repeticoes: isIsometria ? 0 : 10,
               peso: 0,
+              duracaoSegundos: isIsometria ? 45 : null,
               nota: '',
               tipoSerie: 'Trabalho',
               rpe: null,
@@ -688,6 +731,8 @@ export class NovoTreinoComponent implements OnInit {
     this.exercicioAtualEdicao = exUI;
     this.indexEdicaoAtual = index;
     this.infoHistoricoModalAberta = false;
+    const primeiraNaoConcluida = exUI.series.findIndex((s) => !s.concluida);
+    this.indexSerieTimerIsometria = primeiraNaoConcluida >= 0 ? primeiraNaoConcluida : 0;
     this.isModalEdicaoAberto = true;
 
     if (!this.historicoCarregado && !this.carregandoUltimasExecucoes) {
@@ -706,12 +751,14 @@ export class NovoTreinoComponent implements OnInit {
   // --- Lógica de Edição de Séries (Dentro do Modal) ---
   adicionarSerie() {
     if (!this.exercicioAtualEdicao) return;
+    const isIsometria = this.exercicioAtualEdicao.exercicio.tipo === 'Isometria';
     const series = this.exercicioAtualEdicao.series;
     const anterior = series.length > 0 ? series[series.length - 1] : null;
 
     series.push({
-      repeticoes: anterior ? anterior.repeticoes : 10,
-      peso: anterior ? anterior.peso : 0,
+      repeticoes: isIsometria ? 0 : (anterior ? anterior.repeticoes : 10),
+      peso: isIsometria ? 0 : (anterior ? anterior.peso : 0),
+      duracaoSegundos: isIsometria ? (anterior?.duracaoSegundos ?? 45) : null,
       nota: '',
       tipoSerie: anterior ? anterior.tipoSerie : 'Trabalho',
       rpe: null,
@@ -720,23 +767,134 @@ export class NovoTreinoComponent implements OnInit {
     this.salvarRascunho();
   }
 
+  selecionarSerieTimerIsometria(index: number) {
+    this.indexSerieTimerIsometria = index;
+    this.cdr.detectChanges();
+  }
+
+  aoConcluirTimerIsometria(segundos: number) {
+    if (!this.exercicioAtualEdicao || this.exercicioAtualEdicao.series.length === 0) return;
+
+    const idx = Math.min(this.indexSerieTimerIsometria, this.exercicioAtualEdicao.series.length - 1);
+    const serieAlvo = this.exercicioAtualEdicao.series[idx];
+    if (!serieAlvo) return;
+
+    serieAlvo.duracaoSegundos = Math.max(1, segundos);
+    serieAlvo.concluida = true;
+    this.salvarRascunho();
+    this.exibirToastRascunho(`Série ${idx + 1} registrada: ${this.formatarTempoSegundos(segundos)}!`);
+
+    const proxima = this.exercicioAtualEdicao.series.findIndex((s, i) => i > idx && !s.concluida);
+    if (proxima >= 0) {
+      this.indexSerieTimerIsometria = proxima;
+    }
+
+    this.iniciarDescansoRapido();
+    this.cdr.detectChanges();
+  }
+
+  copiarUltimoTreino() {
+    if (this.emModoSomenteLeitura || this.copiandoUltimoTreino) return;
+
+    this.copiandoUltimoTreino = true;
+    this.mensagemErro = '';
+    this.cdr.detectChanges();
+
+    this.treinoService.obterUltimoTreino().subscribe({
+      next: (ultimo) => {
+        this.copiandoUltimoTreino = false;
+        if (!ultimo || !ultimo.exerciciosExecutados?.length) {
+          this.exibirToastRascunho('Nenhum treino anterior encontrado para copiar.');
+          this.cdr.detectChanges();
+          return;
+        }
+
+        this.treinoIdAtual = null;
+        this.treinoConcluido = false;
+        this.modoEdicaoTreino = false;
+        this.rotinaOrigemNome = `Cópia de ${this.formatarDataBr(ultimo.data)}`;
+        this.exerciciosExecutados = ultimo.exerciciosExecutados.map((ex) => {
+          const tipo = this.normalizarTipoExercicio(ex.tipo);
+          return {
+            exercicio: {
+              id: ex.exercicioId,
+              nome: ex.nomeExercicio,
+              grupoMuscular: ex.grupoMuscular,
+              tipo,
+              progressaoInversa: Boolean(ex.progressaoInversa),
+            },
+            series: (ex.series ?? []).map((s) => ({
+              repeticoes: s.repeticoes,
+              peso: s.peso,
+              duracaoSegundos: s.duracaoSegundos ?? (tipo === 'Isometria' ? 45 : null),
+              nota: s.nota ?? '',
+              tipoSerie: (s.tipoSerie ?? 'Trabalho') as TipoSerie,
+              rpe: null,
+              concluida: false,
+            })),
+            duracaoMinutos: ex.duracaoMinutos ?? null,
+            distanciaKm: ex.distanciaKm ?? null,
+            nivel: ex.nivel ?? null,
+          };
+        });
+
+        this.salvarRascunho();
+        this.exibirToastRascunho(`Último treino (${this.formatarDataBr(ultimo.data)}) copiado!`);
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao copiar último treino:', err);
+        this.copiandoUltimoTreino = false;
+        this.mensagemErro = 'Não foi possível buscar o último treino.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  replicarPrimeiraSerie() {
+    if (!this.exercicioAtualEdicao || this.exercicioAtualEdicao.series.length <= 1) return;
+    const isIsometria = this.exercicioAtualEdicao.exercicio.tipo === 'Isometria';
+    const primeira = this.exercicioAtualEdicao.series[0];
+
+    for (let i = 1; i < this.exercicioAtualEdicao.series.length; i++) {
+      const alvo = this.exercicioAtualEdicao.series[i];
+      if (isIsometria) {
+        alvo.duracaoSegundos = primeira.duracaoSegundos ?? 45;
+      } else {
+        alvo.peso = primeira.peso;
+        alvo.repeticoes = primeira.repeticoes;
+      }
+      alvo.tipoSerie = primeira.tipoSerie;
+    }
+
+    this.salvarRascunho();
+    this.exibirToastRascunho(
+      isIsometria
+        ? `Tempo da S1 (${this.formatarTempoSegundos(primeira.duracaoSegundos)}) replicado!`
+        : `S1 (${primeira.peso}kg × ${primeira.repeticoes}) replicada para todas as séries!`
+    );
+    this.cdr.detectChanges();
+  }
+
   aplicarUltimaCargaNoModal() {
     if (!this.exercicioAtualEdicao) return;
     const ultimo = this.obterUltimaExecucao(this.exercicioAtualEdicao.exercicio.id);
     if (!ultimo || !ultimo.series || ultimo.series.length === 0) return;
+    const isIsometria = this.exercicioAtualEdicao.exercicio.tipo === 'Isometria';
 
     this.exercicioAtualEdicao.series = this.exercicioAtualEdicao.series.map((atual, idx) => {
       const ref = ultimo.series[idx] ?? ultimo.series[ultimo.series.length - 1];
       return {
         ...atual,
-        repeticoes: ref.repeticoes,
-        peso: ref.peso,
+        repeticoes: isIsometria ? 0 : ref.repeticoes,
+        peso: isIsometria ? 0 : ref.peso,
+        duracaoSegundos: isIsometria ? (ref.duracaoSegundos ?? 45) : null,
         tipoSerie: (ref.tipoSerie ?? atual.tipoSerie ?? 'Trabalho') as TipoSerie,
       };
     });
 
     this.salvarRascunho();
-    this.exibirToastRascunho('Últimas cargas aplicadas!');
+    this.exibirToastRascunho(isIsometria ? 'Últimos tempos aplicados!' : 'Últimas cargas aplicadas!');
     this.cdr.detectChanges();
   }
 
@@ -761,7 +919,21 @@ export class NovoTreinoComponent implements OnInit {
   obterBadgeEvolucao(item: ExercicioTreinoUI): { texto: string; positivo: boolean } | null {
     if (item.exercicio.tipo === 'Cardio' || item.series.length === 0) return null;
     const ultimo = this.ultimasExecucoes[item.exercicio.id];
-    if (!ultimo || ultimo.pesoDestaque == null) return null;
+    if (!ultimo) return null;
+
+    if (item.exercicio.tipo === 'Isometria') {
+      if (!ultimo.duracaoSegundosDestaque) return null;
+      const tempos = item.series.map((s) => Number(s.duracaoSegundos) || 0).filter((t) => t > 0);
+      if (tempos.length === 0) return null;
+      const melhorAtual = Math.max(...tempos);
+      const diff = melhorAtual - ultimo.duracaoSegundosDestaque;
+      if (diff === 0) return null;
+      const seta = diff > 0 ? '↑' : '↓';
+      const sinal = diff > 0 ? '+' : '';
+      return { texto: `${seta} ${sinal}${diff}s`, positivo: diff > 0 };
+    }
+
+    if (ultimo.pesoDestaque == null) return null;
 
     const validas = item.series.filter((s) => s.tipoSerie !== 'Aquecimento');
     const base = validas.length > 0 ? validas : item.series;
@@ -978,7 +1150,7 @@ export class NovoTreinoComponent implements OnInit {
     }
 
     const itemAtual = this.exerciciosExecutados[this.indexParaSubstituir];
-    const novoTipo = similar.tipo === 'Cardio' ? 'Cardio' : 'Musculacao';
+    const novoTipo = this.normalizarTipoExercicio(similar.tipo);
 
     itemAtual.exercicio = {
       id: similar.id,
@@ -1007,13 +1179,15 @@ export class NovoTreinoComponent implements OnInit {
       data: new Date(`${this.dataTreino}T12:00:00Z`).toISOString(),
       exerciciosExecutados: this.exerciciosExecutados.map((exUI) => {
         const isCardio = exUI.exercicio.tipo === 'Cardio';
+        const isIsometria = exUI.exercicio.tipo === 'Isometria';
         return {
           exercicioId: exUI.exercicio.id,
           series: isCardio
             ? []
             : exUI.series.map((s) => ({
-                repeticoes: s.repeticoes,
-                peso: s.peso,
+                repeticoes: isIsometria ? 0 : Math.max(1, Number(s.repeticoes) || 1),
+                peso: isIsometria ? 0 : Math.max(0, Number(s.peso) || 0),
+                duracaoSegundos: isIsometria ? Math.max(1, Number(s.duracaoSegundos) || 30) : null,
                 nota: s.nota?.trim() ? s.nota.trim() : null,
                 tipoSerie: s.tipoSerie || 'Trabalho',
                 rpe: s.rpe != null && s.rpe >= 1 && s.rpe <= 10 ? s.rpe : null,

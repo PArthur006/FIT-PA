@@ -32,6 +32,14 @@ namespace Fitpa.API.Controllers
             return Ok(treino);
         }
 
+        [HttpGet("ultimo")]
+        public async Task<ActionResult<TreinoResponseDto?>> ObterUltimoTreino(CancellationToken ct)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var treino = await _treinoService.ObterUltimoTreinoAsync(usuarioId, ct);
+            return Ok(treino);
+        }
+
         [HttpGet("ultimas-execucoes")]
         public async Task<ActionResult<List<UltimaExecucaoExercicioDto>>> ObterUltimasExecucoes([FromQuery] int? excluirTreinoId, CancellationToken ct)
         {
