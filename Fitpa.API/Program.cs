@@ -156,6 +156,12 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 /*
  * Serviços de Domínio / Aplicação (Arquitetura em Camadas)
  */
+builder.Services.AddHttpClient("Resend", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddSingleton<IAdminAccessService, AdminAccessService>();
+builder.Services.AddScoped<IEmailService, ResendEmailService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IMetricasService, MetricasService>();

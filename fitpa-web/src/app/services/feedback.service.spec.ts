@@ -20,11 +20,13 @@ describe('FeedbackService', () => {
     httpMock.verify();
   });
 
-  it('deve reconhecer apenas inuteis06@gmail.com como administrador de feedbacks', () => {
-    expect(service.ehAdmin('inuteis06@gmail.com')).toBe(true);
-    expect(service.ehAdmin('  INUTEIS06@GMAIL.COM ')).toBe(true);
-    expect(service.ehAdmin('outro@gmail.com')).toBe(false);
-    expect(service.ehAdmin(null)).toBe(false);
+  it('deve controlar abertura e fechamento do modal rápido de feedback', () => {
+    expect(service.modalRapidoAberto()).toBe(false);
+    service.abrirModalRapido('/novo-treino');
+    expect(service.modalRapidoAberto()).toBe(true);
+    expect(service.rotaOrigemModal()).toBe('/novo-treino');
+    service.fecharModalRapido();
+    expect(service.modalRapidoAberto()).toBe(false);
   });
 
   it('deve enviar novo feedback e notificar feedbackEnviado$', () => {
@@ -47,8 +49,8 @@ describe('FeedbackService', () => {
     req.flush({
       id: 42,
       usuarioId: 1,
-      autorNome: 'Arthur',
-      autorEmail: 'inuteis06@gmail.com',
+      autorNome: 'Atleta',
+      autorEmail: 'atleta@fitpa.dev',
       tipo: 'Melhoria',
       mensagem: 'Adicionar filtro por data nos feedbacks',
       rotaOrigem: '/novo-treino',

@@ -119,6 +119,17 @@ namespace Fitpa.API.Models.DTOs
         public string RefreshToken { get; set; } = string.Empty;
     }
 
+    public class LogoutRequestDto
+    {
+        public string? RefreshToken { get; set; }
+    }
+
+    public class ExcluirContaDto
+    {
+        [Required(ErrorMessage = "Informe sua senha atual para confirmar a exclusão da conta.")]
+        public string SenhaAtual { get; set; } = string.Empty;
+    }
+
     public class SessaoAtivaDto
     {
         public int Id { get; set; }
@@ -134,6 +145,7 @@ namespace Fitpa.API.Models.DTOs
         public string Nome { get; set; } = string.Empty;
         public string? Email { get; set; }
         public bool IsMfaEnabled { get; set; }
+        public bool IsAdmin { get; set; }
         public string TemaPreferido { get; set; } = "system";
     }
 

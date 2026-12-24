@@ -94,4 +94,56 @@ public class AuthServiceTests
 
         Assert.Equal(StatusCodes.Status401Unauthorized, login.StatusCode);
     }
+
+    [Fact]
+    public async Task Logout_EsqueciSenhaSeguroEmProducao_E_LgpdExportacaoEExclusao()
+    {
+        await using var db = TestDbFactory.CriarContexto();
+        var tokenService = new TokenService(TestDbFactory.CriarConfigJwt());
+        var authService = new AuthService(db, tokenService);
+
+        await authService.RegistrarAsync(new RegistroDto
+        {
+            Nome = "LGPD User",
+            Email = "lgpd@fitpa.dev",
+            Password = "Password123!"
+        });
+
+        var loginRes = await authService.LoginAsync(new LoginDto
+        {
+            Username = "lgpd@fitpa.dev",
+            Password = "Password123!"
+        }, "Mobile PWA");
+        var loginBody = Assert.IsType<AuthLoginResponseDto>(loginRes.Body);
+        var usuario = db.Usuarios.Single();
+
+        // Logout revoga o refresh token atual no banco
+        var logoutRes = await authService.LogoutAsync(usuario.Id, new LogoutRequestDto
+        {
+            RefreshToken = loginBody.RefreshToken
+        });
+        Assert.Equal(StatusCodes.Status200OK, logoutRes.StatusCode);
+        Assert.Empty(await authService.ListarSessoesAtivasAsync(usuario.Id));
+
+        // EsqueciSenha sem ambiente Development NÃO deve expor o token no corpo
+        var esqueciRes = await authService.EsqueciSenhaAsync(new EsqueciSenhaDto { Email = "lgpd@fitpa.dev" });
+        Assert.Equal(StatusCodes.Status200OK, esqueciRes.StatusCode);
+        Assert.IsType<MensagemResponseDto>(esqueciRes.Body);
+
+        // Exportação LGPD retorna JSON válido com os dados da conta
+        var backupBytes = await authService.ExportarDadosLgpdAsync(usuario.Id);
+        Assert.NotNull(backupBytes);
+        var json = System.Text.Encoding.UTF8.GetString(backupBytes!);
+        Assert.Contains("lgpd@fitpa.dev", json);
+        Assert.Contains("LGPD", json);
+
+        // Exclusão de conta com senha incorreta retorna 401
+        var exErrada = await authService.ExcluirContaAsync(usuario.Id, new ExcluirContaDto { SenhaAtual = "Errada" });
+        Assert.Equal(StatusCodes.Status401Unauthorized, exErrada.StatusCode);
+
+        // Exclusão de conta com senha correta remove o usuário
+        var exOk = await authService.ExcluirContaAsync(usuario.Id, new ExcluirContaDto { SenhaAtual = "Password123!" });
+        Assert.Equal(StatusCodes.Status200OK, exOk.StatusCode);
+        Assert.Empty(db.Usuarios.ToList());
+    }
 }

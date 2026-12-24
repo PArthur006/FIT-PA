@@ -24,10 +24,12 @@ namespace Fitpa.API.Services
     public class TokenService : ITokenService
     {
         private readonly IConfiguration _configuration;
+        private readonly IAdminAccessService _adminAccess;
 
-        public TokenService(IConfiguration configuration)
+        public TokenService(IConfiguration configuration, IAdminAccessService? adminAccess = null)
         {
             _configuration = configuration;
+            _adminAccess = adminAccess ?? new AdminAccessService(configuration);
         }
 
         public string CriarTokenJwt(Usuario usuario)
@@ -44,6 +46,12 @@ namespace Fitpa.API.Services
             if (!string.IsNullOrWhiteSpace(usuario.Email))
             {
                 claims.Add(new Claim(ClaimTypes.Email, usuario.Email));
+            }
+
+            if (_adminAccess.EhAdminEmail(usuario.Email))
+            {
+                claims.Add(new Claim(ClaimTypes.Role, "Admin"));
+                claims.Add(new Claim("is_admin", "true"));
             }
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));

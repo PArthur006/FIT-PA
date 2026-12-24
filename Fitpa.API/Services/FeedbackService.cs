@@ -15,12 +15,10 @@ namespace Fitpa.API.Services
     /*
      * Serviço de Domínio de Feedbacks do Aplicativo
      * Qualquer usuário autenticado pode registrar feedbacks ("Erro", "Melhoria", "Elogio").
-     * A listagem global e a exclusão são restritas exclusivamente ao e-mail administrador.
+     * A listagem global e a exclusão são restritas exclusivamente aos e-mails configurados em Admin:Emails.
      */
     public class FeedbackService : IFeedbackService
     {
-        public const string AdminEmail = "inuteis06@gmail.com";
-
         private static readonly Dictionary<string, string> TiposPermitidos = new(StringComparer.OrdinalIgnoreCase)
         {
             ["Erro"] = "Erro",
@@ -29,10 +27,12 @@ namespace Fitpa.API.Services
         };
 
         private readonly AppDbContext _context;
+        private readonly IAdminAccessService _adminAccess;
 
-        public FeedbackService(AppDbContext context)
+        public FeedbackService(AppDbContext context, IAdminAccessService adminAccess)
         {
             _context = context;
+            _adminAccess = adminAccess;
         }
 
         public async Task<ServiceResult> CriarAsync(int usuarioId, FeedbackCreateDto dto, CancellationToken ct = default)
@@ -152,8 +152,7 @@ namespace Fitpa.API.Services
                 .Select(u => u.Email)
                 .FirstOrDefaultAsync(ct);
 
-            return !string.IsNullOrWhiteSpace(email) &&
-                   string.Equals(email.Trim(), AdminEmail, StringComparison.OrdinalIgnoreCase);
+            return _adminAccess.EhAdminEmail(email);
         }
     }
 }

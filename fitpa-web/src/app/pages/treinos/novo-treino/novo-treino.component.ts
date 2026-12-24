@@ -705,17 +705,39 @@ export class NovoTreinoComponent implements OnInit {
 
   // --- Lógica de Edição de Séries (Dentro do Modal) ---
   adicionarSerie() {
-    if (this.exercicioAtualEdicao) {
-      this.exercicioAtualEdicao.series.push({
-        repeticoes: 10,
-        peso: 0,
-        nota: '',
-        tipoSerie: 'Trabalho',
-        rpe: null,
-        concluida: false,
-      });
-      this.salvarRascunho();
-    }
+    if (!this.exercicioAtualEdicao) return;
+    const series = this.exercicioAtualEdicao.series;
+    const anterior = series.length > 0 ? series[series.length - 1] : null;
+
+    series.push({
+      repeticoes: anterior ? anterior.repeticoes : 10,
+      peso: anterior ? anterior.peso : 0,
+      nota: '',
+      tipoSerie: anterior ? anterior.tipoSerie : 'Trabalho',
+      rpe: null,
+      concluida: false,
+    });
+    this.salvarRascunho();
+  }
+
+  aplicarUltimaCargaNoModal() {
+    if (!this.exercicioAtualEdicao) return;
+    const ultimo = this.obterUltimaExecucao(this.exercicioAtualEdicao.exercicio.id);
+    if (!ultimo || !ultimo.series || ultimo.series.length === 0) return;
+
+    this.exercicioAtualEdicao.series = this.exercicioAtualEdicao.series.map((atual, idx) => {
+      const ref = ultimo.series[idx] ?? ultimo.series[ultimo.series.length - 1];
+      return {
+        ...atual,
+        repeticoes: ref.repeticoes,
+        peso: ref.peso,
+        tipoSerie: (ref.tipoSerie ?? atual.tipoSerie ?? 'Trabalho') as TipoSerie,
+      };
+    });
+
+    this.salvarRascunho();
+    this.exibirToastRascunho('Últimas cargas aplicadas!');
+    this.cdr.detectChanges();
   }
 
   alternarSerieConcluida(serie: SerieUI) {

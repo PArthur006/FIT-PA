@@ -492,15 +492,27 @@
                 <span class="font-semibold text-gray-800 dark:text-gray-200">Último ({{ formatarDataBr(ultimoModal.data) }}):</span>
                 {{ ultimoModal.pesoDestaque }}kg - {{ ultimoModal.repeticoesDestaque }} reps
               </span>
-              <button
-                type="button"
-                (click)="alternarInfoModal()"
-                title="Ver todas as séries do último treino"
-                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-ultra-purple/40 text-[11px] font-bold text-ultra-purple hover:bg-ultra-purple/10 transition shrink-0"
-              >
-                <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full border border-ultra-purple text-[9px]">i</span>
-                {{ infoHistoricoModalAberta ? 'Ocultar' : 'Séries' }}
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                @if (ultimoModal.series.length > 0) {
+                  <button
+                    type="button"
+                    (click)="aplicarUltimaCargaNoModal()"
+                    title="Preencher séries atuais com a última carga registrada"
+                    class="px-2 py-0.5 rounded-full bg-ultra-green/15 border border-ultra-green/40 text-[11px] font-bold text-emerald-700 dark:text-ultra-green hover:bg-ultra-green hover:text-black transition"
+                  >
+                    Aplicar
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="alternarInfoModal()"
+                  title="Ver todas as séries do último treino"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-ultra-purple/40 text-[11px] font-bold text-ultra-purple hover:bg-ultra-purple/10 transition"
+                >
+                  <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full border border-ultra-purple text-[9px]">i</span>
+                  {{ infoHistoricoModalAberta ? 'Ocultar' : 'Séries' }}
+                </button>
+              </div>
             </div>
 
             @if (infoHistoricoModalAberta && ultimoModal.series.length > 0) {

@@ -1,14 +1,30 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { BehaviorSubject, catchError, filter, finalize, retry, switchMap, take, throwError, timeout, timer } from 'rxjs';
+import {
+  BehaviorSubject,
+  catchError,
+  filter,
+  finalize,
+  retry,
+  switchMap,
+  take,
+  throwError,
+  timeout,
+  timer,
+} from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { NetworkErrorService } from '../services/network-error.service';
 
 const COLD_START_TIMEOUT_MS = 70_000;
 
+type RefreshState =
+  | { status: 'pending' }
+  | { status: 'ok'; token: string }
+  | { status: 'failed'; error: unknown };
+
 let renovacaoEmAndamento = false;
-const tokenRenovado$ = new BehaviorSubject<string | null>(null);
+const refreshState$ = new BehaviorSubject<RefreshState>({ status: 'pending' });
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
@@ -16,13 +32,15 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const token = authService.obterToken();
 
-  const isAuthEndpoint =
+  const isPublicAuthEndpoint =
     req.url.includes('/Auth/login') ||
     req.url.includes('/Auth/refresh') ||
     req.url.includes('/Auth/registrar');
 
+  const isLogoutEndpoint = req.url.includes('/Auth/logout');
+
   const authReq =
-    token && !isAuthEndpoint
+    token && !isPublicAuthEndpoint
       ? req.clone({
           setHeaders: {
             Authorization: `Bearer ${token}`,
@@ -60,12 +78,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             (typeof error.error === 'object' && error.error?.mensagem) ||
             'Muitas requisições em sequência. Aguarde um minuto e tente novamente.';
           networkErrorService.notificarErro(msgRateLimit);
-        } else if (error.status === 401 && !isAuthEndpoint) {
+        } else if (error.status === 401 && !isPublicAuthEndpoint && !isLogoutEndpoint) {
           const refreshToken = authService.obterRefreshToken();
           if (refreshToken) {
             if (!renovacaoEmAndamento) {
               renovacaoEmAndamento = true;
-              tokenRenovado$.next(null);
+              refreshState$.next({ status: 'pending' });
 
               return authService.renovarToken(refreshToken).pipe(
                 switchMap((res) => {
@@ -73,7 +91,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                   if (res.refreshToken) {
                     authService.salvarRefreshToken(res.refreshToken);
                   }
-                  tokenRenovado$.next(res.token);
+                  refreshState$.next({ status: 'ok', token: res.token });
                   return next(
                     req.clone({
                       setHeaders: { Authorization: `Bearer ${res.token}` },
@@ -81,7 +99,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                   );
                 }),
                 catchError((refreshErr) => {
-                  authService.sair();
+                  // Libera imediatamente todas as requisições paralelas aguardando o refresh (evita deadlock)
+                  refreshState$.next({ status: 'failed', error: refreshErr });
+                  authService.sair(false);
                   router.navigate(['/login']);
                   return throwError(() => refreshErr);
                 }),
@@ -91,20 +111,23 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
               );
             }
 
-            return tokenRenovado$.pipe(
-              filter((novoToken): novoToken is string => novoToken !== null),
+            return refreshState$.pipe(
+              filter((state) => state.status !== 'pending'),
               take(1),
-              switchMap((novoToken) =>
-                next(
+              switchMap((state) => {
+                if (state.status === 'failed') {
+                  return throwError(() => state.error);
+                }
+                return next(
                   req.clone({
-                    setHeaders: { Authorization: `Bearer ${novoToken}` },
+                    setHeaders: { Authorization: `Bearer ${state.token}` },
                   })
-                )
-              )
+                );
+              })
             );
           }
 
-          authService.sair();
+          authService.sair(false);
           router.navigate(['/login']);
         }
       } else {

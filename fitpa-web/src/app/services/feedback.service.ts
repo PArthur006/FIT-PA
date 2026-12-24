@@ -3,8 +3,6 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 
-export const ADMIN_FEEDBACK_EMAIL = 'inuteis06@gmail.com';
-
 export type TipoFeedback = 'Erro' | 'Melhoria' | 'Elogio';
 
 export interface FeedbackCreateDto {
@@ -35,11 +33,6 @@ export class FeedbackService {
   readonly feedbackEnviado$ = new Subject<FeedbackItem>();
 
   constructor(private http: HttpClient) {}
-
-  ehAdmin(email: string | null | undefined): boolean {
-    if (!email) return false;
-    return email.trim().toLowerCase() === ADMIN_FEEDBACK_EMAIL;
-  }
 
   abrirModalRapido(rotaOrigem?: string): void {
     this.rotaOrigemModal.set(rotaOrigem ?? null);

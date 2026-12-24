@@ -2,6 +2,8 @@ using Fitpa.API.Data;
 using Fitpa.API.Models;
 using Fitpa.API.Models.DTOs;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
+using System.Text.Json;
 // [MFA STANDBY] using OtpNet;
 
 namespace Fitpa.API.Services
@@ -11,6 +13,7 @@ namespace Fitpa.API.Services
         Task<ServiceResult> RegistrarAsync(RegistroDto request, CancellationToken ct = default);
         Task<ServiceResult> LoginAsync(LoginDto request, string? dispositivo = null, CancellationToken ct = default);
         Task<ServiceResult> RenovarTokenAsync(RefreshTokenRequestDto request, string? dispositivo = null, CancellationToken ct = default);
+        Task<ServiceResult> LogoutAsync(int usuarioId, LogoutRequestDto request, CancellationToken ct = default);
         Task<List<SessaoAtivaDto>> ListarSessoesAtivasAsync(int usuarioId, CancellationToken ct = default);
         Task<ServiceResult> RevogarSessaoAsync(int usuarioId, int sessaoId, CancellationToken ct = default);
         Task<ServiceResult> RevogarTodasSessoesAsync(int usuarioId, CancellationToken ct = default);
@@ -19,6 +22,8 @@ namespace Fitpa.API.Services
         Task<ServiceResult> AtualizarPerfilAsync(int usuarioId, AtualizarPerfilDto request, CancellationToken ct = default);
         Task<ServiceResult> EsqueciSenhaAsync(EsqueciSenhaDto request, CancellationToken ct = default);
         Task<ServiceResult> RedefinirSenhaAsync(RedefinirSenhaDto request, CancellationToken ct = default);
+        Task<byte[]?> ExportarDadosLgpdAsync(int usuarioId, CancellationToken ct = default);
+        Task<ServiceResult> ExcluirContaAsync(int usuarioId, ExcluirContaDto request, CancellationToken ct = default);
     }
 
     /*
@@ -29,11 +34,22 @@ namespace Fitpa.API.Services
     {
         private readonly AppDbContext _context;
         private readonly ITokenService _tokenService;
+        private readonly IAdminAccessService? _adminAccess;
+        private readonly IEmailService? _emailService;
+        private readonly IHostEnvironment? _env;
 
-        public AuthService(AppDbContext context, ITokenService tokenService)
+        public AuthService(
+            AppDbContext context,
+            ITokenService tokenService,
+            IAdminAccessService? adminAccess = null,
+            IEmailService? emailService = null,
+            IHostEnvironment? env = null)
         {
             _context = context;
             _tokenService = tokenService;
+            _adminAccess = adminAccess;
+            _emailService = emailService;
+            _env = env;
         }
 
         public async Task<ServiceResult> RegistrarAsync(RegistroDto request, CancellationToken ct = default)
@@ -165,6 +181,25 @@ namespace Fitpa.API.Services
             }
         }
 
+        public async Task<ServiceResult> LogoutAsync(int usuarioId, LogoutRequestDto request, CancellationToken ct = default)
+        {
+            var raw = request.RefreshToken?.Trim();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                var hash = _tokenService.ComputarHashRefreshToken(raw);
+                var sessao = await _context.RefreshTokens
+                    .FirstOrDefaultAsync(rt => rt.TokenHash == hash && rt.UsuarioId == usuarioId && rt.RevogadoEmUtc == null, ct);
+
+                if (sessao != null)
+                {
+                    sessao.RevogadoEmUtc = DateTime.UtcNow;
+                    await _context.SaveChangesAsync(ct);
+                }
+            }
+
+            return new ServiceResult(StatusCodes.Status200OK, new MensagemResponseDto { Mensagem = "Logout realizado com sucesso." });
+        }
+
         public async Task<List<SessaoAtivaDto>> ListarSessoesAtivasAsync(int usuarioId, CancellationToken ct = default)
         {
             var agora = DateTime.UtcNow;
@@ -229,6 +264,7 @@ namespace Fitpa.API.Services
                 Nome = string.IsNullOrWhiteSpace(usuario.Nome) ? usuario.Username : usuario.Nome,
                 Email = usuario.Email,
                 IsMfaEnabled = usuario.IsMfaEnabled,
+                IsAdmin = _adminAccess?.EhAdminEmail(usuario.Email) ?? false,
                 TemaPreferido = NormalizarTema(usuario.TemaPreferido)
             });
         }
@@ -307,11 +343,237 @@ namespace Fitpa.API.Services
             usuario.ResetSenhaExpiracao = DateTime.UtcNow.AddMinutes(15);
             await _context.SaveChangesAsync(ct);
 
-            return new ServiceResult(StatusCodes.Status200OK, new
+            var mensagemPadrao = "Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.";
+
+            // 1. Prioridade: envio real via Resend (sem nunca expor o token na resposta HTTP)
+            if (_emailService != null && _emailService.EstaConfigurado && !string.IsNullOrWhiteSpace(usuario.Email))
             {
-                mensagem = "Link de recuperação gerado com sucesso.",
-                token = usuario.ResetSenhaToken
+                var nome = string.IsNullOrWhiteSpace(usuario.Nome) ? usuario.Username : usuario.Nome;
+                await _emailService.EnviarRecuperacaoSenhaAsync(usuario.Email, nome, usuario.ResetSenhaToken, ct);
+                return new ServiceResult(StatusCodes.Status200OK, new MensagemResponseDto { Mensagem = mensagemPadrao });
+            }
+
+            // 2. Fallback seguro: simulação local permitida APENAS em ambiente Development
+            if (_env != null && _env.IsDevelopment())
+            {
+                return new ServiceResult(StatusCodes.Status200OK, new
+                {
+                    mensagem = "Link de recuperação gerado (modo desenvolvimento).",
+                    token = usuario.ResetSenhaToken
+                });
+            }
+
+            // 3. Produção sem provedor de e-mail configurado: nunca vaza o token no corpo JSON
+            return new ServiceResult(StatusCodes.Status200OK, new MensagemResponseDto { Mensagem = mensagemPadrao });
+        }
+
+        public async Task<byte[]?> ExportarDadosLgpdAsync(int usuarioId, CancellationToken ct = default)
+        {
+            var usuario = await _context.Usuarios
+                .AsNoTracking()
+                .Where(u => u.Id == usuarioId)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.Username,
+                    u.Nome,
+                    u.Email,
+                    u.TemaPreferido
+                })
+                .FirstOrDefaultAsync(ct);
+
+            if (usuario == null)
+                return null;
+
+            var pesagens = await _context.Pesagens
+                .AsNoTracking()
+                .Where(p => p.UsuarioId == usuarioId)
+                .OrderByDescending(p => p.Data)
+                .Select(p => new { p.Id, Data = p.Data.ToString("yyyy-MM-dd"), p.Peso })
+                .ToListAsync(ct);
+
+            var medidas = await _context.MedidasCorporais
+                .AsNoTracking()
+                .Where(m => m.UsuarioId == usuarioId)
+                .OrderByDescending(m => m.Data)
+                .Select(m => new
+                {
+                    m.Id,
+                    Data = m.Data.ToString("yyyy-MM-dd"),
+                    m.AlturaCm,
+                    m.CinturaCm,
+                    m.AbdomenCm,
+                    m.ToraxCm,
+                    m.BracoDireitoCm,
+                    m.BracoEsquerdoCm,
+                    m.CoxaDireitaCm,
+                    m.CoxaEsquerdaCm
+                })
+                .ToListAsync(ct);
+
+            var exerciciosCustomizados = await _context.Exercicios
+                .AsNoTracking()
+                .Where(e => e.UsuarioId == usuarioId)
+                .OrderBy(e => e.Nome)
+                .Select(e => new { e.Id, e.Nome, e.GrupoMuscular, e.Tipo, e.ProgressaoInversa, e.Tags })
+                .ToListAsync(ct);
+
+            var rotinas = await _context.Rotinas
+                .AsNoTracking()
+                .Where(r => r.UsuarioId == usuarioId)
+                .OrderBy(r => r.Nome)
+                .Select(r => new
+                {
+                    r.Id,
+                    r.Nome,
+                    r.DiaDaSemana,
+                    Exercicios = _context.RotinasExercicios
+                        .Where(re => re.RotinaId == r.Id)
+                        .OrderBy(re => re.Ordem)
+                        .Select(re => new
+                        {
+                            re.ExercicioId,
+                            NomeExercicio = re.Exercicio.Nome,
+                            re.Ordem,
+                            re.Series,
+                            re.DuracaoMinutos,
+                            re.DistanciaKm,
+                            re.Nivel
+                        })
+                        .ToList()
+                })
+                .ToListAsync(ct);
+
+            var treinos = await _context.Treinos
+                .AsNoTracking()
+                .Where(t => t.UsuarioId == usuarioId)
+                .OrderByDescending(t => t.Data)
+                .Select(t => new
+                {
+                    t.Id,
+                    Data = t.Data.Date.ToString("yyyy-MM-dd"),
+                    Exercicios = t.ExerciciosPraticados
+                        .OrderBy(te => te.Ordem)
+                        .Select(te => new
+                        {
+                            te.ExercicioId,
+                            NomeExercicio = te.Exercicio.Nome,
+                            GrupoMuscular = te.Exercicio.GrupoMuscular,
+                            Tipo = te.Exercicio.Tipo,
+                            te.Ordem,
+                            te.DuracaoMinutos,
+                            te.DistanciaKm,
+                            te.Nivel,
+                            Series = te.Series
+                                .OrderBy(s => s.Id)
+                                .Select(s => new
+                                {
+                                    s.Repeticoes,
+                                    s.Peso,
+                                    s.TipoSerie,
+                                    s.Rpe,
+                                    s.Nota,
+                                    s.Concluida
+                                })
+                                .ToList()
+                        })
+                        .ToList()
+                })
+                .ToListAsync(ct);
+
+            var feedbacks = await _context.Feedbacks
+                .AsNoTracking()
+                .Where(f => f.UsuarioId == usuarioId)
+                .OrderByDescending(f => f.CriadoEmUtc)
+                .Select(f => new { f.Id, f.Tipo, f.Mensagem, f.RotaOrigem, f.CriadoEmUtc })
+                .ToListAsync(ct);
+
+            var payload = new
+            {
+                ExportadoEmUtc = DateTime.UtcNow,
+                Plataforma = "FIT-PA",
+                Finalidade = "Portabilidade de dados pessoais (LGPD)",
+                Usuario = usuario,
+                Resumo = new
+                {
+                    TotalTreinos = treinos.Count,
+                    TotalRotinas = rotinas.Count,
+                    TotalPesagens = pesagens.Count,
+                    TotalMedidasCorporais = medidas.Count,
+                    TotalExerciciosCustomizados = exerciciosCustomizados.Count,
+                    TotalFeedbacks = feedbacks.Count
+                },
+                Pesagens = pesagens,
+                MedidasCorporais = medidas,
+                ExerciciosCustomizados = exerciciosCustomizados,
+                Rotinas = rotinas,
+                Treinos = treinos,
+                Feedbacks = feedbacks
+            };
+
+            var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
             });
+
+            return Encoding.UTF8.GetBytes(json);
+        }
+
+        public async Task<ServiceResult> ExcluirContaAsync(int usuarioId, ExcluirContaDto request, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(request.SenhaAtual))
+                return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto { Mensagem = "Informe sua senha atual para confirmar a exclusão." });
+
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Id == usuarioId, ct);
+            if (usuario == null)
+                return new ServiceResult(StatusCodes.Status404NotFound, new MensagemResponseDto { Mensagem = "Usuário não encontrado." });
+
+            if (!BCrypt.Net.BCrypt.Verify(request.SenhaAtual, usuario.PasswordHash))
+                return new ServiceResult(StatusCodes.Status401Unauthorized, new MensagemResponseDto { Mensagem = "Senha atual incorreta." });
+
+            Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction = null;
+            if (_context.Database.IsRelational())
+                transaction = await _context.Database.BeginTransactionAsync(ct);
+
+            try
+            {
+                var rotinasUsuario = await _context.Rotinas
+                    .Where(r => r.UsuarioId == usuarioId)
+                    .ToListAsync(ct);
+
+                if (rotinasUsuario.Count > 0)
+                {
+                    var rotinaIds = rotinasUsuario.Select(r => r.Id).ToList();
+                    var vinculos = await _context.RotinasExercicios
+                        .Where(re => rotinaIds.Contains(re.RotinaId))
+                        .ToListAsync(ct);
+                    _context.RotinasExercicios.RemoveRange(vinculos);
+                    _context.Rotinas.RemoveRange(rotinasUsuario);
+                }
+
+                _context.Usuarios.Remove(usuario);
+                await _context.SaveChangesAsync(ct);
+
+                if (transaction != null)
+                    await transaction.CommitAsync(ct);
+
+                return new ServiceResult(StatusCodes.Status200OK, new MensagemResponseDto
+                {
+                    Mensagem = "Conta e todos os dados associados foram excluídos permanentemente."
+                });
+            }
+            catch
+            {
+                if (transaction != null)
+                    await transaction.RollbackAsync(ct);
+                throw;
+            }
+            finally
+            {
+                if (transaction != null)
+                    await transaction.DisposeAsync();
+            }
         }
 
         public async Task<ServiceResult> RedefinirSenhaAsync(RedefinirSenhaDto request, CancellationToken ct = default)

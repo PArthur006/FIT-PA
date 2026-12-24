@@ -46,6 +46,16 @@ namespace Fitpa.API.Controllers
 
         [Authorize]
         [EnableRateLimiting("AuthenticatedUserLimit")]
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout([FromBody] LogoutRequestDto request, CancellationToken ct)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var result = await _authService.LogoutAsync(usuarioId, request ?? new LogoutRequestDto(), ct);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+
+        [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
         [HttpGet("sessoes")]
         public async Task<ActionResult<List<SessaoAtivaDto>>> ListarSessoes(CancellationToken ct)
         {
@@ -117,6 +127,30 @@ namespace Fitpa.API.Controllers
         public async Task<IActionResult> RedefinirSenha([FromBody] RedefinirSenhaDto request, CancellationToken ct)
         {
             var result = await _authService.RedefinirSenhaAsync(request, ct);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+
+        [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
+        [HttpGet("exportar-dados")]
+        public async Task<IActionResult> ExportarDadosLgpd(CancellationToken ct)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var bytes = await _authService.ExportarDadosLgpdAsync(usuarioId, ct);
+            if (bytes == null)
+                return NotFound(new MensagemResponseDto { Mensagem = "Usuário não encontrado." });
+
+            var nomeArquivo = $"fitpa-backup-{DateTime.UtcNow:yyyy-MM-dd}.json";
+            return File(bytes, "application/json; charset=utf-8", nomeArquivo);
+        }
+
+        [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
+        [HttpDelete("conta")]
+        public async Task<IActionResult> ExcluirConta([FromBody] ExcluirContaDto request, CancellationToken ct)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var result = await _authService.ExcluirContaAsync(usuarioId, request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
 

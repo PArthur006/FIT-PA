@@ -3,6 +3,7 @@ using Fitpa.API.Models.DTOs;
 using Fitpa.API.Services;
 using Fitpa.API.Tests.Helpers;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace Fitpa.API.Tests;
@@ -20,7 +21,7 @@ public class FeedbackServiceTests
                 Id = 1,
                 Username = "arthur",
                 Nome = "Arthur",
-                Email = "inuteis06@gmail.com",
+                Email = "admin@fitpa.dev",
                 PasswordHash = "hash"
             },
             new Usuario
@@ -28,12 +29,19 @@ public class FeedbackServiceTests
                 Id = 2,
                 Username = "visitante",
                 Nome = "Visitante",
-                Email = "outro@gmail.com",
+                Email = "outro@fitpa.dev",
                 PasswordHash = "hash"
             });
         await db.SaveChangesAsync();
 
-        var service = new FeedbackService(db);
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Admin:Emails"] = "admin@fitpa.dev"
+            })
+            .Build();
+        var adminAccess = new AdminAccessService(config);
+        var service = new FeedbackService(db, adminAccess);
 
         // Usuário comum (Id = 2) envia feedback durante o treino
         var criadoRes = await service.CriarAsync(2, new FeedbackCreateDto

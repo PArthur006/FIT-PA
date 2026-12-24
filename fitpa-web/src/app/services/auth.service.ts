@@ -31,6 +31,7 @@ export interface TokenClaimsUsuario {
   nome: string;
   username: string;
   email: string | null;
+  isAdmin: boolean;
 }
 
 export interface RegistroPayload {
@@ -45,6 +46,7 @@ export interface PerfilUsuario {
   nome?: string;
   email?: string | null;
   isMfaEnabled: boolean;
+  isAdmin?: boolean;
   temaPreferido?: 'dark' | 'light' | 'system';
 }
 
@@ -120,13 +122,26 @@ export class AuthService {
 
   /*
    * Sessão
-   * Remove os tokens do localStorage ao sair.
+   * Revoga o refresh token no back-end (best-effort) e remove os tokens do localStorage ao sair.
    */
-  sair() {
-    if (this.isBrowser) {
-      localStorage.removeItem('jwt_token');
-      localStorage.removeItem('refresh_token');
+  sair(notificarServidor: boolean = true) {
+    if (!this.isBrowser) return;
+
+    const refreshToken = this.obterRefreshToken();
+    const accessToken = this.obterToken();
+
+    if (notificarServidor && refreshToken && accessToken) {
+      this.http
+        .post(
+          `${this.apiUrl}/logout`,
+          { refreshToken },
+          { headers: { Authorization: `Bearer ${accessToken}` } }
+        )
+        .subscribe({ error: () => {} });
     }
+
+    localStorage.removeItem('jwt_token');
+    localStorage.removeItem('refresh_token');
   }
 
   /*
@@ -183,8 +198,15 @@ export class AuthService {
       claims['email'] ?? claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] ?? null;
     const email = typeof emailRaw === 'string' ? emailRaw : null;
     const username = String(claims['username'] ?? nome);
+    const roleRaw =
+      claims['role'] ?? claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+    const isAdmin =
+      claims['is_admin'] === 'true' ||
+      claims['is_admin'] === true ||
+      roleRaw === 'Admin' ||
+      (Array.isArray(roleRaw) && roleRaw.includes('Admin'));
 
-    return { id, nome, username, email };
+    return { id, nome, username, email, isAdmin };
   }
 
   private decodificarPayloadJwt(token: string): Record<string, unknown> | null {
@@ -299,5 +321,21 @@ export class AuthService {
 
   revogarTodasSessoes(): Observable<{ mensagem: string }> {
     return this.http.post<{ mensagem: string }>(`${this.apiUrl}/sessoes/revogar-todas`, {});
+  }
+
+  /*
+   * LGPD — Portabilidade (Backup Completo JSON)
+   */
+  exportarDadosLgpd(): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/exportar-dados`, { responseType: 'blob' });
+  }
+
+  /*
+   * LGPD — Exclusão Permanente da Conta (requer senha atual)
+   */
+  excluirConta(senhaAtual: string): Observable<{ mensagem: string }> {
+    return this.http.delete<{ mensagem: string }>(`${this.apiUrl}/conta`, {
+      body: { senhaAtual },
+    });
   }
 }

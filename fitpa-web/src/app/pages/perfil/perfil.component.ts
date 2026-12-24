@@ -49,7 +49,13 @@ export class PerfilComponent implements OnInit, OnDestroy {
   mensagemFeedback: string = '';
   enviandoFeedback: boolean = false;
 
-  // Painel Admin de Feedbacks (exclusivo inuteis06@gmail.com)
+  // Painel Admin de Feedbacks (controlado por flag isAdmin do back-end)
+  readonly filtrosFeedbackAdmin: readonly ('Todos' | TipoFeedback)[] = [
+    'Todos',
+    'Erro',
+    'Melhoria',
+    'Elogio',
+  ];
   feedbacksAdmin: FeedbackItem[] = [];
   carregandoFeedbacksAdmin: boolean = false;
   filtroTipoFeedbackAdmin: 'Todos' | TipoFeedback = 'Todos';
@@ -57,6 +63,13 @@ export class PerfilComponent implements OnInit, OnDestroy {
   private undoFeedbackTimeout: ReturnType<typeof setTimeout> | null = null;
   private feedbackCriadoSub: Subscription | null = null;
   private feedbacksAdminCarregados = false;
+
+  // Privacidade & LGPD (Backup JSON + Exclusão de Conta)
+  exportandoBackup: boolean = false;
+  isModalExcluirContaAberto: boolean = false;
+  senhaExclusaoConta: string = '';
+  excluindoConta: boolean = false;
+  erroExclusaoConta: string = '';
 
   // Feedback
   mensagemSucesso: string = '';
@@ -82,6 +95,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
           nome: dadosToken.nome,
           email: dadosToken.email,
           isMfaEnabled: false,
+          isAdmin: dadosToken.isAdmin,
         };
       }
       this.carregarPerfil();
@@ -106,7 +120,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
   }
 
   get isAdminFeedback(): boolean {
-    return this.feedbackService.ehAdmin(this.perfil?.email);
+    return Boolean(this.perfil?.isAdmin);
   }
 
   get feedbacksAdminFiltrados(): FeedbackItem[] {
@@ -237,6 +251,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
               nome: dadosAtualizados.nome,
               email: dadosAtualizados.email,
               isMfaEnabled: this.perfil?.isMfaEnabled ?? false,
+              isAdmin: dadosAtualizados.isAdmin,
             };
           }
         }
@@ -459,6 +474,88 @@ export class PerfilComponent implements OnInit, OnDestroy {
         console.error('Erro ao excluir feedback no servidor:', err);
         this.feedbacksAdmin = [pendente.item, ...this.feedbacksAdmin];
         this.mensagemErro = 'Não foi possível excluir o feedback no servidor.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  // --- LGPD: Exportação Completa (JSON) & Exclusão de Conta ---
+  exportarBackupJson() {
+    if (!isPlatformBrowser(this.platformId) || this.exportandoBackup) return;
+
+    this.exportandoBackup = true;
+    this.mensagemErro = '';
+    this.mensagemSucesso = '';
+    this.cdr.detectChanges();
+
+    this.authService.exportarDadosLgpd().subscribe({
+      next: (blob) => {
+        const agora = new Date();
+        const dataLocal = new Date(agora.getTime() - agora.getTimezoneOffset() * 60_000)
+          .toISOString()
+          .slice(0, 10);
+
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `fitpa-backup-${dataLocal}.json`;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => window.URL.revokeObjectURL(url), 10_000);
+
+        this.exportandoBackup = false;
+        this.mensagemSucesso = 'Backup completo (JSON) baixado com sucesso!';
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao exportar backup LGPD:', err);
+        this.exportandoBackup = false;
+        this.mensagemErro = 'Não foi possível gerar o backup completo dos seus dados.';
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  abrirModalExcluirConta() {
+    this.senhaExclusaoConta = '';
+    this.erroExclusaoConta = '';
+    this.isModalExcluirContaAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharModalExcluirConta() {
+    if (this.excluindoConta) return;
+    this.isModalExcluirContaAberto = false;
+    this.senhaExclusaoConta = '';
+    this.erroExclusaoConta = '';
+    this.cdr.detectChanges();
+  }
+
+  confirmarExclusaoConta() {
+    const senha = this.senhaExclusaoConta.trim();
+    if (!senha || this.excluindoConta) {
+      this.erroExclusaoConta = 'Informe sua senha atual para confirmar.';
+      return;
+    }
+
+    this.excluindoConta = true;
+    this.erroExclusaoConta = '';
+    this.cdr.detectChanges();
+
+    this.authService.excluirConta(senha).subscribe({
+      next: () => {
+        this.excluindoConta = false;
+        this.isModalExcluirContaAberto = false;
+        this.authService.sair(false);
+        this.router.navigate(['/login']);
+      },
+      error: (err) => {
+        console.error('Erro ao excluir conta:', err);
+        this.excluindoConta = false;
+        this.erroExclusaoConta =
+          err?.error?.mensagem || 'Não foi possível excluir a conta. Verifique sua senha.';
         this.cdr.detectChanges();
       },
     });

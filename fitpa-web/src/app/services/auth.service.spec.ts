@@ -41,6 +41,7 @@ describe('AuthService', () => {
       nome: 'Arthur',
       username: 'arthur',
       email: 'arthur@fitpa.dev',
+      isAdmin: false,
     });
   });
 
