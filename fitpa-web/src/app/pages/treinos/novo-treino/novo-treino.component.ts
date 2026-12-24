@@ -1,6 +1,7 @@
 import {
   Component,
   OnInit,
+  OnDestroy,
   PLATFORM_ID,
   Inject,
   ChangeDetectorRef,
@@ -70,13 +71,27 @@ interface ExercicioTreinoUI {
   ],
   templateUrl: './novo-treino.component.html',
 })
-export class NovoTreinoComponent implements OnInit {
+export class NovoTreinoComponent implements OnInit, OnDestroy {
   @ViewChild(RestTimerComponent) restTimer?: RestTimerComponent;
+
+  private readonly MAX_INATIVIDADE_MIN = 45;
+  private readonly MAX_SESSAO_AUTO_MIN = 180;
 
   private toastTimeout: ReturnType<typeof setTimeout> | null = null;
   private undoTimeout: ReturnType<typeof setTimeout> | null = null;
+  private sessaoTickInterval: ReturnType<typeof setInterval> | null = null;
   toastRascunho: string = '';
   exercicioRemovidoUndo: { item: ExercicioTreinoUI; index: number } | null = null;
+
+  // Rastreamento de Duração Total vs Descanso (com proteção contra treino esquecido aberto)
+  inicioSessaoUtc: string | null = null;
+  ultimaInteracaoUtc: string | null = null;
+  tempoDescansoSegundos: number = 0;
+  duracaoManualMinutos: number | null = null;
+  sessaoEsquecidaAberta: boolean = false;
+  editandoDuracaoSessao: boolean = false;
+  duracaoSalvaSegundos: number | null = null;
+  descansoSalvoSegundos: number | null = null;
 
   catalogoCompleto: Exercicio[] = [];
   gruposMusculares: string[] = [];
@@ -196,6 +211,7 @@ export class NovoTreinoComponent implements OnInit {
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
+      this.iniciarTickSessao();
       this.carregarMetricas();
       this.carregarUltimasExecucoes();
 
@@ -250,6 +266,149 @@ export class NovoTreinoComponent implements OnInit {
     }
   }
 
+  ngOnDestroy() {
+    if (this.sessaoTickInterval) {
+      clearInterval(this.sessaoTickInterval);
+      this.sessaoTickInterval = null;
+    }
+    if (this.toastTimeout) {
+      clearTimeout(this.toastTimeout);
+    }
+    if (this.undoTimeout) {
+      clearTimeout(this.undoTimeout);
+    }
+  }
+
+  private iniciarTickSessao(): void {
+    if (this.sessaoTickInterval) clearInterval(this.sessaoTickInterval);
+    this.sessaoTickInterval = setInterval(() => {
+      if (!this.emModoSomenteLeitura && this.exerciciosExecutados.length > 0 && this.inicioSessaoUtc) {
+        this.avaliarSessaoEsquecidaAberta();
+        this.cdr.detectChanges();
+      }
+    }, 15_000);
+  }
+
+  private registrarAtividadeSessao(): void {
+    if (this.emModoSomenteLeitura || this.exerciciosExecutados.length === 0) return;
+
+    const agoraIso = new Date().toISOString();
+    if (!this.inicioSessaoUtc) {
+      this.inicioSessaoUtc = agoraIso;
+      this.ultimaInteracaoUtc = agoraIso;
+      this.sessaoEsquecidaAberta = false;
+      return;
+    }
+
+    this.avaliarSessaoEsquecidaAberta();
+    if (!this.sessaoEsquecidaAberta) {
+      this.ultimaInteracaoUtc = agoraIso;
+    }
+  }
+
+  private avaliarSessaoEsquecidaAberta(): void {
+    if (!this.inicioSessaoUtc || this.duracaoManualMinutos !== null) return;
+
+    const inicioMs = Date.parse(this.inicioSessaoUtc);
+    const ultimaMs = this.ultimaInteracaoUtc ? Date.parse(this.ultimaInteracaoUtc) : inicioMs;
+    if (isNaN(inicioMs) || isNaN(ultimaMs)) return;
+
+    const agoraMs = Date.now();
+    const minutosDesdeInicio = (agoraMs - inicioMs) / 60_000;
+    const minutosInativo = (agoraMs - ultimaMs) / 60_000;
+
+    if (minutosInativo >= this.MAX_INATIVIDADE_MIN || minutosDesdeInicio >= this.MAX_SESSAO_AUTO_MIN) {
+      const minutosAtivosEstimados = Math.max(
+        1,
+        Math.min(this.MAX_SESSAO_AUTO_MIN, Math.round((ultimaMs - inicioMs) / 60_000))
+      );
+      this.sessaoEsquecidaAberta = true;
+      this.duracaoManualMinutos = minutosAtivosEstimados;
+    }
+  }
+
+  get duracaoTotalAtualSegundos(): number {
+    if (this.emModoSomenteLeitura) {
+      return this.duracaoSalvaSegundos ?? 0;
+    }
+    if (this.duracaoManualMinutos !== null) {
+      return Math.max(0, Math.min(300, Math.round(Number(this.duracaoManualMinutos) || 0))) * 60;
+    }
+    if (!this.inicioSessaoUtc) return 0;
+    const inicioMs = Date.parse(this.inicioSessaoUtc);
+    if (isNaN(inicioMs)) return 0;
+    const seg = Math.max(0, Math.floor((Date.now() - inicioMs) / 1000));
+    return Math.min(this.MAX_SESSAO_AUTO_MIN * 60, seg);
+  }
+
+  get tempoDescansoExibidoSegundos(): number {
+    const descanso = this.emModoSomenteLeitura
+      ? (this.descansoSalvoSegundos ?? 0)
+      : this.tempoDescansoSegundos;
+    const total = this.duracaoTotalAtualSegundos;
+    return total > 0 ? Math.min(descanso, total) : descanso;
+  }
+
+  get tempoAtivoExibidoSegundos(): number {
+    return Math.max(0, this.duracaoTotalAtualSegundos - this.tempoDescansoExibidoSegundos);
+  }
+
+  formatarDuracaoMinutos(segundos: number): string {
+    const totalMin = Math.max(0, Math.round(segundos / 60));
+    if (totalMin < 60) return `${totalMin} min`;
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+
+  aoRegistrarDescanso(segundos: number): void {
+    if (this.emModoSomenteLeitura || segundos <= 0) return;
+    this.tempoDescansoSegundos = Math.min(10800, this.tempoDescansoSegundos + segundos);
+    this.registrarAtividadeSessao();
+    this.salvarRascunho();
+    this.cdr.detectChanges();
+  }
+
+  reiniciarCronometroSessao(): void {
+    const agoraIso = new Date().toISOString();
+    this.inicioSessaoUtc = agoraIso;
+    this.ultimaInteracaoUtc = agoraIso;
+    this.tempoDescansoSegundos = 0;
+    this.duracaoManualMinutos = null;
+    this.sessaoEsquecidaAberta = false;
+    this.editandoDuracaoSessao = false;
+    this.salvarRascunho();
+    this.exibirToastRascunho('Tempo da sessão reiniciado!');
+    this.cdr.detectChanges();
+  }
+
+  alternarEdicaoDuracaoSessao(): void {
+    this.editandoDuracaoSessao = !this.editandoDuracaoSessao;
+    if (this.editandoDuracaoSessao && this.duracaoManualMinutos === null) {
+      this.duracaoManualMinutos = Math.max(1, Math.round(this.duracaoTotalAtualSegundos / 60));
+    }
+    this.cdr.detectChanges();
+  }
+
+  salvarDuracaoManual(): void {
+    if (this.duracaoManualMinutos !== null) {
+      this.duracaoManualMinutos = Math.max(1, Math.min(300, Math.round(Number(this.duracaoManualMinutos) || 1)));
+    }
+    this.editandoDuracaoSessao = false;
+    this.sessaoEsquecidaAberta = false;
+    this.salvarRascunho();
+    this.cdr.detectChanges();
+  }
+
+  private resetarTemposSessao(): void {
+    this.inicioSessaoUtc = null;
+    this.ultimaInteracaoUtc = null;
+    this.tempoDescansoSegundos = 0;
+    this.duracaoManualMinutos = null;
+    this.sessaoEsquecidaAberta = false;
+    this.editandoDuracaoSessao = false;
+  }
+
   // --- Salvamento Automático Local (Rascunho PWA) ---
   @HostListener('window:visibilitychange')
   aoMudarVisibilidadePagina() {
@@ -266,12 +425,18 @@ export class NovoTreinoComponent implements OnInit {
   salvarRascunho(): void {
     if (this.emModoSomenteLeitura) return;
 
+    this.registrarAtividadeSessao();
+
     this.draftService.salvar<ExercicioTreinoUI>({
       dataTreino: this.dataTreino,
       rotinaOrigemNome: this.rotinaOrigemNome,
       exerciciosExecutados: this.exerciciosExecutados,
       treinoIdAtual: this.treinoIdAtual,
       modoEdicaoTreino: this.modoEdicaoTreino,
+      inicioSessaoUtc: this.inicioSessaoUtc,
+      ultimaInteracaoUtc: this.ultimaInteracaoUtc,
+      tempoDescansoSegundos: this.tempoDescansoSegundos,
+      duracaoManualMinutos: this.duracaoManualMinutos,
     });
   }
 
@@ -290,6 +455,11 @@ export class NovoTreinoComponent implements OnInit {
     this.treinoIdAtual = dados.treinoIdAtual ?? null;
     this.modoEdicaoTreino = Boolean(dados.modoEdicaoTreino);
     this.treinoConcluido = Boolean(dados.modoEdicaoTreino);
+    this.inicioSessaoUtc = dados.inicioSessaoUtc ?? new Date().toISOString();
+    this.ultimaInteracaoUtc = dados.ultimaInteracaoUtc ?? this.inicioSessaoUtc;
+    this.tempoDescansoSegundos = dados.tempoDescansoSegundos ?? 0;
+    this.duracaoManualMinutos = dados.duracaoManualMinutos ?? null;
+    this.avaliarSessaoEsquecidaAberta();
 
     this.exibirToastRascunho('Rascunho recuperado!');
     return true;
@@ -533,6 +703,8 @@ export class NovoTreinoComponent implements OnInit {
           this.treinoConcluido = true;
           this.modoEdicaoTreino = false;
           this.rotinaOrigemNome = '';
+          this.duracaoSalvaSegundos = treino.duracaoTotalSegundos ?? null;
+          this.descansoSalvoSegundos = treino.tempoDescansoSegundos ?? null;
           this.exerciciosExecutados = treino.exerciciosExecutados.map((ex) => {
             const tipo = this.normalizarTipoExercicio(ex.tipo);
             return {
@@ -562,6 +734,9 @@ export class NovoTreinoComponent implements OnInit {
           this.treinoConcluido = false;
           this.modoEdicaoTreino = false;
           this.exerciciosExecutados = [];
+          this.duracaoSalvaSegundos = null;
+          this.descansoSalvoSegundos = null;
+          this.resetarTemposSessao();
         }
 
         this.cdr.detectChanges();
@@ -620,6 +795,7 @@ export class NovoTreinoComponent implements OnInit {
   confirmarDescarteRascunho() {
     this.isModalDescartarRascunhoAberto = false;
     this.limparRascunho();
+    this.resetarTemposSessao();
     this.exerciciosExecutados = [];
     this.rotinaOrigemNome = '';
     this.rotinaImportada = null;
@@ -1174,9 +1350,14 @@ export class NovoTreinoComponent implements OnInit {
     this.mensagemErro = '';
     this.cdr.detectChanges();
 
+    const duracaoFinalSeg = this.duracaoTotalAtualSegundos;
+    const descansoFinalSeg = Math.min(this.tempoDescansoSegundos, duracaoFinalSeg || this.tempoDescansoSegundos);
+
     const dto: TreinoCreateDto = {
       operationId: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       data: new Date(`${this.dataTreino}T12:00:00Z`).toISOString(),
+      duracaoTotalSegundos: duracaoFinalSeg > 0 ? duracaoFinalSeg : null,
+      tempoDescansoSegundos: descansoFinalSeg > 0 ? descansoFinalSeg : null,
       exerciciosExecutados: this.exerciciosExecutados.map((exUI) => {
         const isCardio = exUI.exercicio.tipo === 'Cardio';
         const isIsometria = exUI.exercicio.tipo === 'Isometria';
@@ -1209,9 +1390,12 @@ export class NovoTreinoComponent implements OnInit {
       next: (res) => {
         this.salvando = false;
         this.treinoIdAtual = res.treinoId ?? this.treinoIdAtual;
+        this.duracaoSalvaSegundos = dto.duracaoTotalSegundos ?? this.duracaoSalvaSegundos;
+        this.descansoSalvoSegundos = dto.tempoDescansoSegundos ?? this.descansoSalvoSegundos;
         this.treinoConcluido = true;
         this.modoEdicaoTreino = false;
         this.limparRascunho();
+        this.resetarTemposSessao();
         this.mensagemSucesso = res.mensagem || 'Treino salvo com sucesso!';
         if (res.novosPrs && res.novosPrs.length > 0) {
           this.novosPrsCelebracao = res.novosPrs;

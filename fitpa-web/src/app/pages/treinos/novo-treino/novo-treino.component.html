@@ -128,6 +128,91 @@
         {{ textoDataDiferente }}
       </span>
     </div>
+
+    <!-- Barra de Duração Total vs Descanso (Ativo ou Concluído) -->
+    @if (!emModoSomenteLeitura && exerciciosExecutados.length > 0 && (inicioSessaoUtc || duracaoManualMinutos !== null)) {
+      <div class="mt-2.5 rounded-xl bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 px-3.5 py-2.5 space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-3 text-xs flex-wrap">
+            <span class="font-bold text-gray-800 dark:text-gray-200">
+              ⏱ Sessão: <span class="text-ultra-purple">{{ formatarDuracaoMinutos(duracaoTotalAtualSegundos) }}</span>
+            </span>
+            <span class="text-gray-300 dark:text-gray-700">•</span>
+            <span class="font-semibold text-gray-600 dark:text-gray-400">
+              Descanso: <strong class="text-cyan-600 dark:text-cyan-400">{{ formatarDuracaoMinutos(tempoDescansoExibidoSegundos) }}</strong>
+            </span>
+            @if (duracaoTotalAtualSegundos > 0) {
+              <span class="text-gray-300 dark:text-gray-700 hidden sm:inline">•</span>
+              <span class="font-semibold text-gray-600 dark:text-gray-400 hidden sm:inline">
+                Ativo: <strong class="text-emerald-600 dark:text-ultra-green">{{ formatarDuracaoMinutos(tempoAtivoExibidoSegundos) }}</strong>
+              </span>
+            }
+          </div>
+
+          <button
+            type="button"
+            (click)="alternarEdicaoDuracaoSessao()"
+            class="text-[11px] font-bold text-ultra-purple hover:underline shrink-0"
+          >
+            {{ editandoDuracaoSessao ? 'Fechar' : 'Ajustar' }}
+          </button>
+        </div>
+
+        @if (sessaoEsquecidaAberta) {
+          <div class="p-2.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-[11px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
+            <span>Treino ficou aberto por muito tempo — duração limitada à última atividade.</span>
+            <button
+              type="button"
+              (click)="reiniciarCronometroSessao()"
+              class="font-extrabold underline shrink-0"
+            >
+              Reiniciar
+            </button>
+          </div>
+        }
+
+        @if (editandoDuracaoSessao) {
+          <div class="pt-2 border-t border-gray-200 dark:border-gray-800 flex items-center gap-2 flex-wrap">
+            <label class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Duração (min):</label>
+            <input
+              type="number"
+              min="1"
+              max="300"
+              [(ngModel)]="duracaoManualMinutos"
+              class="w-20 bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-2.5 py-1 rounded-lg border border-gray-300 dark:border-gray-700 text-xs font-bold text-center focus:outline-none focus:border-ultra-purple"
+            />
+            <button
+              type="button"
+              (click)="salvarDuracaoManual()"
+              class="px-3 py-1 rounded-lg bg-ultra-purple text-white text-xs font-bold"
+            >
+              Aplicar
+            </button>
+            <button
+              type="button"
+              (click)="reiniciarCronometroSessao()"
+              class="px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-semibold"
+            >
+              Zerar
+            </button>
+          </div>
+        }
+      </div>
+    } @else if (emModoSomenteLeitura && duracaoSalvaSegundos && duracaoSalvaSegundos > 0) {
+      <div class="mt-2.5 flex items-center gap-2 flex-wrap text-xs">
+        <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 font-semibold text-gray-700 dark:text-gray-300">
+          ⏱ Total: <strong class="text-ultra-purple">{{ formatarDuracaoMinutos(duracaoSalvaSegundos) }}</strong>
+        </span>
+        <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 font-semibold text-gray-700 dark:text-gray-300">
+          💪 Ativo: <strong class="text-emerald-600 dark:text-ultra-green">{{ formatarDuracaoMinutos(tempoAtivoExibidoSegundos) }}</strong>
+        </span>
+        @if (tempoDescansoExibidoSegundos > 0) {
+          <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 font-semibold text-gray-700 dark:text-gray-300">
+            😮‍💨 Descanso: <strong class="text-cyan-600 dark:text-cyan-400">{{ formatarDuracaoMinutos(tempoDescansoExibidoSegundos) }}</strong>
+          </span>
+        }
+      </div>
+    }
   </div>
 
   <!-- Alerta Sucesso -->
@@ -944,7 +1029,7 @@
 
   <!-- Cronômetro de Descanso Flutuante / BottomSheet (apenas durante treino ativo/edição) -->
   @if (!emModoSomenteLeitura) {
-    <app-rest-timer></app-rest-timer>
+    <app-rest-timer (descansoRegistrado)="aoRegistrarDescanso($event)"></app-rest-timer>
   }
 
   <!-- Modal Calculadora de Anilhas -->

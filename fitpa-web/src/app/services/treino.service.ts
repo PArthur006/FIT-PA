@@ -27,6 +27,8 @@ export interface TreinoExercicioDto {
 export interface TreinoCreateDto {
   operationId?: string;
   data: string;
+  duracaoTotalSegundos?: number | null;
+  tempoDescansoSegundos?: number | null;
   exerciciosExecutados: TreinoExercicioDto[];
 }
 
@@ -46,6 +48,8 @@ export interface TreinoExercicioResponseDto {
 export interface TreinoResponseDto {
   id: number;
   data: string;
+  duracaoTotalSegundos?: number | null;
+  tempoDescansoSegundos?: number | null;
   exerciciosExecutados: TreinoExercicioResponseDto[];
 }
 

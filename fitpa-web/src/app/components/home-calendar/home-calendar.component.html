@@ -21,13 +21,59 @@
         </button>
       }
 
-      @if (metricas && metricas.sequenciaAtualDias > 0) {
+      @if (metricas && (metricas.semanasConsecutivasMeta ?? 0) > 0) {
+        <span
+          title="Streak Protection: dias de descanso não quebram sua sequência enquanto você bater a meta semanal"
+          class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-ultra-purple/15 text-ultra-purple border border-ultra-purple/40"
+        >
+          🛡 {{ metricas.semanasConsecutivasMeta }} {{ metricas.semanasConsecutivasMeta === 1 ? 'sem.' : 'sems.' }}
+        </span>
+      } @else if (metricas && metricas.sequenciaAtualDias > 0) {
         <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-ultra-orange/15 text-ultra-orange border border-ultra-orange/40">
           {{ metricas.sequenciaAtualDias }}d seguidos
         </span>
       }
     </div>
   </div>
+
+  <!-- Barra Compacta de Meta Semanal + Streak Protection -->
+  @if (metricas && (metricas.metaSemanalTreinos ?? 0) > 0) {
+    <div class="mb-3 px-0.5 space-y-1.5">
+      <div class="flex items-center justify-between text-[11px]">
+        <span class="font-semibold text-gray-600 dark:text-gray-400">
+          Meta semanal:
+          <strong class="text-gray-900 dark:text-white">
+            {{ metricas.treinosSemanaCalendario ?? metricas.treinosNaSemana }}/{{ metricas.metaSemanalTreinos }}
+          </strong>
+          treinos
+        </span>
+        @if (metricas.metaSemanalAtingida) {
+          <span class="font-bold text-emerald-600 dark:text-ultra-green">
+            Meta batida! 🔥
+          </span>
+        } @else {
+          <span class="text-gray-500 dark:text-gray-400">
+            Streak protegido nos descansos
+          </span>
+        }
+      </div>
+      <div class="h-1.5 w-full bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
+        <div
+          class="h-full rounded-full transition-all duration-500"
+          [ngClass]="
+            metricas.metaSemanalAtingida
+              ? 'bg-ultra-green shadow-[0_0_8px_rgba(0,230,118,0.6)]'
+              : 'bg-gradient-to-r from-ultra-purple to-ultra-green'
+          "
+          [style.width.%]="
+            ((metricas.treinosSemanaCalendario ?? metricas.treinosNaSemana) / (metricas.metaSemanalTreinos || 4)) * 100 > 100
+              ? 100
+              : ((metricas.treinosSemanaCalendario ?? metricas.treinosNaSemana) / (metricas.metaSemanalTreinos || 4)) * 100
+          "
+        ></div>
+      </div>
+    </div>
+  }
 
   <!-- ================================================= -->
   <!-- ESTADO FECHADO (PADRÃO): FAIXA DOS 7 DIAS         -->

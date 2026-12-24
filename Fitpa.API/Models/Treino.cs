@@ -15,6 +15,10 @@ namespace Fitpa.API.Models
         [System.ComponentModel.DataAnnotations.MaxLength(64)]
         public string? OperationId { get; set; }
 
+        // Duração total da sessão (s) separada do tempo acumulado de descanso (s)
+        public int? DuracaoTotalSegundos { get; set; }
+        public int? TempoDescansoSegundos { get; set; }
+
         public ICollection<TreinoExercicio> ExerciciosPraticados { get; set; } = new List<TreinoExercicio>();
     }
 }

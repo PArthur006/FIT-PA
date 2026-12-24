@@ -48,6 +48,7 @@ export interface PerfilUsuario {
   isMfaEnabled: boolean;
   isAdmin?: boolean;
   temaPreferido?: 'dark' | 'light' | 'system';
+  metaSemanalTreinos?: number;
 }
 
 export interface MfaGerarResponse {
@@ -305,6 +306,12 @@ export class AuthService {
    */
   atualizarTema(tema: 'dark' | 'light' | 'system'): Observable<{ temaPreferido: 'dark' | 'light' | 'system'; mensagem: string }> {
     return this.http.put<{ temaPreferido: 'dark' | 'light' | 'system'; mensagem: string }>(`${this.apiUrl}/tema`, { tema });
+  }
+
+  atualizarMetaSemanal(metaSemanalTreinos: number): Observable<{ metaSemanalTreinos: number; mensagem: string }> {
+    return this.http.put<{ metaSemanalTreinos: number; mensagem: string }>(`${this.apiUrl}/meta-semanal`, {
+      metaSemanalTreinos,
+    });
   }
 
   renovarToken(refreshToken: string): Observable<LoginResponse> {

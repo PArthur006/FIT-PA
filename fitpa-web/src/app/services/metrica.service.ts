@@ -26,6 +26,11 @@ export interface MetricasHistoricoResponse {
   treinosNoMes: number;
   sequenciaAtualDias: number;
   maiorSequenciaDias: number;
+  metaSemanalTreinos?: number;
+  treinosSemanaCalendario?: number;
+  metaSemanalAtingida?: boolean;
+  semanasConsecutivasMeta?: number;
+  maiorSequenciaSemanasMeta?: number;
   volumeTotalHistoricoKg: number;
   volumeSemanaKg: number;
   volumeMesKg: number;

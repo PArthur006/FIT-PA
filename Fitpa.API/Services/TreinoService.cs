@@ -41,6 +41,8 @@ namespace Fitpa.API.Services
                 {
                     Id = t.Id,
                     Data = t.Data,
+                    DuracaoTotalSegundos = t.DuracaoTotalSegundos,
+                    TempoDescansoSegundos = t.TempoDescansoSegundos,
                     ExerciciosExecutados = t.ExerciciosPraticados
                         .OrderBy(te => te.Ordem)
                         .Select(te => new TreinoExercicioResponseDto
@@ -83,6 +85,8 @@ namespace Fitpa.API.Services
                 {
                     Id = t.Id,
                     Data = t.Data,
+                    DuracaoTotalSegundos = t.DuracaoTotalSegundos,
+                    TempoDescansoSegundos = t.TempoDescansoSegundos,
                     ExerciciosExecutados = t.ExerciciosPraticados
                         .OrderBy(te => te.Ordem)
                         .Select(te => new TreinoExercicioResponseDto
@@ -245,11 +249,15 @@ namespace Fitpa.API.Services
 
             var novosPrs = await DetectarNovosPrsAsync(usuarioId, dto.ExerciciosExecutados, metaExercicios, null, ct);
 
+            var (duracaoSeg, descansoSeg) = NormalizarTemposSessao(dto.DuracaoTotalSegundos, dto.TempoDescansoSegundos);
+
             var novoTreino = new Treino
             {
                 UsuarioId = usuarioId,
                 OperationId = operationId,
                 Data = NormalizarDataUtc(dto.Data),
+                DuracaoTotalSegundos = duracaoSeg,
+                TempoDescansoSegundos = descansoSeg,
                 ExerciciosPraticados = new List<TreinoExercicio>()
             };
 
@@ -313,7 +321,11 @@ namespace Fitpa.API.Services
 
             var novosPrs = await DetectarNovosPrsAsync(usuarioId, dto.ExerciciosExecutados, metaExercicios, treinoId, ct);
 
+            var (duracaoSeg, descansoSeg) = NormalizarTemposSessao(dto.DuracaoTotalSegundos, dto.TempoDescansoSegundos);
+
             treino.Data = NormalizarDataUtc(dto.Data);
+            if (duracaoSeg.HasValue) treino.DuracaoTotalSegundos = duracaoSeg;
+            if (descansoSeg.HasValue) treino.TempoDescansoSegundos = descansoSeg;
 
             foreach (var exAntigo in treino.ExerciciosPraticados)
             {
@@ -507,6 +519,19 @@ namespace Fitpa.API.Services
             var idsInexistentes = idsDistintos.Where(id => !metadados.ContainsKey(id)).ToList();
 
             return (metadados, idsInexistentes);
+        }
+
+        private static (int? DuracaoTotal, int? TempoDescanso) NormalizarTemposSessao(int? duracaoSeg, int? descansoSeg)
+        {
+            int? duracao = duracaoSeg.HasValue ? Math.Clamp(duracaoSeg.Value, 0, 18000) : null;
+            int? descanso = descansoSeg.HasValue ? Math.Clamp(descansoSeg.Value, 0, 10800) : null;
+
+            if (duracao.HasValue && descanso.HasValue && descanso.Value > duracao.Value)
+            {
+                descanso = duracao.Value;
+            }
+
+            return (duracao, descanso);
         }
 
         private static string NormalizarTipoSerie(string? tipo)

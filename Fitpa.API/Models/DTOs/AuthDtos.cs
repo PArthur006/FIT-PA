@@ -99,6 +99,12 @@ namespace Fitpa.API.Models.DTOs
         public string Tema { get; set; } = "system";
     }
 
+    public class AtualizarMetaSemanalDto
+    {
+        [Range(1, 7, ErrorMessage = "A meta semanal deve estar entre 1 e 7 treinos por semana.")]
+        public int MetaSemanalTreinos { get; set; } = 4;
+    }
+
     public class MensagemResponseDto
     {
         public string Mensagem { get; set; } = string.Empty;
@@ -147,6 +153,7 @@ namespace Fitpa.API.Models.DTOs
         public bool IsMfaEnabled { get; set; }
         public bool IsAdmin { get; set; }
         public string TemaPreferido { get; set; } = "system";
+        public int MetaSemanalTreinos { get; set; } = 4;
     }
 
     public class AtualizarPerfilResponseDto

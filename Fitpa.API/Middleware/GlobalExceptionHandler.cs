@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Sentry;
 
 namespace Fitpa.API.Middleware
 {
@@ -39,6 +40,7 @@ namespace Fitpa.API.Middleware
             {
                 _logger.LogError(exception, "Erro não tratado na requisição {Method} {Path}",
                     httpContext.Request.Method, httpContext.Request.Path);
+                SentrySdk.CaptureException(exception);
             }
             else
             {

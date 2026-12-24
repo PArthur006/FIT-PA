@@ -1,7 +1,9 @@
 import {
   Component,
+  EventEmitter,
   OnInit,
   OnDestroy,
+  Output,
   Inject,
   PLATFORM_ID,
   ChangeDetectorRef,
@@ -33,9 +35,12 @@ export class RestTimerComponent implements OnInit, OnDestroy {
     { label: '3m', segundos: 180 },
   ];
 
+  @Output() descansoRegistrado = new EventEmitter<number>();
+
   private isBrowser: boolean;
   private intervaloId: ReturnType<typeof setInterval> | null = null;
   private fimTimestampMs: number | null = null;
+  private inicioContagemAtualMs: number | null = null;
   private alertaTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private audioCtx: AudioContext | null = null;
 
@@ -202,6 +207,7 @@ export class RestTimerComponent implements OnInit, OnDestroy {
   }
 
   reiniciar(): void {
+    this.emitirDescansoAcumuladoParcial();
     this.pararIntervalo();
     this.rodando = false;
     this.pausado = false;
@@ -239,6 +245,7 @@ export class RestTimerComponent implements OnInit, OnDestroy {
     this.pararIntervalo();
     this.rodando = true;
     this.pausado = false;
+    this.inicioContagemAtualMs = Date.now();
     this.fimTimestampMs = Date.now() + this.segundosRestantes * 1000;
 
     this.intervaloId = setInterval(() => {
@@ -249,11 +256,21 @@ export class RestTimerComponent implements OnInit, OnDestroy {
   }
 
   private pausarContagem(): void {
+    this.emitirDescansoAcumuladoParcial();
     this.pararIntervalo();
     this.rodando = false;
     this.pausado = true;
     this.fimTimestampMs = null;
     this.cdr.detectChanges();
+  }
+
+  private emitirDescansoAcumuladoParcial(): void {
+    if (this.inicioContagemAtualMs === null) return;
+    const decorridoSeg = Math.round((Date.now() - this.inicioContagemAtualMs) / 1000);
+    this.inicioContagemAtualMs = null;
+    if (decorridoSeg >= 3) {
+      this.descansoRegistrado.emit(decorridoSeg);
+    }
   }
 
   private atualizarTick(): void {
@@ -273,6 +290,7 @@ export class RestTimerComponent implements OnInit, OnDestroy {
   }
 
   private finalizarDescanso(): void {
+    this.emitirDescansoAcumuladoParcial();
     this.pararIntervalo();
     this.rodando = false;
     this.pausado = false;

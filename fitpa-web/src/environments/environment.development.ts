@@ -5,4 +5,5 @@ export const environment = {
     typeof window !== 'undefined'
       ? `http://${window.location.hostname}:5142/api`
       : 'http://localhost:5142/api',
+  sentryDsn: '',
 };

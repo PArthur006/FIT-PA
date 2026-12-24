@@ -64,6 +64,10 @@ export class PerfilComponent implements OnInit, OnDestroy {
   private feedbackCriadoSub: Subscription | null = null;
   private feedbacksAdminCarregados = false;
 
+  // Meta Semanal (Streak Protection)
+  readonly opcoesMetaSemanal = [1, 2, 3, 4, 5, 6, 7];
+  salvandoMetaSemanal: boolean = false;
+
   // Privacidade & LGPD (Backup JSON + Exclusão de Conta)
   exportandoBackup: boolean = false;
   isModalExcluirContaAberto: boolean = false;
@@ -359,6 +363,32 @@ export class PerfilComponent implements OnInit, OnDestroy {
   selecionarTema(tema: ThemePreference) {
     this.themeService.setTema(tema);
     this.cdr.detectChanges();
+  }
+
+  selecionarMetaSemanal(meta: number) {
+    if (!this.perfil || this.salvandoMetaSemanal || this.perfil.metaSemanalTreinos === meta) return;
+
+    this.salvandoMetaSemanal = true;
+    this.mensagemErro = '';
+    this.mensagemSucesso = '';
+    this.cdr.detectChanges();
+
+    this.authService.atualizarMetaSemanal(meta).subscribe({
+      next: (res) => {
+        if (this.perfil) {
+          this.perfil = { ...this.perfil, metaSemanalTreinos: res.metaSemanalTreinos };
+        }
+        this.salvandoMetaSemanal = false;
+        this.mensagemSucesso = res.mensagem || `Meta semanal atualizada para ${meta}x/semana.`;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao atualizar meta semanal:', err);
+        this.salvandoMetaSemanal = false;
+        this.mensagemErro = 'Não foi possível atualizar sua meta semanal.';
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   // --- Feedbacks do Aplicativo ---

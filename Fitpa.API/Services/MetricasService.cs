@@ -129,6 +129,16 @@ namespace Fitpa.API.Services
 
             var (sequenciaAtual, maiorSequencia) = CalcularSequencias(diasUnicosAteHoje, hojeUtc);
 
+            var metaSemanalRaw = await _context.Usuarios
+                .AsNoTracking()
+                .Where(u => u.Id == usuarioId)
+                .Select(u => (int?)u.MetaSemanalTreinos)
+                .FirstOrDefaultAsync(ct);
+
+            var metaSemanal = Math.Clamp(metaSemanalRaw.GetValueOrDefault(4) <= 0 ? 4 : metaSemanalRaw.GetValueOrDefault(4), 1, 7);
+            var (treinosSemanaCalendario, semanasConsecutivasMeta, maiorSequenciaSemanasMeta) =
+                CalcularSequenciaSemanal(diasUnicosAteHoje, hojeUtc, metaSemanal);
+
             return new MetricasHistoricoResponseDto
             {
                 TotalTreinos = treinosComData.Count,
@@ -136,6 +146,11 @@ namespace Fitpa.API.Services
                 TreinosNoMes = treinosComData.Count(t => t.Dia >= inicioMes && t.Dia <= hojeUtc),
                 SequenciaAtualDias = sequenciaAtual,
                 MaiorSequenciaDias = maiorSequencia,
+                MetaSemanalTreinos = metaSemanal,
+                TreinosSemanaCalendario = treinosSemanaCalendario,
+                MetaSemanalAtingida = treinosSemanaCalendario >= metaSemanal,
+                SemanasConsecutivasMeta = semanasConsecutivasMeta,
+                MaiorSequenciaSemanasMeta = maiorSequenciaSemanasMeta,
                 VolumeTotalHistoricoKg = Math.Round(treinosComData.Sum(t => t.VolumeTotalKg), 2),
                 VolumeSemanaKg = Math.Round(treinosComData.Where(t => t.Dia >= inicioSemana && t.Dia <= hojeUtc).Sum(t => t.VolumeTotalKg), 2),
                 VolumeMesKg = Math.Round(treinosComData.Where(t => t.Dia >= inicioMes && t.Dia <= hojeUtc).Sum(t => t.VolumeTotalKg), 2),
@@ -660,6 +675,62 @@ namespace Fitpa.API.Services
         {
             var partes = dataIso.Split('-');
             return partes.Length == 3 ? $"{partes[2]}/{partes[1]}/{partes[0]}" : dataIso;
+        }
+
+        private static (int TreinosSemanaAtual, int SemanasConsecutivas, int MaiorSequenciaSemanas) CalcularSequenciaSemanal(
+            List<DateOnly> diasUnicosOrdenados,
+            DateOnly hojeUtc,
+            int metaSemanal)
+        {
+            static DateOnly InicioSemanaDomingo(DateOnly d) => d.AddDays(-(int)d.DayOfWeek);
+
+            var semanaAtualInicio = InicioSemanaDomingo(hojeUtc);
+
+            if (diasUnicosOrdenados.Count == 0)
+                return (0, 0, 0);
+
+            var contagemPorSemana = diasUnicosOrdenados
+                .GroupBy(InicioSemanaDomingo)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var treinosSemanaAtual = contagemPorSemana.GetValueOrDefault(semanaAtualInicio, 0);
+
+            // Streak Protection: se a semana atual ainda está em andamento e não bateu a meta,
+            // a sequência conta a partir da semana anterior sem punir dias de descanso legítimos.
+            var cursor = treinosSemanaAtual >= metaSemanal
+                ? semanaAtualInicio
+                : semanaAtualInicio.AddDays(-7);
+
+            int sequenciaAtual = 0;
+            while (contagemPorSemana.TryGetValue(cursor, out var qtd) && qtd >= metaSemanal)
+            {
+                sequenciaAtual++;
+                cursor = cursor.AddDays(-7);
+            }
+
+            var semanasBatidas = contagemPorSemana
+                .Where(kv => kv.Value >= metaSemanal)
+                .Select(kv => kv.Key)
+                .OrderBy(d => d)
+                .ToList();
+
+            int maiorSequencia = 0;
+            int corrida = 0;
+            for (int i = 0; i < semanasBatidas.Count; i++)
+            {
+                if (i == 0 || semanasBatidas[i] == semanasBatidas[i - 1].AddDays(7))
+                {
+                    corrida++;
+                }
+                else
+                {
+                    corrida = 1;
+                }
+                if (corrida > maiorSequencia)
+                    maiorSequencia = corrida;
+            }
+
+            return (treinosSemanaAtual, sequenciaAtual, maiorSequencia);
         }
 
         private static (int SequenciaAtual, int MaiorSequencia) CalcularSequencias(List<DateOnly> diasOrdenados, DateOnly hoje)

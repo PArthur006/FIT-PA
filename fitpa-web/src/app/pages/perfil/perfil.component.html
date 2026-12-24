@@ -313,6 +313,39 @@
   </div>
   -->
 
+  <!-- Meta Semanal de Treinos (Streak Protection) -->
+  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 mb-6 shadow-lg">
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <div>
+        <h3 class="text-base font-bold text-gray-900 dark:text-white">Meta Semanal (Streak Protection)</h3>
+        <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+          Defina quantos dias por semana você treina. Dias de descanso nunca quebram sua sequência.
+        </p>
+      </div>
+      <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-ultra-purple/15 text-ultra-purple border border-ultra-purple/30 shrink-0">
+        {{ perfil?.metaSemanalTreinos ?? 4 }}x / sem
+      </span>
+    </div>
+
+    <div class="grid grid-cols-7 gap-1.5">
+      @for (dias of opcoesMetaSemanal; track dias) {
+        <button
+          type="button"
+          (click)="selecionarMetaSemanal(dias)"
+          [disabled]="salvandoMetaSemanal"
+          [ngClass]="
+            (perfil?.metaSemanalTreinos ?? 4) === dias
+              ? 'bg-ultra-purple text-white border-ultra-purple shadow-[0_0_12px_rgba(157,0,255,0.4)]'
+              : 'bg-gray-50 dark:bg-ultra-dark text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-800 hover:border-ultra-purple/50'
+          "
+          class="py-2.5 rounded-xl border text-sm font-black transition disabled:opacity-50"
+        >
+          {{ dias }}
+        </button>
+      }
+    </div>
+  </div>
+
   <!-- Feedback do Aplicativo (Envio por qualquer usuário) -->
   <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 mb-6 shadow-lg">
     <div class="flex items-start justify-between gap-3">

@@ -8,6 +8,13 @@ namespace Fitpa.API.Models.DTOs
         public int SequenciaAtualDias { get; set; }
         public int MaiorSequenciaDias { get; set; }
 
+        // Meta Semanal + Streak Protection
+        public int MetaSemanalTreinos { get; set; } = 4;
+        public int TreinosSemanaCalendario { get; set; }
+        public bool MetaSemanalAtingida { get; set; }
+        public int SemanasConsecutivasMeta { get; set; }
+        public int MaiorSequenciaSemanasMeta { get; set; }
+
         public double VolumeTotalHistoricoKg { get; set; }
         public double VolumeSemanaKg { get; set; }
         public double VolumeMesKg { get; set; }

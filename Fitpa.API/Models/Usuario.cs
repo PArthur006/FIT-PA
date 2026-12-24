@@ -21,6 +21,9 @@ namespace Fitpa.API.Models
         // Preferência de Tema ("system", "dark" ou "light")
         public string TemaPreferido { get; set; } = "system";
 
+        // Meta semanal de treinos para Streak Protection (1 a 7 dias/semana)
+        public int MetaSemanalTreinos { get; set; } = 4;
+
         // Relação 1:N com as pesagens
         [JsonIgnore] // Evita referência circular durante a serialização
         public ICollection<Pesagem> Pesagens { get; set; } = new List<Pesagem>();

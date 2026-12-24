@@ -15,6 +15,23 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 
 /*
+ * Telemetria de Erros Técnicos (Sentry)
+ * Ativada automaticamente apenas quando 'Sentry:Dsn' estiver configurado no ambiente.
+ * Mantém erros técnicos isolados da tabela de Feedbacks humanos.
+ */
+var sentryDsn = builder.Configuration["Sentry:Dsn"];
+if (!string.IsNullOrWhiteSpace(sentryDsn))
+{
+    builder.WebHost.UseSentry(options =>
+    {
+        options.Dsn = sentryDsn;
+        options.Environment = builder.Environment.EnvironmentName;
+        options.TracesSampleRate = 0.2;
+        options.SendDefaultPii = false;
+    });
+}
+
+/*
  * Política de CORS
  * Em Development libera a rede local; em Production restringe ao domínio oficial,
  * previews do próprio projeto (fit-pa-*.vercel.app) e origens extras via configuração.

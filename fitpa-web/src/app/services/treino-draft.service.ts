@@ -7,6 +7,10 @@ export interface TreinoRascunho<T = unknown> {
   exerciciosExecutados: T[];
   treinoIdAtual: number | null;
   modoEdicaoTreino: boolean;
+  inicioSessaoUtc?: string | null;
+  ultimaInteracaoUtc?: string | null;
+  tempoDescansoSegundos?: number;
+  duracaoManualMinutos?: number | null;
 }
 
 @Injectable({

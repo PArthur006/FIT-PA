@@ -106,6 +106,16 @@ namespace Fitpa.API.Controllers
 
         [Authorize]
         [EnableRateLimiting("AuthenticatedUserLimit")]
+        [HttpPut("meta-semanal")]
+        public async Task<IActionResult> AtualizarMetaSemanal([FromBody] AtualizarMetaSemanalDto request, CancellationToken ct)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var result = await _authService.AtualizarMetaSemanalAsync(usuarioId, request, ct);
+            return StatusCode(result.StatusCode, result.Body);
+        }
+
+        [Authorize]
+        [EnableRateLimiting("AuthenticatedUserLimit")]
         [HttpPut("perfil")]
         public async Task<IActionResult> AtualizarPerfil([FromBody] AtualizarPerfilDto request, CancellationToken ct)
         {

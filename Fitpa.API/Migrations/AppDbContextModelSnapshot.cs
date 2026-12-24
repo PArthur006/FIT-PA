@@ -282,9 +282,15 @@ namespace Fitpa.API.Migrations
                     b.Property<DateTime>("Data")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("DuracaoTotalSegundos")
+                        .HasColumnType("integer");
+
                     b.Property<string>("OperationId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("TempoDescansoSegundos")
+                        .HasColumnType("integer");
 
                     b.Property<int>("UsuarioId")
                         .HasColumnType("integer");
@@ -390,6 +396,9 @@ namespace Fitpa.API.Migrations
 
                     b.Property<bool>("IsMfaEnabled")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("MetaSemanalTreinos")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Nome")
                         .HasColumnType("text");

@@ -19,6 +19,7 @@ namespace Fitpa.API.Services
         Task<ServiceResult> RevogarTodasSessoesAsync(int usuarioId, CancellationToken ct = default);
         Task<ServiceResult> ObterPerfilAsync(int usuarioId, CancellationToken ct = default);
         Task<ServiceResult> AtualizarTemaAsync(int usuarioId, AtualizarTemaDto request, CancellationToken ct = default);
+        Task<ServiceResult> AtualizarMetaSemanalAsync(int usuarioId, AtualizarMetaSemanalDto request, CancellationToken ct = default);
         Task<ServiceResult> AtualizarPerfilAsync(int usuarioId, AtualizarPerfilDto request, CancellationToken ct = default);
         Task<ServiceResult> EsqueciSenhaAsync(EsqueciSenhaDto request, CancellationToken ct = default);
         Task<ServiceResult> RedefinirSenhaAsync(RedefinirSenhaDto request, CancellationToken ct = default);
@@ -265,7 +266,8 @@ namespace Fitpa.API.Services
                 Email = usuario.Email,
                 IsMfaEnabled = usuario.IsMfaEnabled,
                 IsAdmin = _adminAccess?.EhAdminEmail(usuario.Email) ?? false,
-                TemaPreferido = NormalizarTema(usuario.TemaPreferido)
+                TemaPreferido = NormalizarTema(usuario.TemaPreferido),
+                MetaSemanalTreinos = Math.Clamp(usuario.MetaSemanalTreinos <= 0 ? 4 : usuario.MetaSemanalTreinos, 1, 7)
             });
         }
 
@@ -286,6 +288,25 @@ namespace Fitpa.API.Services
             {
                 TemaPreferido = usuario.TemaPreferido,
                 Mensagem = "Preferência de tema atualizada."
+            });
+        }
+
+        public async Task<ServiceResult> AtualizarMetaSemanalAsync(int usuarioId, AtualizarMetaSemanalDto request, CancellationToken ct = default)
+        {
+            if (request.MetaSemanalTreinos < 1 || request.MetaSemanalTreinos > 7)
+                return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto { Mensagem = "A meta semanal deve estar entre 1 e 7 treinos por semana." });
+
+            var usuario = await _context.Usuarios.FindAsync(new object[] { usuarioId }, ct);
+            if (usuario == null)
+                return new ServiceResult(StatusCodes.Status404NotFound, new MensagemResponseDto { Mensagem = "Usuário não encontrado." });
+
+            usuario.MetaSemanalTreinos = request.MetaSemanalTreinos;
+            await _context.SaveChangesAsync(ct);
+
+            return new ServiceResult(StatusCodes.Status200OK, new
+            {
+                metaSemanalTreinos = usuario.MetaSemanalTreinos,
+                mensagem = $"Meta semanal atualizada para {usuario.MetaSemanalTreinos}x por semana."
             });
         }
 
@@ -452,6 +473,8 @@ namespace Fitpa.API.Services
                 {
                     t.Id,
                     Data = t.Data.Date.ToString("yyyy-MM-dd"),
+                    t.DuracaoTotalSegundos,
+                    t.TempoDescansoSegundos,
                     Exercicios = t.ExerciciosPraticados
                         .OrderBy(te => te.Ordem)
                         .Select(te => new

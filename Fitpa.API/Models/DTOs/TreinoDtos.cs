@@ -13,6 +13,12 @@ namespace Fitpa.API.Models.DTOs
         [Required(ErrorMessage = "Informe os exercícios executados no treino.")]
         [MinLength(1, ErrorMessage = "O treino deve conter pelo menos 1 exercício.")]
         public List<TreinoExercicioCreateDto> ExerciciosExecutados { get; set; } = new();
+
+        [Range(0, 18000, ErrorMessage = "A duração total do treino deve estar entre 0 e 5 horas (18000s).")]
+        public int? DuracaoTotalSegundos { get; set; }
+
+        [Range(0, 10800, ErrorMessage = "O tempo de descanso deve estar entre 0 e 3 horas (10800s).")]
+        public int? TempoDescansoSegundos { get; set; }
     }
 
     public class TreinoExercicioCreateDto
@@ -84,6 +90,8 @@ namespace Fitpa.API.Models.DTOs
     {
         public int Id { get; set; }
         public DateTime Data { get; set; }
+        public int? DuracaoTotalSegundos { get; set; }
+        public int? TempoDescansoSegundos { get; set; }
         public List<TreinoExercicioResponseDto> ExerciciosExecutados { get; set; } = new();
     }
 
