@@ -1,34 +1,36 @@
-<div class="min-h-screen bg-gray-100 dark:bg-ultra-dark flex items-center justify-center p-4 transition-colors duration-200">
+<div class="min-h-screen bg-surface-page flex items-center justify-center p-4 transition-colors duration-200">
+  <div class="bg-surface-card border border-line-subtle rounded-2xl shadow-xl p-7 sm:p-8 w-full max-w-md animate-modal-pop">
 
-  <!-- Card de Recuperação -->
-  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md animate-modal-pop">
-
-    <!-- Logo / Título -->
-    <div class="text-center mb-8">
-      <h1 class="text-4xl font-black text-gray-900 dark:text-white tracking-wider mb-1">
-        FIT<span class="text-ultra-purple">PA</span>
+    <!-- Logo Padronizado -->
+    <div class="text-center mb-6">
+      <h1 class="text-4xl font-black text-ink-primary tracking-wider mb-1">
+        FIT<span class="text-accent-purple">-PA</span>
       </h1>
-      <p class="text-gray-600 dark:text-gray-400 text-sm mt-1">Recuperação de Senha</p>
+      <p class="text-ink-secondary text-sm mt-1">Recuperação de Senha</p>
     </div>
 
-    <!-- Alerta de Erro -->
     @if (erro) {
-      <div class="mb-6 p-3 bg-red-500/10 dark:bg-red-900/20 border border-red-500/50 text-red-600 dark:text-red-400 text-sm rounded-lg text-center font-medium">
+      <div class="mb-5 p-3.5 bg-red-500/10 border border-red-500/50 text-red-600 dark:text-red-400 text-sm rounded-xl text-center font-medium">
         {{ erro }}
       </div>
     }
 
     @if (!solicitacaoEnviada) {
+      <p class="text-xs text-ink-secondary text-center leading-relaxed mb-5">
+        Informe seu e-mail cadastrado para receber o link de redefinição válido por 15 minutos.
+      </p>
+
       <form (ngSubmit)="recuperar()" #esqueciForm="ngForm" class="space-y-5">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">E-mail cadastrado</label>
+          <label for="rec-email" class="block text-sm font-medium text-ink-secondary mb-1.5">E-mail cadastrado</label>
           <input
+            id="rec-email"
             type="email"
             name="email"
             [(ngModel)]="email"
             [disabled]="carregando"
             autocomplete="email"
-            class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
+            class="w-full min-h-[48px] bg-surface-elevated text-ink-primary placeholder:text-ink-secondary/60 px-4 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
             placeholder="seu@email.com"
             required
           />
@@ -37,31 +39,30 @@
         <button
           type="submit"
           [disabled]="carregando"
-          class="w-full bg-ultra-purple text-white font-bold py-4 rounded-xl shadow-[0_0_15px_rgba(157,0,255,0.4)] hover:scale-[1.02] transition-transform disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed"
+          class="w-full min-h-[52px] bg-accent-purple-solid text-white font-bold py-3.5 rounded-xl hover:brightness-110 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {{ carregando ? 'ENVIANDO...' : 'RECUPERAR' }}
+          {{ carregando ? 'ENVIANDO...' : 'ENVIAR LINK DE RECUPERAÇÃO' }}
         </button>
       </form>
     } @else {
-      <!-- Caixa Simulada de E-mail -->
-      <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-5 text-center space-y-4 animate-expand-in">
-        <div class="w-12 h-12 mx-auto rounded-full bg-ultra-purple/15 text-ultra-purple flex items-center justify-center">
+      <div class="bg-surface-elevated border border-line-subtle rounded-xl p-5 text-center space-y-4 animate-expand-in">
+        <div class="w-12 h-12 mx-auto rounded-full bg-accent-purple/15 text-accent-purple flex items-center justify-center">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
           </svg>
         </div>
 
-        <p class="text-sm text-gray-700 dark:text-gray-300">{{ mensagem }}</p>
+        <p class="text-sm text-ink-primary">{{ mensagem }}</p>
 
         @if (tokenRecebido) {
-          <div class="pt-3 border-t border-gray-200 dark:border-gray-800">
-            <p class="text-xs text-gray-500 mb-2">Simulação de caixa de entrada (válido por 15 min):</p>
+          <div class="pt-3 border-t border-line-subtle">
+            <p class="text-xs text-ink-secondary mb-2">Ambiente de desenvolvimento (válido por 15 min):</p>
             <a
               [routerLink]="['/redefinir-senha']"
               [queryParams]="{ token: tokenRecebido }"
-              class="text-ultra-purple underline font-semibold text-sm hover:brightness-125 transition"
+              class="inline-block py-2 px-3 rounded-lg text-accent-purple underline font-semibold text-sm transition"
             >
-              Clique aqui para redefinir (Simulação de E-mail)
+              Redefinir senha agora
             </a>
           </div>
         }
@@ -69,16 +70,15 @@
     }
 
     <!-- Voltar para Login -->
-    <div class="mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 text-center">
-      <a routerLink="/login" class="text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition">
+    <div class="mt-6 pt-5 border-t border-line-subtle text-center">
+      <a routerLink="/login" class="inline-block py-2 px-2 text-sm font-semibold text-accent-purple hover:underline transition">
         ← Voltar para o Login
       </a>
       <div>
-        <span class="inline-block mt-4 text-[11px] font-mono text-gray-500 dark:text-gray-600">
-          FIT-PA {{ appVersion }}
+        <span class="inline-block mt-2 text-[11px] font-mono text-ink-secondary">
+          FIT-PA · {{ appVersion }}
         </span>
       </div>
     </div>
-
   </div>
 </div>

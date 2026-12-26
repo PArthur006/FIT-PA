@@ -1,25 +1,25 @@
 import { Component, OnInit, OnDestroy, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AuthService, PerfilUsuario, SessaoAtiva } from '../../services/auth.service';
+import { MetricaService } from '../../services/metrica.service';
 import { ThemeService, ThemePreference } from '../../services/theme.service';
 import { PwaUpdateService } from '../../services/pwa-update.service';
 import { FeedbackService, FeedbackItem, TipoFeedback } from '../../services/feedback.service';
-import { AnalyticsTreinosComponent } from '../../components/analytics-treinos/analytics-treinos.component';
 import { APP_VERSION } from '../../core/app-version';
 import { obterDataLocalYMD } from '../../core/date-utils';
+import { PluralizarPipe } from '../../core/format-utils';
 
 @Component({
   selector: 'app-perfil',
   standalone: true,
-  imports: [CommonModule, FormsModule, AnalyticsTreinosComponent],
+  imports: [CommonModule, FormsModule, RouterLink, PluralizarPipe],
   templateUrl: './perfil.component.html',
 })
 export class PerfilComponent implements OnInit, OnDestroy {
   readonly appVersion = APP_VERSION;
-  abaAtiva: 'conta' | 'analytics' = 'conta';
   perfil: PerfilUsuario | null = null;
   carregandoPerfil: boolean = false;
 
@@ -60,8 +60,9 @@ export class PerfilComponent implements OnInit, OnDestroy {
   readonly opcoesMetaSemanal = [1, 2, 3, 4, 5, 6, 7];
   salvandoMetaSemanal: boolean = false;
 
-  // Privacidade & LGPD (Backup JSON + Exclusão de Conta)
+  // Privacidade & LGPD (Exportações CSV + Backup JSON + Exclusão de Conta)
   exportandoBackup: boolean = false;
+  exportandoCsvTipo: 'treinos' | 'pesagem' | 'prs' | null = null;
   isModalExcluirContaAberto: boolean = false;
   senhaExclusaoConta: string = '';
   excluindoConta: boolean = false;
@@ -73,6 +74,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
 
   constructor(
     private authService: AuthService,
+    private metricaService: MetricaService,
     public themeService: ThemeService,
     public pwaUpdateService: PwaUpdateService,
     private feedbackService: FeedbackService,
@@ -270,6 +272,50 @@ export class PerfilComponent implements OnInit, OnDestroy {
   selecionarTema(tema: ThemePreference) {
     this.themeService.setTema(tema);
     this.cdr.detectChanges();
+  }
+
+  alterarMetaSemanal(delta: number) {
+    const atual = this.perfil?.metaSemanalTreinos ?? 4;
+    const nova = Math.max(1, Math.min(7, atual + delta));
+    if (nova !== atual) {
+      this.selecionarMetaSemanal(nova);
+    }
+  }
+
+  exportarCsv(tipo: 'treinos' | 'pesagem' | 'prs') {
+    if (this.exportandoCsvTipo) return;
+    this.exportandoCsvTipo = tipo;
+    this.mensagemErro = '';
+    this.cdr.detectChanges();
+
+    const hoje = obterDataLocalYMD();
+    const obs$ =
+      tipo === 'treinos'
+        ? this.metricaService.exportarTreinosCsv()
+        : tipo === 'pesagem'
+          ? this.metricaService.exportarPesagemCsv()
+          : this.metricaService.exportarPrsCsv();
+
+    const nomeArquivo =
+      tipo === 'treinos'
+        ? `fitpa-treinos-${hoje}.csv`
+        : tipo === 'pesagem'
+          ? `fitpa-pesagem-${hoje}.csv`
+          : `fitpa-prs-${hoje}.csv`;
+
+    obs$.subscribe({
+      next: (blob) => {
+        this.metricaService.baixarArquivo(blob, nomeArquivo);
+        this.exportandoCsvTipo = null;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error(`Erro ao exportar CSV (${tipo}):`, err);
+        this.exportandoCsvTipo = null;
+        this.mensagemErro = 'Não foi possível exportar o arquivo CSV agora.';
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   selecionarMetaSemanal(meta: number) {

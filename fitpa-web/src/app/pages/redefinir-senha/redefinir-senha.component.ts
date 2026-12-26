@@ -18,6 +18,8 @@ export class RedefinirSenhaComponent implements OnInit {
   token = '';
   novaSenha = '';
   confirmarNovaSenha = '';
+  mostrarNovaSenha = false;
+  mostrarConfirmarSenha = false;
 
   carregando = false;
   sucesso = '';

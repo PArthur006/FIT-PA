@@ -8,6 +8,74 @@
   }
 
   <!-- ================================================= -->
+  <!-- CARD 0: MAPA CORPORAL DE FADIGA E RECUPERAÇÃO     -->
+  <!-- ================================================= -->
+  <app-body-recovery-map />
+
+  <!-- ================================================= -->
+  <!-- CARD 0B: CONSISTÊNCIA (HEATMAP + 4 KPIs)          -->
+  <!-- ================================================= -->
+  @if (historico) {
+    <div class="bg-surface-card border border-line-subtle rounded-2xl p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-ink-primary">Consistência de Treinos</h2>
+          <p class="text-xs text-ink-secondary mt-0.5">Últimas 16 semanas · intensidade por volume diário</p>
+        </div>
+        @if ((historico.semanasConsecutivasMeta ?? 0) > 0) {
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-accent-purple/15 text-accent-purple border border-accent-purple/30 shrink-0">
+            🛡 {{ historico.semanasConsecutivasMeta }} {{ historico.semanasConsecutivasMeta === 1 ? 'semana' : 'semanas' }}
+          </span>
+        }
+      </div>
+
+      <!-- 4 KPIs Consolidados -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="bg-surface-elevated rounded-xl p-3">
+          <span class="block text-[10px] uppercase tracking-wider text-ink-secondary font-semibold">Sequência</span>
+          <span class="text-base font-bold text-ink-primary">{{ historico.sequenciaAtualDias | pluralizar:'dia':'dias' }}</span>
+          <span class="block text-[10px] text-ink-secondary">Recorde: {{ historico.maiorSequenciaDias | pluralizar:'dia':'dias' }}</span>
+        </div>
+
+        <div class="bg-surface-elevated rounded-xl p-3">
+          <span class="block text-[10px] uppercase tracking-wider text-ink-secondary font-semibold">Na Semana</span>
+          <span class="text-base font-bold text-ink-primary">{{ historico.treinosNaSemana }}</span>
+          <span class="block text-[10px] text-ink-secondary">{{ formatarVolumeResumo(historico.volumeSemanaKg) }}</span>
+        </div>
+
+        <div class="bg-surface-elevated rounded-xl p-3">
+          <span class="block text-[10px] uppercase tracking-wider text-ink-secondary font-semibold">No Mês</span>
+          <span class="text-base font-bold text-ink-primary">{{ historico.treinosNoMes }}</span>
+          <span class="block text-[10px] text-ink-secondary">{{ formatarVolumeResumo(historico.volumeMesKg) }}</span>
+        </div>
+
+        <div class="bg-surface-elevated rounded-xl p-3">
+          <span class="block text-[10px] uppercase tracking-wider text-ink-secondary font-semibold">Total</span>
+          <span class="text-base font-bold text-ink-primary">{{ historico.totalTreinos }}</span>
+          <span class="block text-[10px] text-ink-secondary">{{ formatarVolumeResumo(historico.volumeTotalHistoricoKg) }}</span>
+        </div>
+      </div>
+
+      <!-- Grade Heatmap (16 semanas) -->
+      <div class="overflow-x-auto hide-scrollbar pb-1">
+        <div class="inline-flex gap-1 min-w-max">
+          @for (sem of semanasHeatmap; track $index) {
+            <div class="flex flex-col gap-1">
+              @for (cel of sem.dias; track cel.dataIso) {
+                <span
+                  [title]="cel.dataIso"
+                  [ngClass]="classeCelulaHeatmap(cel)"
+                  class="w-3.5 h-3.5 rounded-[4px] border"
+                ></span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ================================================= -->
   <!-- CARD 1: PROGRESSÃO POR EXERCÍCIO (FORÇA & CARDIO) -->
   <!-- ================================================= -->
   <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-lg">
@@ -248,19 +316,41 @@
                 @if (!isProgressaoInversa && (progressao.melhorOneRmEstimadoKg ?? 0) > 0) {
                   <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.melhorOneRmEstimadoKg }}</span>
                 } @else {
-                  <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.ultimaTonagemKg | number: '1.0-0' }}</span>
+                  <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.ultimaTonagemKg | ptBrNumber: 0 : 0 }}</span>
                 }
                 <span class="text-[11px] text-gray-500 dark:text-gray-400">kg</span>
               </div>
-              <span class="block text-[10px] text-gray-500 mt-0.5">
+              <div class="mt-0.5 flex items-center justify-between gap-1">
+                <span class="text-[10px] text-ink-secondary">
+                  @if (!isProgressaoInversa && (progressao.melhorOneRmEstimadoKg ?? 0) > 0) {
+                    1RM Est. (Epley)
+                  } @else {
+                    Última sessão
+                  }
+                </span>
                 @if (!isProgressaoInversa && (progressao.melhorOneRmEstimadoKg ?? 0) > 0) {
-                  Epley (Recorde)
-                } @else {
-                  Última sessão
+                  <button
+                    type="button"
+                    (click)="mostrarAjudaEpley = !mostrarAjudaEpley"
+                    aria-label="O que é 1RM estimado (Fórmula de Epley)?"
+                    title="O que é 1RM estimado (Fórmula de Epley)?"
+                    class="w-5 h-5 rounded-full bg-surface-elevated border border-line-subtle text-accent-purple text-[10px] font-bold flex items-center justify-center shrink-0"
+                  >
+                    ?
+                  </button>
                 }
-              </span>
+              </div>
             </div>
           </div>
+
+          @if (mostrarAjudaEpley) {
+            <div class="mb-4 p-3 rounded-xl bg-surface-elevated border border-line-subtle text-xs text-ink-secondary flex items-start justify-between gap-2 animate-expand-in">
+              <p>
+                <strong class="text-ink-primary">1RM estimado (Fórmula de Epley):</strong> estima sua carga máxima para 1 repetição com base em <code>Peso × (1 + Reps ÷ 30)</code>.
+              </p>
+              <button type="button" (click)="mostrarAjudaEpley = false" aria-label="Fechar explicação" class="text-ink-secondary font-bold shrink-0">✕</button>
+            </div>
+          }
         }
       }
 
@@ -288,7 +378,7 @@
       </div>
       @if (historico && historico.volumeMesKg > 0) {
         <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-ultra-green/15 text-emerald-700 dark:text-ultra-green border border-ultra-green/30 shrink-0">
-          Mês: {{ historico.volumeMesKg | number: '1.0-0' }} kg
+          Mês: {{ historico.volumeMesKg | ptBrNumber: 0 : 0 }} kg
         </span>
       }
     </div>
@@ -318,9 +408,9 @@
         </p>
       </div>
       <div class="flex items-center gap-1.5 text-[10px] font-bold shrink-0">
-        <span class="px-2 py-0.5 rounded bg-ultra-orange/15 text-ultra-orange">&lt;10</span>
-        <span class="px-2 py-0.5 rounded bg-ultra-green/15 text-emerald-700 dark:text-ultra-green">10–20</span>
-        <span class="px-2 py-0.5 rounded bg-ultra-purple/15 text-ultra-purple">&gt;20</span>
+        <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">&lt;10</span>
+        <span class="px-2 py-0.5 rounded bg-ultra-green/15 text-emerald-700 dark:text-ultra-green border border-ultra-green/30">10–20</span>
+        <span class="px-2 py-0.5 rounded bg-accent-purple/15 text-accent-purple border border-accent-purple/35">&gt;20</span>
       </div>
     </div>
 
@@ -434,8 +524,8 @@
             (click)="selecionarCategoria('Todos')"
             [ngClass]="
               categoriaSelecionada === 'Todos'
-                ? 'bg-ultra-purple text-white border-ultra-purple shadow-[0_0_12px_rgba(157,0,255,0.35)]'
-                : 'bg-white dark:bg-ultra-dark text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:border-ultra-purple/50'
+                ? 'bg-accent-purple-solid text-white border-accent-purple-solid'
+                : 'bg-surface-elevated text-ink-secondary border-line-subtle hover:border-accent-purple/50'
             "
             class="px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition shrink-0"
           >
@@ -448,8 +538,8 @@
               (click)="selecionarCategoria(cat.nome)"
               [ngClass]="
                 categoriaSelecionada === cat.nome
-                  ? 'bg-ultra-purple text-white border-ultra-purple shadow-[0_0_12px_rgba(157,0,255,0.35)]'
-                  : 'bg-white dark:bg-ultra-dark text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:border-ultra-purple/50'
+                  ? 'bg-accent-purple-solid text-white border-accent-purple-solid'
+                  : 'bg-surface-elevated text-ink-secondary border-line-subtle hover:border-accent-purple/50'
               "
               class="px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition shrink-0"
             >
@@ -487,8 +577,8 @@
                     (click)="selecionarExercicioDoModal(ex)"
                     [ngClass]="
                       ex.exercicioId === exercicioSelecionadoId
-                        ? 'bg-ultra-purple/10 border-ultra-purple shadow-[0_0_14px_rgba(157,0,255,0.2)]'
-                        : 'bg-gray-50 dark:bg-ultra-dark border-gray-200 dark:border-gray-800 hover:border-ultra-purple/50'
+                        ? 'bg-accent-purple/10 border-accent-purple'
+                        : 'bg-surface-elevated border-line-subtle hover:border-accent-purple/50'
                     "
                     class="w-full text-left p-3.5 rounded-xl border transition flex items-center justify-between gap-3 active:scale-[0.99]"
                   >

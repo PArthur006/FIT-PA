@@ -1,35 +1,33 @@
-<div class="min-h-screen bg-gray-100 dark:bg-ultra-dark flex items-center justify-center p-4 transition-colors duration-200">
+<div class="min-h-screen bg-surface-page flex items-center justify-center p-4 transition-colors duration-200">
+  <div class="bg-surface-card border border-line-subtle rounded-2xl shadow-xl p-7 sm:p-8 w-full max-w-md animate-modal-pop">
 
-  <!-- Card de Registro -->
-  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md animate-modal-pop">
-
-    <!-- Logo / Título -->
-    <div class="text-center mb-8">
-      <h1 class="text-4xl font-black text-gray-900 dark:text-white tracking-wider mb-1">
-        FIT<span class="text-ultra-purple">PA</span>
+    <!-- Logo Padronizado -->
+    <div class="text-center mb-7">
+      <h1 class="text-4xl font-black text-ink-primary tracking-wider mb-1">
+        FIT<span class="text-accent-purple">-PA</span>
       </h1>
-      <p class="text-gray-600 dark:text-gray-400 text-sm mt-1">Criar Nova Conta</p>
+      <p class="text-ink-secondary text-sm mt-1">Criar Nova Conta</p>
     </div>
 
     <!-- Alerta de Erro -->
-    <div
-      *ngIf="erro"
-      class="mb-6 p-3 bg-red-500/10 dark:bg-red-900/20 border border-red-500/50 text-red-600 dark:text-red-400 text-sm rounded-lg text-center font-medium"
-    >
-      {{ erro }}
-    </div>
+    @if (erro) {
+      <div class="mb-5 p-3.5 bg-red-500/10 border border-red-500/50 text-red-600 dark:text-red-400 text-sm rounded-xl text-center font-medium">
+        {{ erro }}
+      </div>
+    }
 
     <form (ngSubmit)="registrar()" #registroForm="ngForm" class="space-y-4">
-
       <!-- Nome -->
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Nome</label>
+        <label for="reg-nome" class="block text-sm font-medium text-ink-secondary mb-1.5">Nome</label>
         <input
+          id="reg-nome"
           type="text"
           name="nome"
           [(ngModel)]="formulario.nome"
           [disabled]="carregando"
-          class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
+          autocomplete="name"
+          class="w-full min-h-[48px] bg-surface-elevated text-ink-primary placeholder:text-ink-secondary/60 px-4 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
           placeholder="Seu nome"
           required
         />
@@ -37,72 +35,127 @@
 
       <!-- E-mail -->
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">E-mail</label>
+        <label for="reg-email" class="block text-sm font-medium text-ink-secondary mb-1.5">E-mail</label>
         <input
+          id="reg-email"
           type="email"
           name="email"
           [(ngModel)]="formulario.email"
           [disabled]="carregando"
           autocomplete="email"
-          class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
+          class="w-full min-h-[48px] bg-surface-elevated text-ink-primary placeholder:text-ink-secondary/60 px-4 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
           placeholder="seu@email.com"
           required
         />
       </div>
 
-      <!-- Senha -->
+      <!-- Senha com toggle 44x44px -->
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Senha</label>
-        <input
-          type="password"
-          name="password"
-          [(ngModel)]="formulario.password"
-          [disabled]="carregando"
-          autocomplete="new-password"
-          class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
-          placeholder="Mínimo 6 caracteres"
-          required
-        />
+        <label for="reg-password" class="block text-sm font-medium text-ink-secondary mb-1.5">Senha</label>
+        <div class="relative">
+          <input
+            id="reg-password"
+            [type]="mostrarSenha ? 'text' : 'password'"
+            name="password"
+            [(ngModel)]="formulario.password"
+            [disabled]="carregando"
+            autocomplete="new-password"
+            class="w-full min-h-[48px] bg-surface-elevated text-ink-primary placeholder:text-ink-secondary/60 pl-4 pr-12 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
+            placeholder="Mínimo 6 caracteres"
+            required
+          />
+          <button
+            type="button"
+            (click)="mostrarSenha = !mostrarSenha"
+            [attr.aria-label]="mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'"
+            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-ink-secondary hover:text-ink-primary rounded-lg transition"
+          >
+            @if (mostrarSenha) {
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+              </svg>
+            } @else {
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            }
+          </button>
+        </div>
+        <p class="text-[11px] mt-1.5" [ngClass]="senhaTemTamanhoMinimo ? 'text-emerald-600 dark:text-ultra-green font-semibold' : 'text-ink-secondary'">
+          {{ senhaTemTamanhoMinimo ? '✓ Mínimo de 6 caracteres atendido' : '• Use pelo menos 6 caracteres' }}
+        </p>
       </div>
 
-      <!-- Confirmação de Senha -->
+      <!-- Confirmação de Senha com toggle 44x44px -->
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Confirmar Senha</label>
-        <input
-          type="password"
-          name="confirmacaoSenha"
-          [(ngModel)]="formulario.confirmacaoSenha"
-          [disabled]="carregando"
-          autocomplete="new-password"
-          class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
-          placeholder="Repita sua senha"
-          required
-        />
+        <label for="reg-confirm" class="block text-sm font-medium text-ink-secondary mb-1.5">Confirmar Senha</label>
+        <div class="relative">
+          <input
+            id="reg-confirm"
+            [type]="mostrarConfirmacao ? 'text' : 'password'"
+            name="confirmacaoSenha"
+            [(ngModel)]="formulario.confirmacaoSenha"
+            [disabled]="carregando"
+            autocomplete="new-password"
+            class="w-full min-h-[48px] bg-surface-elevated text-ink-primary placeholder:text-ink-secondary/60 pl-4 pr-12 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
+            placeholder="Repita sua senha"
+            required
+          />
+          <button
+            type="button"
+            (click)="mostrarConfirmacao = !mostrarConfirmacao"
+            [attr.aria-label]="mostrarConfirmacao ? 'Ocultar confirmação de senha' : 'Mostrar confirmação de senha'"
+            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-ink-secondary hover:text-ink-primary rounded-lg transition"
+          >
+            @if (mostrarConfirmacao) {
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+              </svg>
+            } @else {
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            }
+          </button>
+        </div>
+        @if (formulario.confirmacaoSenha.length > 0) {
+          <p class="text-[11px] mt-1.5 font-semibold" [ngClass]="senhasCoincidem ? 'text-emerald-600 dark:text-ultra-green' : 'text-red-500'">
+            {{ senhasCoincidem ? '✓ As senhas conferem' : 'As senhas não conferem' }}
+          </p>
+        }
       </div>
 
       <!-- Botão Cadastrar -->
       <button
         type="submit"
         [disabled]="carregando"
-        class="w-full bg-ultra-purple text-white font-bold py-4 rounded-xl shadow-[0_0_15px_rgba(157,0,255,0.4)] hover:scale-[1.02] transition-transform disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed mt-2"
+        class="w-full min-h-[52px] bg-accent-purple-solid text-white font-bold py-3.5 rounded-xl hover:brightness-110 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed mt-2"
       >
         {{ carregando ? 'CRIANDO CONTA...' : 'CRIAR CONTA' }}
       </button>
 
+      <!-- Aviso LGPD + Links -->
+      <p class="text-[11px] text-ink-secondary text-center leading-relaxed pt-1">
+        Ao criar uma conta, você concorda com nossos
+        <a routerLink="/termos" class="text-accent-purple font-semibold hover:underline">Termos de Uso</a>
+        e
+        <a routerLink="/privacidade" class="text-accent-purple font-semibold hover:underline">Política de Privacidade</a>.
+      </p>
     </form>
 
     <!-- Voltar para Login -->
-    <div class="mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 text-center">
-      <p class="text-sm text-gray-600 dark:text-gray-400">
+    <div class="mt-5 pt-5 border-t border-line-subtle text-center">
+      <p class="text-sm text-ink-secondary">
         Já tem uma conta?
-        <a routerLink="/login" class="text-ultra-purple font-semibold hover:underline ml-1">
+        <a routerLink="/login" class="text-accent-purple font-semibold hover:underline inline-block py-2 px-1">
           Entrar
         </a>
       </p>
-      <span class="inline-block mt-4 text-[11px] font-mono text-gray-500 dark:text-gray-600">
-        FIT-PA {{ appVersion }}
+      <span class="inline-block mt-2 text-[11px] font-mono text-ink-secondary">
+        FIT-PA · {{ appVersion }}
       </span>
     </div>
-
   </div>
 </div>

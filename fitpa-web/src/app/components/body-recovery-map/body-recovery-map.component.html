@@ -1,0 +1,260 @@
+<div class="bg-surface-card border border-line-subtle rounded-2xl p-5 space-y-4">
+  <!-- Cabeçalho + Legenda (com símbolos + cor para WCAG 1.4.1) -->
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+    <div>
+      <h2 class="text-lg font-bold text-ink-primary">Mapa de Recuperação Muscular</h2>
+      <p class="text-xs text-ink-secondary mt-0.5">
+        Toque em um músculo no corpo ou nos chips abaixo para ver o detalhe.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-semibold text-ink-secondary">
+      <span class="inline-flex items-center gap-1">
+        <span class="text-red-500 font-bold" aria-hidden="true">▲</span>
+        Fadigado
+      </span>
+      <span class="inline-flex items-center gap-1">
+        <span class="text-amber-500 font-bold" aria-hidden="true">◐</span>
+        Recuperando
+      </span>
+      <span class="inline-flex items-center gap-1">
+        <span class="text-emerald-500 font-bold" aria-hidden="true">✓</span>
+        Recuperado
+      </span>
+      <span class="inline-flex items-center gap-1">
+        <span class="text-gray-400 font-bold" aria-hidden="true">○</span>
+        Relaxado
+      </span>
+    </div>
+  </div>
+
+  @if (erro()) {
+    <div class="p-3.5 bg-red-500/10 border border-red-500/40 text-red-600 dark:text-red-400 rounded-xl text-xs flex items-center justify-between">
+      <span>{{ erro() }}</span>
+      <button type="button" (click)="carregarRecuperacao()" class="font-bold underline">Tentar novamente</button>
+    </div>
+  }
+
+  @if (carregando() && grupos().length === 0) {
+    <div class="h-64 bg-surface-elevated rounded-2xl animate-pulse"></div>
+  } @else {
+    <!-- Toggle Frente / Costas em telas estreitas (para SVG maior e toque confortável) -->
+    <div class="grid grid-cols-2 gap-1.5 bg-surface-elevated rounded-xl p-1 sm:hidden">
+      <button
+        type="button"
+        (click)="vistaMobile.set('frente')"
+        [ngClass]="
+          vistaMobile() === 'frente'
+            ? 'bg-accent-purple-solid text-white'
+            : 'text-ink-secondary'
+        "
+        class="min-h-[40px] rounded-lg text-xs font-bold transition"
+      >
+        Frente
+      </button>
+      <button
+        type="button"
+        (click)="vistaMobile.set('costas')"
+        [ngClass]="
+          vistaMobile() === 'costas'
+            ? 'bg-accent-purple-solid text-white'
+            : 'text-ink-secondary'
+        "
+        class="min-h-[40px] rounded-lg text-xs font-bold transition"
+      >
+        Costas
+      </button>
+    </div>
+
+    <!-- Diagrama Anatômico Inline (1 grande no mobile estreito / 2 lado a lado em sm+) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-surface-elevated/60 rounded-2xl p-4">
+      <!-- Vista Frontal -->
+      <div class="flex flex-col items-center" [class.hidden]="vistaMobile() !== 'frente'" [class.sm:flex]="true">
+        <span class="hidden sm:inline text-[10px] font-extrabold uppercase tracking-widest text-ink-secondary mb-2">
+          Frente
+        </span>
+        <svg
+          [attr.viewBox]="frontViewBox"
+          role="img"
+          aria-label="Mapa muscular vista frontal"
+          class="w-full max-w-[210px] sm:max-w-[190px] h-auto select-none text-gray-300 dark:text-gray-700/80"
+        >
+          <path
+            [attr.d]="frontOutline"
+            fill="none"
+            class="stroke-gray-300 dark:stroke-gray-700"
+            stroke-width="4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          @for (regiao of frontRegions; track regiao.slug) {
+            @if (regiao.chave) {
+              <g
+                [attr.id]="'front-' + regiao.slug"
+                [attr.fill]="corDoGrupo(regiao.chave)"
+                [attr.fill-opacity]="chaveSelecionada() === regiao.chave ? 1 : 0.82"
+                [attr.stroke]="chaveSelecionada() === regiao.chave ? '#FFFFFF' : 'rgba(15, 23, 42, 0.35)'"
+                [attr.stroke-width]="chaveSelecionada() === regiao.chave ? 7 : 1.5"
+                (click)="selecionarGrupo(regiao.chave)"
+                class="cursor-pointer transition-all duration-300"
+              >
+                @for (d of regiao.paths; track $index) {
+                  <path [attr.d]="d" />
+                }
+              </g>
+            } @else {
+              <g [attr.id]="'front-' + regiao.slug" fill="currentColor" fill-opacity="0.5">
+                @for (d of regiao.paths; track $index) {
+                  <path [attr.d]="d" />
+                }
+              </g>
+            }
+          }
+        </svg>
+      </div>
+
+      <!-- Vista Traseira -->
+      <div class="flex flex-col items-center" [class.hidden]="vistaMobile() !== 'costas'" [class.sm:flex]="true">
+        <span class="hidden sm:inline text-[10px] font-extrabold uppercase tracking-widest text-ink-secondary mb-2">
+          Costas
+        </span>
+        <svg
+          [attr.viewBox]="backViewBox"
+          role="img"
+          aria-label="Mapa muscular vista traseira"
+          class="w-full max-w-[210px] sm:max-w-[190px] h-auto select-none text-gray-300 dark:text-gray-700/80"
+        >
+          <path
+            [attr.d]="backOutline"
+            fill="none"
+            class="stroke-gray-300 dark:stroke-gray-700"
+            stroke-width="4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          @for (regiao of backRegions; track regiao.slug) {
+            @if (regiao.chave) {
+              <g
+                [attr.id]="'back-' + regiao.slug"
+                [attr.fill]="corDoGrupo(regiao.chave)"
+                [attr.fill-opacity]="chaveSelecionada() === regiao.chave ? 1 : 0.82"
+                [attr.stroke]="chaveSelecionada() === regiao.chave ? '#FFFFFF' : 'rgba(15, 23, 42, 0.35)'"
+                [attr.stroke-width]="chaveSelecionada() === regiao.chave ? 7 : 1.5"
+                (click)="selecionarGrupo(regiao.chave)"
+                class="cursor-pointer transition-all duration-300"
+              >
+                @for (d of regiao.paths; track $index) {
+                  <path [attr.d]="d" />
+                }
+              </g>
+            } @else {
+              <g [attr.id]="'back-' + regiao.slug" fill="currentColor" fill-opacity="0.5">
+                @for (d of regiao.paths; track $index) {
+                  <path [attr.d]="d" />
+                }
+              </g>
+            }
+          }
+        </svg>
+      </div>
+    </div>
+
+    <!-- Resumo Interativo do Músculo Selecionado (sem excesso de bordas aninhadas) -->
+    @if (grupoSelecionado(); as sel) {
+      <div class="rounded-2xl bg-surface-elevated p-4 space-y-3 animate-fade-slide-up">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-base font-bold text-ink-primary">{{ sel.grupo }}</h3>
+              <span
+                [ngClass]="classesBadgeStatus(sel.status)"
+                class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border"
+              >
+                <span aria-hidden="true">{{ iconeStatus(sel.status) }}</span>
+                <span>{{ labelStatus(sel.status) }}</span>
+              </span>
+              @if (sel.estimuloApenasAuxiliar && sel.status !== 'relaxado') {
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-accent-purple/15 text-accent-purple">
+                  Auxiliar
+                </span>
+              }
+            </div>
+            <p class="text-xs text-ink-secondary mt-1">
+              @if (sel.status === 'relaxado') {
+                Sem dados recentes (há +10 dias) · Pronto para receber ênfase.
+              } @else {
+                <strong class="text-ink-primary">{{ sel.recuperacaoPercentual }}% recuperado</strong>
+                · Último estímulo: {{ sel.ultimoEstimuloTexto }} ({{ formatarSeries(sel.seriesUltimoEstimulo) }})
+              }
+            </p>
+          </div>
+
+          <span class="text-lg font-extrabold shrink-0" [style.color]="corPorStatus(sel.status)">
+            {{ sel.status === 'relaxado' ? '—' : sel.recuperacaoPercentual + '%' }}
+          </span>
+        </div>
+
+        <div class="w-full h-2 rounded-full bg-surface-card overflow-hidden">
+          <div
+            class="h-full rounded-full transition-all duration-500"
+            [style.width.%]="sel.status === 'relaxado' ? 100 : sel.recuperacaoPercentual"
+            [style.backgroundColor]="corPorStatus(sel.status)"
+          ></div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
+          <div>
+            <span class="block text-[10px] uppercase font-bold text-ink-secondary">Séries (7d)</span>
+            <span class="font-bold text-ink-primary">
+              {{ sel.seriesUltimos7Dias > 0 ? (sel.seriesUltimos7Dias | ptBrNumber: 0 : 1) : '—' }}
+            </span>
+          </div>
+          <div>
+            <span class="block text-[10px] uppercase font-bold text-ink-secondary">Janela base</span>
+            <span class="font-bold text-ink-primary">{{ sel.horasRecuperacaoBase }}h</span>
+          </div>
+          <div>
+            <span class="block text-[10px] uppercase font-bold text-ink-secondary">Previsão</span>
+            <span class="font-bold text-ink-primary">
+              @if (sel.horasRestantesEstimadas > 0) {
+                ~{{ sel.horasRestantesEstimadas }}h
+              } @else {
+                Pronto
+              }
+            </span>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Grade de Chips Ergonômicos (alvos confortáveis + valor explícito "—" quando sem dados) -->
+    @if (grupos().length > 0) {
+      <div class="flex flex-wrap gap-2">
+        @for (g of grupos(); track g.chave) {
+          <button
+            type="button"
+            (click)="selecionarGrupo(g.chave)"
+            [ngClass]="
+              chaveSelecionada() === g.chave
+                ? 'border-accent-purple bg-accent-purple/15 text-ink-primary'
+                : 'border-line-subtle bg-surface-elevated text-ink-secondary'
+            "
+            class="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition"
+          >
+            <span class="text-[11px] font-bold shrink-0" [style.color]="corPorStatus(g.status)" aria-hidden="true">
+              {{ iconeStatus(g.status) }}
+            </span>
+            <span>{{ g.grupo }}</span>
+            <span class="text-[11px] opacity-80">
+              {{ g.status === 'relaxado' ? '—' : g.recuperacaoPercentual + '%' }}
+            </span>
+          </button>
+        }
+      </div>
+    }
+  }
+
+  <p class="text-[11px] text-ink-secondary leading-relaxed pt-2 border-t border-line-subtle">
+    Estimativa baseada no volume de séries válidas (excluindo aquecimento), músculos auxiliares e frequência dos últimos 14 dias — não considera sono, alimentação ou estresse.
+  </p>
+</div>

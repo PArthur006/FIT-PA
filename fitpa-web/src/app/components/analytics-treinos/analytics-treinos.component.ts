@@ -32,6 +32,56 @@ import {
 } from '../../services/metrica.service';
 import { ThemeService } from '../../services/theme.service';
 import { obterDataLocalYMD } from '../../core/date-utils';
+import { BodyRecoveryMapComponent } from '../body-recovery-map/body-recovery-map.component';
+import {
+  formatarNumeroPtBr,
+  formatarTonagemKg,
+  pluralizar,
+  PluralizarPipe,
+  PtBrNumberPipe,
+} from '../../core/format-utils';
+import { Plugin } from 'chart.js';
+
+interface CelulaHeatmapAnalytics {
+  dataIso: string;
+  nivel: 0 | 1 | 2 | 3 | 4;
+  futuro: boolean;
+}
+
+interface SemanaHeatmapAnalytics {
+  dias: CelulaHeatmapAnalytics[];
+}
+
+const faixaIdealVolumePlugin: Plugin<'bar'> = {
+  id: 'faixaIdealVolume',
+  afterDatasetsDraw(chart) {
+    const yScale = chart.scales['y'];
+    const area = chart.chartArea;
+    if (!yScale || !area) return;
+
+    const ctx = chart.ctx;
+    const drawLine = (val: number, color: string, label: string) => {
+      const y = yScale.getPixelForValue(val);
+      if (y < area.top || y > area.bottom) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.25;
+      ctx.moveTo(area.left, y);
+      ctx.lineTo(area.right, y);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = '600 10px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(label, area.right - 4, y - 4);
+      ctx.restore();
+    };
+
+    drawLine(10, 'rgba(16, 185, 129, 0.65)', '10 séries');
+    drawLine(20, 'rgba(192, 132, 252, 0.75)', '20 séries');
+  },
+};
 
 Chart.register(
   LineController,
@@ -48,7 +98,7 @@ Chart.register(
 @Component({
   selector: 'app-analytics-treinos',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, BodyRecoveryMapComponent, PtBrNumberPipe, PluralizarPipe],
   templateUrl: './analytics-treinos.component.html',
 })
 export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
@@ -77,7 +127,74 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
   carregandoVolumeSemanal = false;
   exportandoTreinos = false;
   exportandoPrs = false;
+  mostrarAjudaEpley = false;
   erro = '';
+
+  get semanasHeatmap(): SemanaHeatmapAnalytics[] {
+    if (!this.historico) return [];
+    const hojeIso = obterDataLocalYMD();
+    const [ano, mes, dia] = hojeIso.split('-').map(Number);
+    const hoje = new Date(ano, mes - 1, dia);
+    const fimSemana = new Date(hoje);
+    fimSemana.setDate(hoje.getDate() + (6 - hoje.getDay()));
+
+    const mapaPorDia = new Map<string, { qtd: number; volume: number; cardio: number }>();
+    for (const d of this.historico.datasTreinadas ?? []) {
+      mapaPorDia.set(d.slice(0, 10), { qtd: 1, volume: 0, cardio: 0 });
+    }
+    for (const t of this.historico.treinosPorDia ?? []) {
+      mapaPorDia.set(t.data.slice(0, 10), {
+        qtd: t.quantidadeTreinos,
+        volume: t.volumeTotalKg,
+        cardio: t.minutosCardio,
+      });
+    }
+
+    const totalSemanas = 16;
+    const inicio = new Date(fimSemana);
+    inicio.setDate(fimSemana.getDate() - totalSemanas * 7 + 1);
+
+    const semanas: SemanaHeatmapAnalytics[] = [];
+    for (let w = 0; w < totalSemanas; w++) {
+      const dias: CelulaHeatmapAnalytics[] = [];
+      for (let d = 0; d < 7; d++) {
+        const dt = new Date(inicio);
+        dt.setDate(inicio.getDate() + w * 7 + d);
+        const iso = obterDataLocalYMD(dt);
+        const reg = mapaPorDia.get(iso);
+        let nivel: 0 | 1 | 2 | 3 | 4 = 0;
+        if (reg && reg.qtd > 0) {
+          if (reg.qtd >= 3 || reg.volume >= 12000) nivel = 4;
+          else if (reg.qtd === 2 || reg.volume >= 6000) nivel = 3;
+          else if (reg.volume >= 2000 || reg.cardio >= 30) nivel = 2;
+          else nivel = 1;
+        }
+        dias.push({ dataIso: iso, nivel, futuro: iso > hojeIso });
+      }
+      semanas.push({ dias });
+    }
+    return semanas;
+  }
+
+  classeCelulaHeatmap(celula: CelulaHeatmapAnalytics): string {
+    if (celula.nivel === 0) {
+      return celula.futuro
+        ? 'bg-surface-elevated/40 border-line-subtle/50'
+        : 'bg-surface-elevated border-line-subtle';
+    }
+    if (celula.nivel === 1) return 'bg-accent-purple/30 border-accent-purple/40';
+    if (celula.nivel === 2) return 'bg-accent-purple/55 border-accent-purple/65';
+    if (celula.nivel === 3) return 'bg-accent-purple/80 border-accent-purple';
+    return 'bg-accent-purple-solid border-accent-purple-soft';
+  }
+
+  formatarVolumeResumo(volumeKg: number | null | undefined): string {
+    const v = volumeKg ?? 0;
+    if (v >= 1000) {
+      return `${formatarNumeroPtBr(v / 1000, 1, 1)} t`;
+    }
+    return formatarTonagemKg(v);
+  }
 
   private chartExercicio: Chart | null = null;
   private chartTonagem: Chart | null = null;
@@ -592,9 +709,9 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
                 const p = pontos[item.dataIndex];
                 const prefixoPr = progressao.progressaoInversa ? 'Menor carga (PR)' : 'PR do dia';
                 return [
-                  `${prefixoPr}: ${p.cargaMaximaKg} kg`,
-                  `Tonagem: ${Math.round(p.tonagemKg).toLocaleString('pt-BR')} kg`,
-                  `${p.totalSeries} ${p.totalSeries === 1 ? 'série' : 'séries'}`,
+                  `${prefixoPr}: ${formatarNumeroPtBr(p.cargaMaximaKg, 0, 2)} kg`,
+                  `Tonagem: ${formatarTonagemKg(p.tonagemKg)}`,
+                  pluralizar(p.totalSeries, 'série', 'séries'),
                 ];
               },
             },
@@ -614,7 +731,10 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
               font: { size: 11 },
               callback: (v) => {
                 const n = Number(v);
-                return usarTonagem && n >= 1000 ? `${(n / 1000).toFixed(1)}t` : `${v} kg`;
+                if (usarTonagem && maxVal >= 1000) {
+                  return `${formatarNumeroPtBr(n / 1000, 1, 1)} t`;
+                }
+                return `${formatarNumeroPtBr(n, 0, 1)} kg`;
               },
             },
           },
@@ -636,19 +756,21 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
     const labels = dias.map((d) => this.formatarDataCurta(d.data));
     const volumes = dias.map((d) => Math.round(d.volumeTotalKg));
+    const maxVolume = Math.max(...volumes, 0);
+    const usarToneladas = maxVolume >= 1000;
 
     const isDark = this.themeService.isEscuroAtivo;
-    const tooltipBg = isDark ? '#141414' : '#ffffff';
-    const tooltipTitle = isDark ? '#9ca3af' : '#64748b';
-    const tooltipBody = isDark ? '#ffffff' : '#0f172a';
-    const gridX = isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.06)';
-    const gridY = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.08)';
-    const tickColor = isDark ? '#9ca3af' : '#475569';
-    const pointBorder = isDark ? '#0A0A0A' : '#ffffff';
+    const tooltipBg = isDark ? '#18181d' : '#ffffff';
+    const tooltipTitle = isDark ? '#a1a1aa' : '#4b5563';
+    const tooltipBody = isDark ? '#f4f4f5' : '#111827';
+    const gridX = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.06)';
+    const gridY = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
+    const tickColor = isDark ? '#a1a1aa' : '#4b5563';
+    const pointBorder = isDark ? '#0e0e11' : '#ffffff';
     const greenStroke = isDark ? '#00e676' : '#059669';
 
     const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
-    gradiente.addColorStop(0, isDark ? 'rgba(0, 230, 118, 0.3)' : 'rgba(5, 150, 105, 0.22)');
+    gradiente.addColorStop(0, isDark ? 'rgba(0, 230, 118, 0.25)' : 'rgba(5, 150, 105, 0.18)');
     gradiente.addColorStop(1, 'rgba(0, 230, 118, 0.0)');
 
     this.chartTonagem = new Chart(ctx, {
@@ -663,7 +785,7 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
             backgroundColor: gradiente,
             borderWidth: 2.5,
             fill: true,
-            tension: 0.35,
+            tension: 0.15,
             pointBackgroundColor: greenStroke,
             pointBorderColor: pointBorder,
             pointBorderWidth: 2,
@@ -694,8 +816,8 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
               label: (item) => {
                 const d = dias[item.dataIndex];
                 return [
-                  `Tonagem: ${Math.round(d.volumeTotalKg).toLocaleString('pt-BR')} kg`,
-                  `${d.totalSeries} séries no dia`,
+                  `Tonagem: ${formatarTonagemKg(d.volumeTotalKg)}`,
+                  `${pluralizar(d.totalSeries, 'série', 'séries')} no dia`,
                 ];
               },
             },
@@ -714,7 +836,9 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
               font: { size: 11 },
               callback: (v) => {
                 const n = Number(v);
-                return n >= 1000 ? `${(n / 1000).toFixed(1)}t` : `${n} kg`;
+                return usarToneladas
+                  ? `${formatarNumeroPtBr(n / 1000, 1, 1)} t`
+                  : `${formatarNumeroPtBr(n, 0, 0)} kg`;
               },
             },
           },
@@ -741,22 +865,23 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     if (!ctx) return;
 
     const isDark = this.themeService.isEscuroAtivo;
-    const tooltipBg = isDark ? '#141414' : '#ffffff';
-    const tooltipTitle = isDark ? '#9ca3af' : '#64748b';
-    const tooltipBody = isDark ? '#ffffff' : '#0f172a';
-    const gridY = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.08)';
-    const tickColor = isDark ? '#9ca3af' : '#475569';
+    const tooltipBg = isDark ? '#18181d' : '#ffffff';
+    const tooltipTitle = isDark ? '#a1a1aa' : '#4b5563';
+    const tooltipBody = isDark ? '#f4f4f5' : '#111827';
+    const gridY = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
+    const tickColor = isDark ? '#a1a1aa' : '#4b5563';
 
     const labels = this.volumeSemanal.map((v) => v.grupoMuscular);
     const series = this.volumeSemanal.map((v) => v.seriesValidas);
     const cores = this.volumeSemanal.map((v) => {
       if (v.status === 'Ideal') return isDark ? '#00e676' : '#059669';
-      if (v.status === 'Alto') return '#9d00ff';
-      return '#ff6b00';
+      if (v.status === 'Alto') return isDark ? '#c084fc' : '#7e22ce';
+      return '#f59e0b';
     });
 
     this.chartVolumeSemanal = new Chart(ctx, {
       type: 'bar',
+      plugins: [faixaIdealVolumePlugin],
       data: {
         labels,
         datasets: [

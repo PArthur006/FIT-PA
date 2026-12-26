@@ -22,8 +22,21 @@ export class RegistroComponent {
     confirmacaoSenha: '',
   };
 
+  mostrarSenha = false;
+  mostrarConfirmacao = false;
   carregando = false;
   erro = '';
+
+  get senhaTemTamanhoMinimo(): boolean {
+    return this.formulario.password.length >= 6;
+  }
+
+  get senhasCoincidem(): boolean {
+    return (
+      this.formulario.confirmacaoSenha.length > 0 &&
+      this.formulario.password === this.formulario.confirmacaoSenha
+    );
+  }
 
   constructor(
     private authService: AuthService,

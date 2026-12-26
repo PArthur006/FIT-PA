@@ -1,4 +1,4 @@
-import { Component, ChangeDetectorRef, Inject, PLATFORM_ID } from '@angular/core';
+import { Component, ChangeDetectorRef, Inject, OnInit, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { ThemeService } from '../../services/theme.service';
 import { APP_VERSION } from '../../core/app-version';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-login',
@@ -13,11 +14,12 @@ import { APP_VERSION } from '../../core/app-version';
   imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './login.component.html',
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   readonly appVersion = APP_VERSION;
 
   credenciais = { username: '', password: '', mfaCode: '' };
   precisaMfa = false;
+  mostrarSenha = false;
   carregando = false;
   erro = '';
   mensagemSucesso = '';
@@ -41,6 +43,14 @@ export class LoginComponent {
     }
     if (state?.mensagemSucesso) {
       this.mensagemSucesso = state.mensagemSucesso;
+    }
+  }
+
+  ngOnInit(): void {
+    // Pré-aquece silenciosamente a API (Render) enquanto o usuário digita e-mail e senha
+    if (isPlatformBrowser(this.platformId) && typeof fetch === 'function') {
+      const healthUrl = environment.apiUrl.replace(/\/api\/?$/i, '/health');
+      fetch(healthUrl, { method: 'GET', mode: 'cors', cache: 'no-store' }).catch(() => {});
     }
   }
 

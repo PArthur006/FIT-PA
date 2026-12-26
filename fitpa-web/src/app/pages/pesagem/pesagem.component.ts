@@ -4,6 +4,7 @@ import {
   OnDestroy,
   AfterViewInit,
   Inject,
+  Input,
   PLATFORM_ID,
   ChangeDetectorRef,
   ViewChild,
@@ -30,6 +31,8 @@ import { MedidasCorporaisComponent } from '../../components/medidas-corporais/me
 import { DecimalInputDirective } from '../../directives/decimal-input.directive';
 import { OfflineSyncService } from '../../services/offline-sync.service';
 import { obterDataLocalYMD } from '../../core/date-utils';
+import { formatarNumeroPtBr, PtBrNumberPipe } from '../../core/format-utils';
+import { ActionSheetComponent, ActionSheetItem } from '../../components/action-sheet/action-sheet.component';
 
 Chart.register(
   LineController,
@@ -46,11 +49,29 @@ export type PeriodoPesagem = 'semanal' | 'mensal' | 'trimestral';
 @Component({
   selector: 'app-pesagem',
   standalone: true,
-  imports: [CommonModule, FormsModule, MedidasCorporaisComponent, DecimalInputDirective],
+  imports: [CommonModule, FormsModule, MedidasCorporaisComponent, DecimalInputDirective, PtBrNumberPipe, ActionSheetComponent],
   templateUrl: './pesagem.component.html',
 })
 export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
+  @Input() embedded = false;
   @ViewChild('graficoPesagemCanvas') graficoCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild(MedidasCorporaisComponent) medidasComp?: MedidasCorporaisComponent;
+
+  isSheetPesoAberto = false;
+  confirmandoExclusaoPeso = false;
+  isActionSheetCorpoAberto = false;
+  erroFormularioPeso = '';
+
+  get acoesMenuCorpo(): ActionSheetItem[] {
+    return [
+      {
+        id: 'exportar-csv',
+        label: this.exportandoCsv ? 'Exportando CSV...' : 'Exportar Histórico de Pesagem (CSV)',
+        icon: 'share',
+        disabled: this.exportandoCsv || this.pesagens.length === 0,
+      },
+    ];
+  }
 
   abaAtiva: 'peso' | 'medidas' = 'peso';
   pesagens: Pesagem[] = [];
@@ -302,32 +323,41 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
     const margem = Math.max(0.5, Number(((maxPeso - minPeso) * 0.25).toFixed(1)));
 
     const isDark = this.themeService.isEscuroAtivo;
-    const tooltipBg = isDark ? '#141414' : '#ffffff';
-    const tooltipTitle = isDark ? '#9ca3af' : '#64748b';
-    const tooltipBody = isDark ? '#ffffff' : '#0f172a';
-    const gridX = isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.06)';
-    const gridY = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.08)';
-    const tickColor = isDark ? '#9ca3af' : '#475569';
-    const pointBorder = isDark ? '#0A0A0A' : '#ffffff';
+    const tooltipBg = isDark ? '#18181d' : '#ffffff';
+    const tooltipTitle = isDark ? '#a1a1aa' : '#4b5563';
+    const tooltipBody = isDark ? '#f4f4f5' : '#111827';
+    const gridX = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.06)';
+    const gridY = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
+    const tickColor = isDark ? '#a1a1aa' : '#4b5563';
+    const pointBorder = isDark ? '#0e0e11' : '#ffffff';
 
     const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
-    gradiente.addColorStop(0, isDark ? 'rgba(157, 0, 255, 0.35)' : 'rgba(157, 0, 255, 0.22)');
-    gradiente.addColorStop(1, 'rgba(157, 0, 255, 0.0)');
+    gradiente.addColorStop(0, isDark ? 'rgba(192, 132, 252, 0.28)' : 'rgba(126, 34, 206, 0.18)');
+    gradiente.addColorStop(1, 'rgba(147, 51, 234, 0.0)');
+
+    // Escala temporal linear real: preserva distância proporcional entre datas (ex: 2 dias vs 9 dias)
+    const paraDiaMs = (iso: string): number => {
+      const [a, m, d] = iso.slice(0, 10).split('-').map(Number);
+      return Date.UTC(a, m - 1, d);
+    };
+    const pontos = dadosPeriodo.map((p) => ({
+      x: paraDiaMs(p.data),
+      y: Number(p.peso),
+    }));
 
     this.chart = new Chart(ctx, {
       type: 'line',
       data: {
-        labels,
         datasets: [
           {
             label: 'Peso (kg)',
-            data: valores,
-            borderColor: '#9d00ff',
+            data: pontos,
+            borderColor: isDark ? '#c084fc' : '#7e22ce',
             backgroundColor: gradiente,
             borderWidth: 2.5,
             fill: true,
-            tension: 0.35,
-            pointBackgroundColor: isDark ? '#c084fc' : '#9d00ff',
+            tension: 0.15,
+            pointBackgroundColor: isDark ? '#d8b4fe' : '#7e22ce',
             pointBorderColor: pointBorder,
             pointBorderWidth: 2,
             pointRadius: dadosPeriodo.length > 20 ? 3 : 5,
@@ -339,7 +369,8 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
         responsive: true,
         maintainAspectRatio: false,
         interaction: {
-          mode: 'index',
+          mode: 'nearest',
+          axis: 'x',
           intersect: false,
         },
         plugins: {
@@ -350,7 +381,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
             backgroundColor: tooltipBg,
             titleColor: tooltipTitle,
             bodyColor: tooltipBody,
-            borderColor: '#9d00ff',
+            borderColor: isDark ? '#c084fc' : '#7e22ce',
             borderWidth: 1,
             padding: 10,
             displayColors: false,
@@ -359,12 +390,13 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
                 const idx = items[0]?.dataIndex ?? 0;
                 return datasCompletas[idx] ?? '';
               },
-              label: (item) => `${Number(item.parsed.y).toFixed(2)} kg`,
+              label: (item) => `${formatarNumeroPtBr(Number(item.parsed.y), 1, 2)} kg`,
             },
           },
         },
         scales: {
           x: {
+            type: 'linear',
             grid: {
               color: gridX,
             },
@@ -373,7 +405,13 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
               font: { size: 11 },
               maxRotation: 0,
               autoSkip: true,
-              maxTicksLimit: 7,
+              maxTicksLimit: 6,
+              callback: (value) => {
+                const dt = new Date(Number(value));
+                const dd = String(dt.getUTCDate()).padStart(2, '0');
+                const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+                return `${dd}/${mm}`;
+              },
             },
           },
           y: {
@@ -385,7 +423,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
             ticks: {
               color: tickColor,
               font: { size: 11 },
-              callback: (value) => `${value} kg`,
+              callback: (value) => `${formatarNumeroPtBr(Number(value), 1, 1)} kg`,
             },
           },
         },
@@ -400,11 +438,42 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  abrirNovoRegistro(): void {
+    if (this.abaAtiva === 'medidas') {
+      this.medidasComp?.abrirFormulario();
+      return;
+    }
+    this.pesagemEmEdicao = null;
+    this.novoPeso = this.pesoAtual ?? null;
+    this.dataSelecionada = this.obterDataAtualFormatada();
+    this.erroFormularioPeso = '';
+    this.confirmandoExclusaoPeso = false;
+    this.isSheetPesoAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharSheetPeso(): void {
+    this.isSheetPesoAberto = false;
+    this.confirmandoExclusaoPeso = false;
+    this.erroFormularioPeso = '';
+    this.pesagemEmEdicao = null;
+    this.novoPeso = null;
+    this.dataSelecionada = this.obterDataAtualFormatada();
+    this.cdr.detectChanges();
+  }
+
+  aoSelecionarAcaoMenuCorpo(acaoId: string): void {
+    if (acaoId === 'exportar-csv') {
+      this.exportarHistoricoPesagem();
+    }
+  }
+
   /*
    * Salvamento
    * Valida data, evita duplicidade e decide entre criar ou atualizar.
    */
   salvarPeso(): void {
+    this.erroFormularioPeso = '';
     if (!this.novoPeso || !this.dataSelecionada) return;
 
     const dataJaExiste = this.pesagens.some((p) => {
@@ -414,12 +483,14 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
     });
 
     if (this.dataSelecionada > this.obterDataAtualFormatada()) {
-      alert('Você não pode registrar um peso para uma data futura.');
+      this.erroFormularioPeso = 'Você não pode registrar um peso para uma data futura.';
+      this.cdr.detectChanges();
       return;
     }
 
     if (dataJaExiste) {
-      alert('Você já registrou um peso para este dia. Edite o registro existente na lista abaixo.');
+      this.erroFormularioPeso = 'Já existe um registro nesta data. Toque nele no histórico para editar.';
+      this.cdr.detectChanges();
       return;
     }
 
@@ -434,7 +505,8 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
         next: () => this.cancelarEdicao(),
         error: (err) => {
           console.error('Erro ao atualizar pesagem:', err);
-          alert('Erro ao atualizar. Verifique se a data já existe.');
+          this.erroFormularioPeso = 'Erro ao atualizar. Verifique se a data já existe.';
+          this.cdr.detectChanges();
         },
       });
     } else {
@@ -451,12 +523,10 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
           if (err?.status === 0 || (this.isBrowser && !navigator.onLine)) {
             this.offlineSyncService.enfileirarPesagem(novaPesagem.data, novaPesagem.peso);
             this.cancelarEdicao();
-            alert(
-              'Sem conexão. A pesagem foi salva na fila offline e será sincronizada automaticamente.',
-            );
             return;
           }
-          alert('Erro ao registrar. Verifique se a data já existe.');
+          this.erroFormularioPeso = 'Erro ao registrar. Verifique se a data já existe.';
+          this.cdr.detectChanges();
         },
       });
     }
@@ -466,28 +536,30 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
     this.pesagemEmEdicao = p;
     this.novoPeso = p.peso;
     this.dataSelecionada = this.extrairDataParaInput(p.data);
+    this.erroFormularioPeso = '';
+    this.confirmandoExclusaoPeso = false;
+    this.isSheetPesoAberto = true;
     this.cdr.detectChanges();
   }
 
   deletarPeso(id: number | undefined): void {
     if (!id) return;
 
-    if (confirm('Tem certeza que deseja excluir este registro?')) {
-      this.pesagemService.deletarPesagem(id).subscribe({
-        next: () => {
-          if (this.pesagemEmEdicao?.id === id) this.cancelarEdicao();
-          this.carregarPesagens();
-        },
-        error: (err) => console.error('Erro ao excluir pesagem:', err),
-      });
-    }
+    this.pesagemService.deletarPesagem(id).subscribe({
+      next: () => {
+        this.fecharSheetPeso();
+        this.carregarPesagens();
+      },
+      error: (err) => {
+        console.error('Erro ao excluir pesagem:', err);
+        this.erroFormularioPeso = 'Não foi possível excluir o registro.';
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   cancelarEdicao(): void {
-    this.pesagemEmEdicao = null;
-    this.novoPeso = null;
-    this.dataSelecionada = this.obterDataAtualFormatada();
-    this.cdr.detectChanges();
+    this.fecharSheetPeso();
     this.carregarPesagens();
   }
 }

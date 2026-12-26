@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { MedidaService, MedidaCreateDto, MedidaResponseDto } from '../../services/medida.service';
 import { DecimalInputDirective } from '../../directives/decimal-input.directive';
 import { obterDataLocalYMD } from '../../core/date-utils';
+import { PtBrNumberPipe } from '../../core/format-utils';
 
 @Component({
   selector: 'app-medidas-corporais',
   standalone: true,
-  imports: [CommonModule, FormsModule, DecimalInputDirective],
+  imports: [CommonModule, FormsModule, DecimalInputDirective, PtBrNumberPipe],
   templateUrl: './medidas-corporais.component.html',
 })
 export class MedidasCorporaisComponent implements OnInit {
@@ -17,6 +18,7 @@ export class MedidasCorporaisComponent implements OnInit {
   salvando = false;
   erro = '';
   sucesso = '';
+  isSheetFormAberto = false;
 
   form: MedidaCreateDto = this.criarFormVazio();
 
@@ -57,6 +59,18 @@ export class MedidasCorporaisComponent implements OnInit {
     });
   }
 
+  abrirFormulario(): void {
+    this.erro = '';
+    this.sucesso = '';
+    this.isSheetFormAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharFormulario(): void {
+    this.isSheetFormAberto = false;
+    this.cdr.detectChanges();
+  }
+
   salvar(): void {
     if (this.salvando) return;
     this.salvando = true;
@@ -70,6 +84,7 @@ export class MedidasCorporaisComponent implements OnInit {
         this.form = this.criarFormVazio();
         this.form.alturaCm = alturaPreservada;
         this.salvando = false;
+        this.isSheetFormAberto = false;
         this.sucesso = 'Medidas registradas com sucesso!';
         this.carregarMedidas();
       },

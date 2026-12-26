@@ -1,26 +1,24 @@
-<div class="min-h-screen bg-gray-100 dark:bg-ultra-dark flex items-center justify-center p-4 transition-colors duration-200">
+<div class="min-h-screen bg-surface-page flex items-center justify-center p-4 transition-colors duration-200">
+  <div class="bg-surface-card border border-line-subtle rounded-2xl shadow-xl p-7 sm:p-8 w-full max-w-md animate-modal-pop">
 
-  <!-- Card de Redefinição -->
-  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md animate-modal-pop">
-
-    <!-- Logo / Título -->
-    <div class="text-center mb-8">
-      <h1 class="text-4xl font-black text-gray-900 dark:text-white tracking-wider mb-1">
-        FIT<span class="text-ultra-purple">PA</span>
+    <!-- Logo Padronizado -->
+    <div class="text-center mb-7">
+      <h1 class="text-4xl font-black text-ink-primary tracking-wider mb-1">
+        FIT<span class="text-accent-purple">-PA</span>
       </h1>
-      <p class="text-gray-600 dark:text-gray-400 text-sm mt-1">Definir Nova Senha</p>
+      <p class="text-ink-secondary text-sm mt-1">Definir Nova Senha</p>
     </div>
 
-    <!-- Alerta de Sucesso -->
+    <!-- Alerta de Sucesso (verde reservado para confirmação pós-salvamento) -->
     @if (sucesso) {
-      <div class="mb-6 p-4 bg-ultra-green/10 border border-ultra-green text-emerald-700 dark:text-ultra-green text-sm rounded-xl text-center font-semibold">
+      <div class="mb-5 p-4 bg-ultra-green/10 border border-ultra-green text-emerald-700 dark:text-ultra-green text-sm rounded-xl text-center font-semibold">
         {{ sucesso }}
       </div>
     }
 
     <!-- Alerta de Erro -->
     @if (erro) {
-      <div class="mb-6 p-3 bg-red-500/10 dark:bg-red-900/20 border border-red-500/50 text-red-600 dark:text-red-400 text-sm rounded-lg text-center font-medium">
+      <div class="mb-5 p-3.5 bg-red-500/10 border border-red-500/50 text-red-600 dark:text-red-400 text-sm rounded-xl text-center font-medium">
         {{ erro }}
       </div>
     }
@@ -28,37 +26,77 @@
     @if (!sucesso) {
       <form (ngSubmit)="redefinir()" #redefinirForm="ngForm" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Nova Senha</label>
-          <input
-            type="password"
-            name="novaSenha"
-            [(ngModel)]="novaSenha"
-            [disabled]="carregando || !token"
-            autocomplete="new-password"
-            class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
-            placeholder="Mínimo 6 caracteres"
-            required
-          />
+          <label for="reset-pass" class="block text-sm font-medium text-ink-secondary mb-1.5">Nova Senha</label>
+          <div class="relative">
+            <input
+              id="reset-pass"
+              [type]="mostrarNovaSenha ? 'text' : 'password'"
+              name="novaSenha"
+              [(ngModel)]="novaSenha"
+              [disabled]="carregando || !token"
+              autocomplete="new-password"
+              class="w-full min-h-[48px] bg-surface-elevated text-ink-primary placeholder:text-ink-secondary/60 pl-4 pr-12 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
+              placeholder="Mínimo 6 caracteres"
+              required
+            />
+            <button
+              type="button"
+              (click)="mostrarNovaSenha = !mostrarNovaSenha"
+              [attr.aria-label]="mostrarNovaSenha ? 'Ocultar nova senha' : 'Mostrar nova senha'"
+              class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-ink-secondary hover:text-ink-primary rounded-lg transition"
+            >
+              @if (mostrarNovaSenha) {
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                </svg>
+              } @else {
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              }
+            </button>
+          </div>
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1">Confirmar Nova Senha</label>
-          <input
-            type="password"
-            name="confirmarNovaSenha"
-            [(ngModel)]="confirmarNovaSenha"
-            [disabled]="carregando || !token"
-            autocomplete="new-password"
-            class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition placeholder-gray-400 dark:placeholder-gray-600 disabled:opacity-50"
-            placeholder="Repita a nova senha"
-            required
-          />
+          <label for="reset-confirm" class="block text-sm font-medium text-ink-secondary mb-1.5">Confirmar Nova Senha</label>
+          <div class="relative">
+            <input
+              id="reset-confirm"
+              [type]="mostrarConfirmarSenha ? 'text' : 'password'"
+              name="confirmarNovaSenha"
+              [(ngModel)]="confirmarNovaSenha"
+              [disabled]="carregando || !token"
+              autocomplete="new-password"
+              class="w-full min-h-[48px] bg-surface-elevated text-ink-primary placeholder:text-ink-secondary/60 pl-4 pr-12 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
+              placeholder="Repita a nova senha"
+              required
+            />
+            <button
+              type="button"
+              (click)="mostrarConfirmarSenha = !mostrarConfirmarSenha"
+              [attr.aria-label]="mostrarConfirmarSenha ? 'Ocultar confirmação de senha' : 'Mostrar confirmação de senha'"
+              class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-ink-secondary hover:text-ink-primary rounded-lg transition"
+            >
+              @if (mostrarConfirmarSenha) {
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                </svg>
+              } @else {
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              }
+            </button>
+          </div>
         </div>
 
         <button
           type="submit"
           [disabled]="carregando || !token"
-          class="w-full bg-ultra-green text-black font-bold py-4 rounded-xl shadow-[0_0_15px_rgba(0,230,118,0.3)] hover:brightness-110 transition disabled:opacity-50 disabled:cursor-not-allowed mt-2"
+          class="w-full min-h-[52px] bg-accent-purple-solid text-white font-bold py-3.5 rounded-xl hover:brightness-110 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed mt-2"
         >
           {{ carregando ? 'SALVANDO...' : 'REDEFINIR SENHA' }}
         </button>
@@ -66,16 +104,15 @@
     }
 
     <!-- Voltar para Login -->
-    <div class="mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 text-center">
-      <a routerLink="/login" class="text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition">
+    <div class="mt-6 pt-5 border-t border-line-subtle text-center">
+      <a routerLink="/login" class="inline-block py-2 px-2 text-sm font-semibold text-accent-purple hover:underline transition">
         ← Voltar para o Login
       </a>
       <div>
-        <span class="inline-block mt-4 text-[11px] font-mono text-gray-500 dark:text-gray-600">
-          FIT-PA {{ appVersion }}
+        <span class="inline-block mt-2 text-[11px] font-mono text-ink-secondary">
+          FIT-PA · {{ appVersion }}
         </span>
       </div>
     </div>
-
   </div>
 </div>
