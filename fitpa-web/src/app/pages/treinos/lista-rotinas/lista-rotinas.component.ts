@@ -1,7 +1,7 @@
-import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, PLATFORM_ID, ChangeDetectorRef, signal } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin, Subscription } from 'rxjs';
 import {
   RotinaService,
   RotinaResponseDto,
@@ -10,6 +10,11 @@ import {
 } from '../../../services/rotina.service';
 import { ExercicioService, Exercicio } from '../../../services/exercicio.service';
 import { TreinoService } from '../../../services/treino.service';
+import { CatalogoComponent } from '../../catalogo/catalogo.component';
+import { PluralizarPipe } from '../../../core/format-utils';
+import { ActionSheetComponent, ActionSheetItem } from '../../../components/action-sheet/action-sheet.component';
+
+export type AbaRotinas = 'fichas' | 'catalogo';
 
 export type TemplateId = 'ppl' | 'upper-lower' | 'full-body';
 
@@ -31,11 +36,26 @@ export interface TemplateRotinaInfo {
 @Component({
   selector: 'app-lista-rotinas',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, CatalogoComponent, PluralizarPipe, ActionSheetComponent],
   templateUrl: './lista-rotinas.component.html',
 })
-export class ListaRotinasComponent implements OnInit {
+export class ListaRotinasComponent implements OnInit, OnDestroy {
+  readonly abaAtiva = signal<AbaRotinas>('fichas');
+  private querySub: Subscription | null = null;
+
   rotinas: RotinaResponseDto[] = [];
+  rotinasExpandidas = new Set<number>();
+  rotinaActionSheet: RotinaResponseDto | null = null;
+
+  private readonly nomesDiasSemana = [
+    'domingo',
+    'segunda-feira',
+    'terça-feira',
+    'quarta-feira',
+    'quinta-feira',
+    'sexta-feira',
+    'sábado',
+  ];
   carregando: boolean = false;
   erro: string = '';
   mensagemSucesso: string = '';
@@ -149,6 +169,7 @@ export class ListaRotinasComponent implements OnInit {
     private rotinaService: RotinaService,
     private exercicioService: ExercicioService,
     private treinoService: TreinoService,
+    private route: ActivatedRoute,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object,
     private cdr: ChangeDetectorRef
@@ -169,9 +190,29 @@ export class ListaRotinasComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.querySub = this.route.queryParamMap.subscribe((params) => {
+      const tab = (params.get('tab') || '').toLowerCase();
+      this.abaAtiva.set(tab === 'catalogo' ? 'catalogo' : 'fichas');
+    });
+
     if (isPlatformBrowser(this.platformId)) {
       this.carregarRotinas();
     }
+  }
+
+  ngOnDestroy(): void {
+    this.querySub?.unsubscribe();
+  }
+
+  selecionarAba(aba: AbaRotinas): void {
+    if (this.abaAtiva() === aba) return;
+    this.abaAtiva.set(aba);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: aba === 'catalogo' ? 'catalogo' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   carregarRotinas() {
@@ -201,7 +242,69 @@ export class ListaRotinasComponent implements OnInit {
   }
 
   editarRotina(rotina: RotinaResponseDto) {
-    this.router.navigate(['/nova-rotina', rotina.id]);
+    this.router.navigate(['/editar-rotina', rotina.id]);
+  }
+
+  isRotinaDeHoje(rotina: RotinaResponseDto): boolean {
+    if (!rotina.diaDaSemana) return false;
+    const hojeNome = this.nomesDiasSemana[new Date().getDay()];
+    const diaNorm = rotina.diaDaSemana.trim().toLowerCase();
+    return diaNorm === hojeNome || diaNorm.startsWith(hojeNome.split('-')[0]);
+  }
+
+  totalSeriesRotina(rotina: RotinaResponseDto): number {
+    return rotina.exercicios.reduce(
+      (acc, ex) => acc + (ex.tipo === 'Cardio' ? 0 : (ex.series ?? 3)),
+      0
+    );
+  }
+
+  isRotinaExpandida(rotinaId: number): boolean {
+    return this.rotinasExpandidas.has(rotinaId);
+  }
+
+  alternarExpansaoRotina(rotinaId: number): void {
+    if (this.rotinasExpandidas.has(rotinaId)) {
+      this.rotinasExpandidas.delete(rotinaId);
+    } else {
+      this.rotinasExpandidas.add(rotinaId);
+    }
+    this.cdr.detectChanges();
+  }
+
+  exerciciosVisiveis(rotina: RotinaResponseDto) {
+    return this.isRotinaExpandida(rotina.id) ? rotina.exercicios : rotina.exercicios.slice(0, 3);
+  }
+
+  get acoesRotinaSheet(): ActionSheetItem[] {
+    return [
+      { id: 'editar', label: 'Editar rotina', icon: 'edit' },
+      { id: 'duplicar', label: 'Duplicar rotina', icon: 'copy', disabled: this.duplicandoId !== null },
+      { id: 'excluir', label: 'Excluir rotina', icon: 'trash', destructive: true },
+    ];
+  }
+
+  abrirActionSheetRotina(rotina: RotinaResponseDto, event: Event): void {
+    event.stopPropagation();
+    this.rotinaActionSheet = rotina;
+    this.cdr.detectChanges();
+  }
+
+  fecharActionSheetRotina(): void {
+    this.rotinaActionSheet = null;
+    this.cdr.detectChanges();
+  }
+
+  aoSelecionarAcaoRotina(acaoId: string): void {
+    const rotina = this.rotinaActionSheet;
+    if (!rotina) return;
+    if (acaoId === 'editar') {
+      this.editarRotina(rotina);
+    } else if (acaoId === 'duplicar') {
+      this.duplicarRotina(rotina);
+    } else if (acaoId === 'excluir') {
+      this.abrirModalExclusao(rotina);
+    }
   }
 
   duplicarRotina(rotina: RotinaResponseDto) {

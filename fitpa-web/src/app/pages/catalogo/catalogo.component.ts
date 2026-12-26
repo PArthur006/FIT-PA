@@ -1,14 +1,17 @@
-import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, Inject, Input, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import {
   ExercicioService,
   Exercicio,
   TipoExercicio,
 } from '../../services/exercicio.service';
 import { RotinaService, RotinaResponseDto } from '../../services/rotina.service';
-import { DecimalInputDirective } from '../../directives/decimal-input.directive';
+import {
+  ExercicioSheetComponent,
+  AdicionarExercicioRotinaEvento,
+} from '../../components/exercicio-sheet/exercicio-sheet.component';
+import { PluralizarPipe } from '../../core/format-utils';
 
 interface GrupoCatalogo {
   grupo: string;
@@ -18,10 +21,11 @@ interface GrupoCatalogo {
 @Component({
   selector: 'app-catalogo',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DecimalInputDirective],
+  imports: [CommonModule, FormsModule, ExercicioSheetComponent, PluralizarPipe],
   templateUrl: './catalogo.component.html',
 })
 export class CatalogoComponent implements OnInit {
+  @Input() embedded = false;
   catalogoCompleto: Exercicio[] = [];
   exerciciosFiltrados: Exercicio[] = [];
   gruposSegmentados: GrupoCatalogo[] = [];
@@ -35,6 +39,7 @@ export class CatalogoComponent implements OnInit {
 
   // Modal de detalhes e Cross-reference com Rotinas
   exercicioSelecionado: Exercicio | null = null;
+  exercicioDemo: Exercicio | null = null;
   rotinasUsuario: RotinaResponseDto[] = [];
   rotinasComExercicio: RotinaResponseDto[] = [];
   rotinasDisponiveis: RotinaResponseDto[] = [];
@@ -116,6 +121,22 @@ export class CatalogoComponent implements OnInit {
   selecionarGrupo(grupo: string) {
     this.grupoSelecionado = grupo;
     this.aplicarFiltros();
+  }
+
+  obterTagDestaqueCard(ex: Exercicio): string | null {
+    const tags = ex.tags ?? [];
+    const ignorar = ex.grupoMuscular.trim().toLowerCase();
+    const util = tags.find((t) => t.trim().toLowerCase() !== ignorar);
+    return util ?? null;
+  }
+
+  aoAdicionarPeloSheet(ev: AdicionarExercicioRotinaEvento): void {
+    this.rotinaSelecionadaId = ev.rotinaId;
+    this.seriesParaAdicionar = ev.series;
+    this.duracaoParaAdicionar = ev.duracaoMinutos;
+    this.distanciaParaAdicionar = ev.distanciaKm;
+    this.nivelParaAdicionar = ev.nivel;
+    this.confirmarAdicaoARotina();
   }
 
   aplicarFiltros() {

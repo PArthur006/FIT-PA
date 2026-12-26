@@ -99,6 +99,29 @@ export interface VolumeGrupoMuscularDto {
   status: 'Abaixo' | 'Ideal' | 'Alto';
 }
 
+export type StatusRecuperacaoMuscular = 'fadigado' | 'recuperando' | 'recuperado' | 'relaxado';
+
+export interface RecuperacaoGrupoMuscularDto {
+  grupo: string;
+  chave: string;
+  recuperacaoPercentual: number;
+  fadigaResidualPercentual: number;
+  status: StatusRecuperacaoMuscular;
+  horasRecuperacaoBase: number;
+  horasRestantesEstimadas: number;
+  ultimoEstimuloData: string | null;
+  ultimoEstimuloTexto: string;
+  seriesUltimoEstimulo: number;
+  seriesUltimos7Dias: number;
+  estimuloApenasAuxiliar: boolean;
+}
+
+export interface RecuperacaoMuscularResponse {
+  geradoEmUtc: string;
+  janelaDias: number;
+  grupos: RecuperacaoGrupoMuscularDto[];
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -122,7 +145,12 @@ export class MetricaService {
   }
 
   obterExerciciosPraticados(): Observable<ExercicioPraticadoResumo[]> {
-    return this.http.get<ExercicioPraticadoResumo[]>(`${this.apiUrl}/exercicios-praticados`);
+    const uid = this.authService.obterUsuarioId();
+    const chave = uid ? `fitpa_swr_${uid}_metricas_exercicios_praticados` : null;
+    return comCacheSwr(
+      chave,
+      this.http.get<ExercicioPraticadoResumo[]>(`${this.apiUrl}/exercicios-praticados`)
+    );
   }
 
   obterProgressaoExercicio(exercicioId: number): Observable<ExercicioProgressaoResponse> {
@@ -130,9 +158,23 @@ export class MetricaService {
   }
 
   obterVolumeSemanal(dias: number = 7): Observable<VolumeGrupoMuscularDto[]> {
-    return this.http.get<VolumeGrupoMuscularDto[]>(`${this.apiUrl}/volume-semanal`, {
-      params: { dias: dias.toString() },
-    });
+    const uid = this.authService.obterUsuarioId();
+    const chave = uid ? `fitpa_swr_${uid}_metricas_volume_semanal_${dias}` : null;
+    return comCacheSwr(
+      chave,
+      this.http.get<VolumeGrupoMuscularDto[]>(`${this.apiUrl}/volume-semanal`, {
+        params: { dias: dias.toString() },
+      })
+    );
+  }
+
+  obterRecuperacaoMuscular(): Observable<RecuperacaoMuscularResponse> {
+    const uid = this.authService.obterUsuarioId();
+    const chave = uid ? `fitpa_swr_${uid}_metricas_recuperacao_muscular` : null;
+    return comCacheSwr(
+      chave,
+      this.http.get<RecuperacaoMuscularResponse>(`${this.apiUrl}/recuperacao-muscular`)
+    );
   }
 
   exportarPesagemCsv(): Observable<Blob> {

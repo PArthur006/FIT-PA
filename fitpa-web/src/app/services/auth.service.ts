@@ -25,6 +25,7 @@ export interface SessaoAtiva {
   dispositivo: string;
   criadoEmUtc: string;
   expiraEmUtc: string;
+  isAtual?: boolean;
 }
 
 export interface TokenClaimsUsuario {
@@ -326,7 +327,9 @@ export class AuthService {
   }
 
   listarSessoes(): Observable<SessaoAtiva[]> {
-    return this.http.get<SessaoAtiva[]>(`${this.apiUrl}/sessoes`);
+    const refresh = this.obterRefreshToken();
+    const headers = refresh ? { 'X-Refresh-Token': refresh } : undefined;
+    return this.http.get<SessaoAtiva[]>(`${this.apiUrl}/sessoes`, { headers });
   }
 
   revogarSessao(id: number): Observable<{ mensagem: string }> {

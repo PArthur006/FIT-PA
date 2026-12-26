@@ -4,7 +4,7 @@ import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { TipoExercicio } from './exercicio.service';
 import { AuthService } from './auth.service';
-import { invalidarCacheSwrPorPrefixo } from '../core/swr-cache.util';
+import { comCacheSwr, invalidarCacheSwr, invalidarCacheSwrPorPrefixo } from '../core/swr-cache.util';
 import { obterDataLocalYMD } from '../core/date-utils';
 
 export type TipoSerie = 'Trabalho' | 'Aquecimento' | 'DropSet' | 'Falha';
@@ -41,6 +41,8 @@ export interface TreinoExercicioResponseDto {
   grupoMuscular: string;
   tipo: TipoExercicio;
   progressaoInversa?: boolean;
+  midiaUrls?: string[];
+  instrucoes?: string[];
   ordem: number;
   series: TreinoSerieDto[];
   duracaoMinutos?: number | null;
@@ -93,11 +95,15 @@ export class TreinoService {
     private authService: AuthService
   ) {}
 
-  private invalidarCacheMetricas(): void {
+  private invalidarCacheTreinoEMetricas(): void {
     const uid = this.authService.obterUsuarioId();
-    if (uid) {
-      invalidarCacheSwrPorPrefixo(`fitpa_swr_${uid}_metricas_historico_`);
-    }
+    if (!uid) return;
+    invalidarCacheSwrPorPrefixo(`fitpa_swr_${uid}_treino_data_`);
+    invalidarCacheSwr(`fitpa_swr_${uid}_ultimas_execucoes`);
+    invalidarCacheSwrPorPrefixo(`fitpa_swr_${uid}_metricas_historico_`);
+    invalidarCacheSwr(`fitpa_swr_${uid}_metricas_recuperacao_muscular`);
+    invalidarCacheSwr(`fitpa_swr_${uid}_metricas_exercicios_praticados`);
+    invalidarCacheSwrPorPrefixo(`fitpa_swr_${uid}_metricas_volume_semanal_`);
   }
 
   obterHojeIso(data: Date = new Date()): string {
@@ -115,7 +121,9 @@ export class TreinoService {
   }
 
   obterTreinoPorData(data: string): Observable<TreinoResponseDto | null> {
-    return this.http.get<TreinoResponseDto | null>(`${this.apiUrl}/data/${data}`);
+    const uid = this.authService.obterUsuarioId();
+    const chave = uid && data ? `fitpa_swr_${uid}_treino_data_${data}` : null;
+    return comCacheSwr(chave, this.http.get<TreinoResponseDto | null>(`${this.apiUrl}/data/${data}`));
   }
 
   obterUltimoTreino(): Observable<TreinoResponseDto | null> {
@@ -124,24 +132,30 @@ export class TreinoService {
 
   obterUltimasExecucoes(excluirTreinoId?: number | null): Observable<UltimaExecucaoExercicioDto[]> {
     const query = excluirTreinoId ? `?excluirTreinoId=${excluirTreinoId}` : '';
-    return this.http.get<UltimaExecucaoExercicioDto[]>(`${this.apiUrl}/ultimas-execucoes${query}`);
+    const req$ = this.http.get<UltimaExecucaoExercicioDto[]>(`${this.apiUrl}/ultimas-execucoes${query}`);
+    if (excluirTreinoId) {
+      return req$;
+    }
+    const uid = this.authService.obterUsuarioId();
+    const chave = uid ? `fitpa_swr_${uid}_ultimas_execucoes` : null;
+    return comCacheSwr(chave, req$);
   }
 
   registrarTreino(treino: TreinoCreateDto): Observable<TreinoSalvoResponseDto> {
     return this.http
       .post<TreinoSalvoResponseDto>(this.apiUrl, treino)
-      .pipe(tap(() => this.invalidarCacheMetricas()));
+      .pipe(tap(() => this.invalidarCacheTreinoEMetricas()));
   }
 
   atualizarTreino(id: number, treino: TreinoCreateDto): Observable<TreinoSalvoResponseDto> {
     return this.http
       .put<TreinoSalvoResponseDto>(`${this.apiUrl}/${id}`, treino)
-      .pipe(tap(() => this.invalidarCacheMetricas()));
+      .pipe(tap(() => this.invalidarCacheTreinoEMetricas()));
   }
 
   deletarTreino(id: number): Observable<{ mensagem: string }> {
     return this.http
       .delete<{ mensagem: string }>(`${this.apiUrl}/${id}`)
-      .pipe(tap(() => this.invalidarCacheMetricas()));
+      .pipe(tap(() => this.invalidarCacheTreinoEMetricas()));
   }
 }

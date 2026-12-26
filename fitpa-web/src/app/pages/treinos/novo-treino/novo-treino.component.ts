@@ -22,6 +22,7 @@ import {
 } from '../../../services/treino.service';
 import { calcularOneRmEpley } from '../../../core/fitness-math';
 import { obterDataLocalYMD } from '../../../core/date-utils';
+import { formatarCronometroTreino } from '../../../core/format-utils';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
 import { TreinoDraftService } from '../../../services/treino-draft.service';
@@ -34,6 +35,8 @@ import { PlateCalculatorComponent } from '../../../components/plate-calculator/p
 import { IsometricTimerComponent } from '../../../components/isometric-timer/isometric-timer.component';
 import { ExercicioBuscaModalComponent } from '../../../components/exercicio-busca-modal/exercicio-busca-modal.component';
 import { ExerciciosSimilaresModalComponent } from '../../../components/exercicios-similares-modal/exercicios-similares-modal.component';
+import { ExercicioSheetComponent } from '../../../components/exercicio-sheet/exercicio-sheet.component';
+import { ActionSheetComponent, ActionSheetItem } from '../../../components/action-sheet/action-sheet.component';
 import { SwipeToDeleteDirective } from '../../../directives/swipe-to-delete.directive';
 import { DecimalInputDirective } from '../../../directives/decimal-input.directive';
 
@@ -67,6 +70,8 @@ interface ExercicioTreinoUI {
     IsometricTimerComponent,
     ExercicioBuscaModalComponent,
     ExerciciosSimilaresModalComponent,
+    ExercicioSheetComponent,
+    ActionSheetComponent,
     SwipeToDeleteDirective,
     DecimalInputDirective,
   ],
@@ -78,9 +83,32 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
   private readonly MAX_INATIVIDADE_MIN = 45;
   private readonly MAX_SESSAO_AUTO_MIN = 180;
 
+  // Sheet unificado do exercício e Action Sheet do cabeçalho
+  exercicioDemo: Exercicio | null = null;
+  isActionSheetTreinoAberto = false;
+
+  get acoesTreinoConcluido(): ActionSheetItem[] {
+    return [
+      {
+        id: 'compartilhar',
+        label: this.compartilhandoCard ? 'Gerando imagem...' : 'Compartilhar treino',
+        icon: 'share',
+        disabled: this.compartilhandoCard,
+      },
+      {
+        id: 'excluir',
+        label: 'Excluir treino',
+        icon: 'trash',
+        destructive: true,
+      },
+    ];
+  }
+
   private toastTimeout: ReturnType<typeof setTimeout> | null = null;
   private undoTimeout: ReturnType<typeof setTimeout> | null = null;
   private sessaoTickInterval: ReturnType<typeof setInterval> | null = null;
+  private catalogoPrefetchTimeout: ReturnType<typeof setTimeout> | null = null;
+  private catalogoSolicitado = false;
   toastRascunho: string = '';
   exercicioRemovidoUndo: { item: ExercicioTreinoUI; index: number } | null = null;
 
@@ -216,27 +244,10 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
       this.carregarMetricas();
       this.carregarUltimasExecucoes();
 
-      this.exercicioService.obterGruposMusculares().subscribe({
-        next: (grupos) => {
-          this.gruposMusculares = grupos;
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          console.error('Erro ao buscar grupos musculares:', err);
-          this.cdr.detectChanges();
-        },
-      });
-
-      this.exercicioService.listarTodos().subscribe({
-        next: (dados) => {
-          this.catalogoCompleto = dados;
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          console.error('Erro ao carregar catálogo:', err);
-          this.cdr.detectChanges();
-        },
-      });
+      // Prioriza os dados críticos da Home; pré-carrega o catálogo completo em segundo plano
+      this.catalogoPrefetchTimeout = setTimeout(() => {
+        this.garantirCatalogoCarregado();
+      }, 250);
 
       // 1. Prioridade: Rotina vinda via History State ("Iniciar Treino")
       if (this.rotinaImportada && this.rotinaImportada.exercicios?.length > 0) {
@@ -267,10 +278,41 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
     }
   }
 
+  private garantirCatalogoCarregado(): void {
+    if (this.catalogoSolicitado) return;
+    this.catalogoSolicitado = true;
+
+    this.exercicioService.obterGruposMusculares().subscribe({
+      next: (grupos) => {
+        this.gruposMusculares = grupos;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao buscar grupos musculares:', err);
+        this.cdr.detectChanges();
+      },
+    });
+
+    this.exercicioService.listarTodos().subscribe({
+      next: (dados) => {
+        this.catalogoCompleto = dados;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao carregar catálogo:', err);
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
   ngOnDestroy() {
     if (this.sessaoTickInterval) {
       clearInterval(this.sessaoTickInterval);
       this.sessaoTickInterval = null;
+    }
+    if (this.catalogoPrefetchTimeout) {
+      clearTimeout(this.catalogoPrefetchTimeout);
+      this.catalogoPrefetchTimeout = null;
     }
     if (this.toastTimeout) {
       clearTimeout(this.toastTimeout);
@@ -283,11 +325,16 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
   private iniciarTickSessao(): void {
     if (this.sessaoTickInterval) clearInterval(this.sessaoTickInterval);
     this.sessaoTickInterval = setInterval(() => {
-      if (!this.emModoSomenteLeitura && this.exerciciosExecutados.length > 0 && this.inicioSessaoUtc) {
+      if (
+        !this.emModoSomenteLeitura &&
+        this.exerciciosExecutados.length > 0 &&
+        this.inicioSessaoUtc &&
+        this.duracaoManualMinutos === null
+      ) {
         this.avaliarSessaoEsquecidaAberta();
         this.cdr.detectChanges();
       }
-    }, 15_000);
+    }, 1_000);
   }
 
   private registrarAtividadeSessao(): void {
@@ -354,6 +401,10 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
     return Math.max(0, this.duracaoTotalAtualSegundos - this.tempoDescansoExibidoSegundos);
   }
 
+  formatarCronometro(segundos: number): string {
+    return formatarCronometroTreino(segundos);
+  }
+
   formatarDuracaoMinutos(segundos: number): string {
     const totalMin = Math.max(0, Math.round(segundos / 60));
     if (totalMin < 60) return `${totalMin} min`;
@@ -413,8 +464,12 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
   // --- Salvamento Automático Local (Rascunho PWA) ---
   @HostListener('window:visibilitychange')
   aoMudarVisibilidadePagina() {
-    if (isPlatformBrowser(this.platformId) && document.visibilityState === 'hidden') {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (document.visibilityState === 'hidden') {
       this.salvarRascunho();
+    } else if (document.visibilityState === 'visible') {
+      this.avaliarSessaoEsquecidaAberta();
+      this.cdr.detectChanges();
     }
   }
 
@@ -713,6 +768,8 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
                 grupoMuscular: ex.grupoMuscular,
                 tipo,
                 progressaoInversa: Boolean(ex.progressaoInversa),
+                midiaUrls: ex.midiaUrls ?? [],
+                instrucoes: ex.instrucoes ?? [],
               },
               series: (ex.series ?? []).map((s) => ({
                 repeticoes: s.repeticoes,
@@ -819,6 +876,49 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
     this.isModalExcluirTreinoAberto = false;
   }
 
+  obterInstrucoesExercicio(exercicio: Exercicio): string[] {
+    if (exercicio.instrucoes && exercicio.instrucoes.length > 0) {
+      return exercicio.instrucoes;
+    }
+    const doCatalogo = this.catalogoCompleto.find((c) => c.id === exercicio.id);
+    return doCatalogo?.instrucoes ?? [];
+  }
+
+  abrirDemoExercicio(exercicio: Exercicio): void {
+    this.garantirCatalogoCarregado();
+    const doCatalogo = this.catalogoCompleto.find((c) => c.id === exercicio.id);
+    this.exercicioDemo = {
+      ...exercicio,
+      tags: exercicio.tags?.length ? exercicio.tags : doCatalogo?.tags,
+      midiaUrls: exercicio.midiaUrls?.length ? exercicio.midiaUrls : doCatalogo?.midiaUrls,
+      instrucoes: exercicio.instrucoes?.length ? exercicio.instrucoes : doCatalogo?.instrucoes,
+    };
+    this.cdr.detectChanges();
+  }
+
+  fecharDemoExercicio(): void {
+    this.exercicioDemo = null;
+    this.cdr.detectChanges();
+  }
+
+  abrirActionSheetTreino(): void {
+    this.isActionSheetTreinoAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharActionSheetTreino(): void {
+    this.isActionSheetTreinoAberto = false;
+    this.cdr.detectChanges();
+  }
+
+  aoSelecionarAcaoTreino(acaoId: string): void {
+    if (acaoId === 'compartilhar') {
+      this.compartilharCardTreino();
+    } else if (acaoId === 'excluir') {
+      this.abrirModalExcluirTreino();
+    }
+  }
+
   confirmarExclusaoTreino() {
     if (!this.treinoIdAtual || this.excluindo) return;
 
@@ -852,6 +952,7 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
   // --- Controle de Modais ---
   abrirModalBusca() {
     if (this.emModoSomenteLeitura) return;
+    this.garantirCatalogoCarregado();
     this.isModalBuscaAberto = true;
   }
 

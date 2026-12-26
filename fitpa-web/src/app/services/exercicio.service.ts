@@ -15,6 +15,8 @@ export interface Exercicio {
   progressaoInversa?: boolean;
   customizado?: boolean;
   tags?: string[];
+  midiaUrls?: string[];
+  instrucoes?: string[];
 }
 
 export interface ExercicioSimilar extends Exercicio {
@@ -27,6 +29,8 @@ export interface ExercicioCreateUpdatePayload {
   tipo: TipoExercicio;
   progressaoInversa: boolean;
   tags: string[];
+  midiaUrls?: string[];
+  instrucoes?: string[];
 }
 
 @Injectable({

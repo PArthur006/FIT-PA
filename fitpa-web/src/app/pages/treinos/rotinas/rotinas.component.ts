@@ -174,8 +174,16 @@ export class RotinasComponent implements OnInit {
     return this.exerciciosNaRotina.some((item) => item.exercicio.id === exercicioId);
   }
 
-  selecionarExercicioDoCatalogo(exercicio: Exercicio) {
-    if (!this.jaEstaNaRotina(exercicio.id)) {
+  selecionarGrupoModal(grupo: string) {
+    this.grupoSelecionado = grupo;
+    this.aplicarFiltros();
+  }
+
+  alternarExercicioDoCatalogo(exercicio: Exercicio) {
+    const idx = this.exerciciosNaRotina.findIndex((item) => item.exercicio.id === exercicio.id);
+    if (idx >= 0) {
+      this.exerciciosNaRotina.splice(idx, 1);
+    } else {
       const isCardio = exercicio.tipo === 'Cardio';
       this.exerciciosNaRotina.push({
         exercicio,
@@ -185,7 +193,7 @@ export class RotinasComponent implements OnInit {
         nivel: null,
       });
     }
-    this.fecharModalBusca();
+    this.cdr.detectChanges();
   }
 
   // --- Manipulação dos Exercícios na Ficha ---
@@ -245,7 +253,7 @@ export class RotinasComponent implements OnInit {
           : 'Rotina criada com sucesso!';
         this.cdr.detectChanges();
         setTimeout(() => {
-          this.router.navigate(['/lista-rotinas']);
+          this.router.navigate(['/rotinas']);
         }, 800);
       },
       error: (err) => {
