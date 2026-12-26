@@ -79,6 +79,8 @@ namespace Fitpa.API.Models.DTOs
         public string GrupoMuscular { get; set; } = string.Empty;
         public string Tipo { get; set; } = "Musculacao";
         public bool ProgressaoInversa { get; set; }
+        public List<string> MidiaUrls { get; set; } = new();
+        public List<string> Instrucoes { get; set; } = new();
         public int Ordem { get; set; }
         public int? DuracaoMinutos { get; set; }
         public decimal? DistanciaKm { get; set; }

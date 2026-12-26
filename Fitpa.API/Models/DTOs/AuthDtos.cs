@@ -129,6 +129,7 @@ namespace Fitpa.API.Models.DTOs
         public string Dispositivo { get; set; } = string.Empty;
         public DateTime CriadoEmUtc { get; set; }
         public DateTime ExpiraEmUtc { get; set; }
+        public bool IsAtual { get; set; }
     }
 
     public class PerfilResponseDto

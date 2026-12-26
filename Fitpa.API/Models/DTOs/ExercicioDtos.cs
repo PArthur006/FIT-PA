@@ -11,6 +11,8 @@ namespace Fitpa.API.Models.DTOs
         public bool ProgressaoInversa { get; set; }
         public bool Customizado { get; set; }
         public List<string> Tags { get; set; } = new();
+        public List<string> MidiaUrls { get; set; } = new();
+        public List<string> Instrucoes { get; set; } = new();
     }
 
     public class ExercicioSimilarDto : ExercicioResponseDto
@@ -34,5 +36,7 @@ namespace Fitpa.API.Models.DTOs
         public bool ProgressaoInversa { get; set; } = false;
 
         public List<string>? Tags { get; set; }
+        public List<string>? MidiaUrls { get; set; }
+        public List<string>? Instrucoes { get; set; }
     }
 }

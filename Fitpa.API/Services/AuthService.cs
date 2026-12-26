@@ -13,7 +13,7 @@ namespace Fitpa.API.Services
         Task<ServiceResult> LoginAsync(LoginDto request, string? dispositivo = null, CancellationToken ct = default);
         Task<ServiceResult> RenovarTokenAsync(RefreshTokenRequestDto request, string? dispositivo = null, CancellationToken ct = default);
         Task<ServiceResult> LogoutAsync(int usuarioId, LogoutRequestDto request, CancellationToken ct = default);
-        Task<List<SessaoAtivaDto>> ListarSessoesAtivasAsync(int usuarioId, CancellationToken ct = default);
+        Task<List<SessaoAtivaDto>> ListarSessoesAtivasAsync(int usuarioId, string? refreshTokenAtual = null, CancellationToken ct = default);
         Task<ServiceResult> RevogarSessaoAsync(int usuarioId, int sessaoId, CancellationToken ct = default);
         Task<ServiceResult> RevogarTodasSessoesAsync(int usuarioId, CancellationToken ct = default);
         Task<ServiceResult> ObterPerfilAsync(int usuarioId, CancellationToken ct = default);
@@ -194,9 +194,13 @@ namespace Fitpa.API.Services
             return new ServiceResult(StatusCodes.Status200OK, new MensagemResponseDto { Mensagem = "Logout realizado com sucesso." });
         }
 
-        public async Task<List<SessaoAtivaDto>> ListarSessoesAtivasAsync(int usuarioId, CancellationToken ct = default)
+        public async Task<List<SessaoAtivaDto>> ListarSessoesAtivasAsync(int usuarioId, string? refreshTokenAtual = null, CancellationToken ct = default)
         {
             var agora = DateTime.UtcNow;
+            var hashAtual = !string.IsNullOrWhiteSpace(refreshTokenAtual)
+                ? _tokenService.ComputarHashRefreshToken(refreshTokenAtual.Trim())
+                : null;
+
             return await _context.RefreshTokens
                 .AsNoTracking()
                 .Where(rt => rt.UsuarioId == usuarioId && rt.RevogadoEmUtc == null && rt.ExpiraEmUtc > agora)
@@ -206,7 +210,8 @@ namespace Fitpa.API.Services
                     Id = rt.Id,
                     Dispositivo = rt.Dispositivo,
                     CriadoEmUtc = rt.CriadoEmUtc,
-                    ExpiraEmUtc = rt.ExpiraEmUtc
+                    ExpiraEmUtc = rt.ExpiraEmUtc,
+                    IsAtual = hashAtual != null && rt.TokenHash == hashAtual
                 })
                 .ToListAsync(ct);
         }
@@ -635,21 +640,35 @@ namespace Fitpa.API.Services
         private static string NormalizarDispositivo(string? userAgent)
         {
             if (string.IsNullOrWhiteSpace(userAgent))
-                return "Navegador / PWA";
+                return "Navegador · Dispositivo";
 
             var limpo = userAgent.Trim();
-            if (limpo.Contains("Android", StringComparison.OrdinalIgnoreCase))
-                return "Android · PWA / Chrome";
-            if (limpo.Contains("iPhone", StringComparison.OrdinalIgnoreCase) || limpo.Contains("iPad", StringComparison.OrdinalIgnoreCase))
-                return "iOS · Safari / PWA";
-            if (limpo.Contains("Windows", StringComparison.OrdinalIgnoreCase))
-                return "Windows · Navegador";
-            if (limpo.Contains("Linux", StringComparison.OrdinalIgnoreCase))
-                return "Linux · Navegador";
-            if (limpo.Contains("Mac OS", StringComparison.OrdinalIgnoreCase))
-                return "macOS · Navegador";
 
-            return limpo.Length > 140 ? limpo[..140] : limpo;
+            var navegador = "Navegador";
+            if (limpo.Contains("Edg/", StringComparison.OrdinalIgnoreCase) || limpo.Contains("Edge/", StringComparison.OrdinalIgnoreCase))
+                navegador = "Edge";
+            else if (limpo.Contains("OPR/", StringComparison.OrdinalIgnoreCase) || limpo.Contains("Opera", StringComparison.OrdinalIgnoreCase))
+                navegador = "Opera";
+            else if (limpo.Contains("Firefox/", StringComparison.OrdinalIgnoreCase) || limpo.Contains("FxiOS", StringComparison.OrdinalIgnoreCase))
+                navegador = "Firefox";
+            else if (limpo.Contains("Chrome/", StringComparison.OrdinalIgnoreCase) || limpo.Contains("CriOS", StringComparison.OrdinalIgnoreCase))
+                navegador = "Chrome";
+            else if (limpo.Contains("Safari/", StringComparison.OrdinalIgnoreCase))
+                navegador = "Safari";
+
+            var sistema = "Web";
+            if (limpo.Contains("Android", StringComparison.OrdinalIgnoreCase))
+                sistema = "Android";
+            else if (limpo.Contains("iPhone", StringComparison.OrdinalIgnoreCase) || limpo.Contains("iPad", StringComparison.OrdinalIgnoreCase))
+                sistema = "iOS";
+            else if (limpo.Contains("Windows", StringComparison.OrdinalIgnoreCase))
+                sistema = "Windows";
+            else if (limpo.Contains("Mac OS", StringComparison.OrdinalIgnoreCase) || limpo.Contains("Macintosh", StringComparison.OrdinalIgnoreCase))
+                sistema = "macOS";
+            else if (limpo.Contains("Linux", StringComparison.OrdinalIgnoreCase))
+                sistema = "Linux";
+
+            return $"{navegador} · {sistema}";
         }
 
         private static string NormalizarTema(string? tema)

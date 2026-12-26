@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Fitpa.API.Data;
 using Fitpa.API.Models.DTOs;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +12,7 @@ namespace Fitpa.API.Services
         Task<List<ExercicioPraticadoResumoDto>> ObterExerciciosPraticadosAsync(int usuarioId, CancellationToken ct = default);
         Task<ExercicioProgressaoResponseDto?> ObterProgressaoExercicioAsync(int usuarioId, int exercicioId, CancellationToken ct = default);
         Task<List<VolumeGrupoMuscularDto>> ObterVolumeSemanalPorGrupoAsync(int usuarioId, int dias = 7, CancellationToken ct = default);
+        Task<RecuperacaoMuscularResponseDto> ObterRecuperacaoMuscularAsync(int usuarioId, DateTime? referenciaUtc = null, CancellationToken ct = default);
     }
 
     /*
@@ -65,15 +68,20 @@ namespace Fitpa.API.Services
                 })
                 .ToList();
 
-            var pesagens = await _context.Pesagens
+            var pesoInicial = await _context.Pesagens
                 .AsNoTracking()
                 .Where(p => p.UsuarioId == usuarioId)
                 .OrderBy(p => p.Data)
-                .Select(p => new { p.Data, p.Peso })
-                .ToListAsync(ct);
+                .Select(p => (decimal?)p.Peso)
+                .FirstOrDefaultAsync(ct);
 
-            decimal? pesoInicial = pesagens.FirstOrDefault()?.Peso;
-            decimal? pesoAtual = pesagens.LastOrDefault()?.Peso;
+            var pesoAtual = await _context.Pesagens
+                .AsNoTracking()
+                .Where(p => p.UsuarioId == usuarioId)
+                .OrderByDescending(p => p.Data)
+                .Select(p => (decimal?)p.Peso)
+                .FirstOrDefaultAsync(ct);
+
             decimal? variacaoPeso = (pesoInicial.HasValue && pesoAtual.HasValue)
                 ? Math.Round(pesoAtual.Value - pesoInicial.Value, 2)
                 : null;
@@ -400,6 +408,268 @@ namespace Fitpa.API.Services
                 .OrderByDescending(x => x.SeriesValidas)
                 .ThenBy(x => x.GrupoMuscular)
                 .ToList();
+        }
+
+        private sealed record DefinicaoGrupoAnatomico(string Chave, string Nome, int HorasBase);
+
+        private static readonly List<DefinicaoGrupoAnatomico> GruposAnatomicos = new()
+        {
+            new("peito", "Peito", 72),
+            new("costas", "Costas", 72),
+            new("quadriceps", "Quadríceps", 72),
+            new("posterior", "Posterior", 72),
+            new("gluteos", "Glúteos", 72),
+            new("ombros", "Ombros", 48),
+            new("biceps", "Bíceps", 48),
+            new("triceps", "Tríceps", 48),
+            new("panturrilha", "Panturrilha", 48),
+            new("antebraco", "Antebraço", 48),
+            new("core", "Core", 48)
+        };
+
+        public async Task<RecuperacaoMuscularResponseDto> ObterRecuperacaoMuscularAsync(
+            int usuarioId,
+            DateTime? referenciaUtc = null,
+            CancellationToken ct = default)
+        {
+            const int janelaDias = 14;
+            var agoraUtc = referenciaUtc ?? DateTime.UtcNow;
+            var hojeUtc = DateOnly.FromDateTime(agoraUtc);
+            var inicioUtc = DateTime.SpecifyKind(hojeUtc.AddDays(-janelaDias).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+            var fimUtc = DateTime.SpecifyKind(hojeUtc.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+
+            var registros = await _context.TreinosExercicios
+                .AsNoTracking()
+                .Where(te => te.Treino.UsuarioId == usuarioId
+                    && te.Treino.Data >= inicioUtc
+                    && te.Treino.Data < fimUtc
+                    && te.Series.Any())
+                .Select(te => new
+                {
+                    te.TreinoId,
+                    TreinoData = te.Treino.Data,
+                    GrupoMuscular = te.Exercicio.GrupoMuscular,
+                    Tags = te.Exercicio.Tags,
+                    SeriesValidas = te.Series.Count(s => s.TipoSerie != "Aquecimento")
+                })
+                .ToListAsync(ct);
+
+            // Acumula estímulos por (GrupoChave, TreinoId) para somar volume intra-sessão antes do cap de fadiga
+            var sessoesPorGrupo = GruposAnatomicos.ToDictionary(
+                g => g.Chave,
+                _ => new Dictionary<int, (DateTime Data, double SeriesEfetivas, bool TevePrimario)>());
+
+            void AcumularEstimulo(string chave, int treinoId, DateTime treinoData, double pesoSeries, bool primario)
+            {
+                if (!sessoesPorGrupo.TryGetValue(chave, out var mapa))
+                    return;
+
+                if (mapa.TryGetValue(treinoId, out var atual))
+                {
+                    mapa[treinoId] = (atual.Data, atual.SeriesEfetivas + pesoSeries, atual.TevePrimario || primario);
+                }
+                else
+                {
+                    mapa[treinoId] = (treinoData, pesoSeries, primario);
+                }
+            }
+
+            foreach (var reg in registros)
+            {
+                if (reg.SeriesValidas <= 0)
+                    continue;
+
+                var chavePrimaria = MapearChaveAnatomica(reg.GrupoMuscular);
+                var secundariasAdicionadas = new HashSet<string>(StringComparer.Ordinal);
+
+                if (chavePrimaria != null)
+                {
+                    AcumularEstimulo(chavePrimaria, reg.TreinoId, reg.TreinoData, reg.SeriesValidas * 1.0, primario: true);
+                }
+                else if (NormalizarTextoAnatomico(reg.GrupoMuscular) == "pernas")
+                {
+                    // Compatibilidade para exercícios customizados cadastrados como "Pernas"
+                    chavePrimaria = "quadriceps";
+                    AcumularEstimulo("quadriceps", reg.TreinoId, reg.TreinoData, reg.SeriesValidas * 1.0, primario: true);
+                    secundariasAdicionadas.Add("posterior");
+                    secundariasAdicionadas.Add("gluteos");
+                    AcumularEstimulo("posterior", reg.TreinoId, reg.TreinoData, reg.SeriesValidas * 0.5, primario: false);
+                    AcumularEstimulo("gluteos", reg.TreinoId, reg.TreinoData, reg.SeriesValidas * 0.5, primario: false);
+                }
+
+                if (reg.Tags != null)
+                {
+                    foreach (var tag in reg.Tags)
+                    {
+                        var chaveTag = MapearChaveAnatomica(tag);
+                        if (chaveTag == null || chaveTag == chavePrimaria || !secundariasAdicionadas.Add(chaveTag))
+                            continue;
+
+                        AcumularEstimulo(chaveTag, reg.TreinoId, reg.TreinoData, reg.SeriesValidas * 0.5, primario: false);
+                    }
+                }
+            }
+
+            var resultadoGrupos = new List<RecuperacaoGrupoMuscularDto>(GruposAnatomicos.Count);
+            var inicio7Dias = hojeUtc.AddDays(-6);
+
+            foreach (var def in GruposAnatomicos)
+            {
+                var sessoes = sessoesPorGrupo[def.Chave].Values
+                    .Where(s => s.SeriesEfetivas > 0)
+                    .Select(s =>
+                    {
+                        var dia = DateOnly.FromDateTime(s.Data.Date);
+                        var diasPassados = Math.Max(0, hojeUtc.DayNumber - dia.DayNumber);
+                        double horasPassadas;
+                        if (s.Data.TimeOfDay == TimeSpan.Zero)
+                        {
+                            // Datas salvas apenas como dia civil (00:00 UTC): hoje = 2h para refletir fadiga imediata
+                            horasPassadas = diasPassados == 0 ? 2.0 : diasPassados * 24.0;
+                        }
+                        else
+                        {
+                            horasPassadas = Math.Max(0.0, (agoraUtc - s.Data).TotalHours);
+                        }
+
+                        var fadigaInicial = Math.Min(100.0, s.SeriesEfetivas * 12.0);
+                        return new
+                        {
+                            Dia = dia,
+                            DiasPassados = diasPassados,
+                            HorasPassadas = horasPassadas,
+                            s.SeriesEfetivas,
+                            s.TevePrimario,
+                            FadigaInicial = fadigaInicial
+                        };
+                    })
+                    .OrderByDescending(s => s.Dia)
+                    .ThenBy(s => s.HorasPassadas)
+                    .ToList();
+
+                double CalcularFadigaEm(double offsetHoras)
+                {
+                    double soma = 0.0;
+                    foreach (var s in sessoes)
+                    {
+                        var horas = s.HorasPassadas + offsetHoras;
+                        var fator = Math.Max(0.0, 1.0 - (horas / def.HorasBase));
+                        soma += s.FadigaInicial * fator;
+                    }
+                    return Math.Min(100.0, soma);
+                }
+
+                var fadigaAtual = CalcularFadigaEm(0.0);
+                var recuperacao = (int)Math.Round(Math.Clamp(100.0 - fadigaAtual, 0.0, 100.0));
+
+                var ultimo = sessoes.FirstOrDefault();
+                var diasDesdeUltimo = ultimo?.DiasPassados ?? int.MaxValue;
+
+                string status;
+                if (ultimo == null || diasDesdeUltimo > 10)
+                {
+                    status = "relaxado";
+                }
+                else if (recuperacao < 50)
+                {
+                    status = "fadigado";
+                }
+                else if (recuperacao <= 85)
+                {
+                    status = "recuperando";
+                }
+                else
+                {
+                    status = "recuperado";
+                }
+
+                int horasRestantes = 0;
+                if (status is "fadigado" or "recuperando")
+                {
+                    for (int h = 1; h <= def.HorasBase; h++)
+                    {
+                        if (CalcularFadigaEm(h) <= 15.0)
+                        {
+                            horasRestantes = h;
+                            break;
+                        }
+                    }
+                }
+
+                var ultimoTexto = ultimo == null
+                    ? "sem estímulo há +14 dias"
+                    : diasDesdeUltimo switch
+                    {
+                        0 => "hoje",
+                        1 => "ontem",
+                        _ => $"há {diasDesdeUltimo} dias"
+                    };
+
+                var series7Dias = sessoes
+                    .Where(s => s.Dia >= inicio7Dias)
+                    .Sum(s => s.SeriesEfetivas);
+
+                resultadoGrupos.Add(new RecuperacaoGrupoMuscularDto
+                {
+                    Grupo = def.Nome,
+                    Chave = def.Chave,
+                    RecuperacaoPercentual = status == "relaxado" ? 100 : recuperacao,
+                    FadigaResidualPercentual = Math.Round(fadigaAtual, 1),
+                    Status = status,
+                    HorasRecuperacaoBase = def.HorasBase,
+                    HorasRestantesEstimadas = horasRestantes,
+                    UltimoEstimuloData = ultimo?.Dia.ToString("yyyy-MM-dd"),
+                    UltimoEstimuloTexto = ultimoTexto,
+                    SeriesUltimoEstimulo = ultimo != null ? Math.Round(ultimo.SeriesEfetivas, 1) : 0,
+                    SeriesUltimos7Dias = Math.Round(series7Dias, 1),
+                    EstimuloApenasAuxiliar = ultimo != null && !ultimo.TevePrimario
+                });
+            }
+
+            return new RecuperacaoMuscularResponseDto
+            {
+                GeradoEmUtc = agoraUtc,
+                JanelaDias = janelaDias,
+                Grupos = resultadoGrupos
+            };
+        }
+
+        private static string? MapearChaveAnatomica(string? texto)
+        {
+            var norm = NormalizarTextoAnatomico(texto);
+            if (string.IsNullOrEmpty(norm))
+                return null;
+
+            return norm switch
+            {
+                "peito" or "peitoral" => "peito",
+                "costas" or "dorsal" or "dorsais" or "trapezio" or "lombar" or "costas superiores" or "costas inferiores" => "costas",
+                "quadriceps" or "adutores" or "adutor" => "quadriceps",
+                "posterior" or "posteriores" or "isquiotibiais" or "posterior de coxa" => "posterior",
+                "gluteos" or "gluteo" => "gluteos",
+                "ombros" or "ombro" or "deltoide" or "deltoides" or "deltoide anterior" or "deltoide lateral" or "deltoide posterior" => "ombros",
+                "biceps" or "braquial" => "biceps",
+                "triceps" => "triceps",
+                "panturrilha" or "panturrilhas" or "gemeos" => "panturrilha",
+                "antebraco" or "antebracos" or "punho" => "antebraco",
+                "core" or "abdomen" or "abdominais" or "obliquo" or "obliquos" => "core",
+                _ => null
+            };
+        }
+
+        private static string NormalizarTextoAnatomico(string? texto)
+        {
+            if (string.IsNullOrWhiteSpace(texto))
+                return string.Empty;
+
+            var decomposed = texto.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(decomposed.Length);
+            foreach (var c in decomposed)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                    sb.Append(c);
+            }
+            return sb.ToString().Normalize(NormalizationForm.FormC);
         }
 
         private static double CalcularOneRmEpley(double peso, int repeticoes)

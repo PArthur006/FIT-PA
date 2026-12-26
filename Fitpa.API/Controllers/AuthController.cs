@@ -60,7 +60,8 @@ namespace Fitpa.API.Controllers
         public async Task<ActionResult<List<SessaoAtivaDto>>> ListarSessoes(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var sessoes = await _authService.ListarSessoesAtivasAsync(usuarioId, ct);
+            var refreshAtual = Request.Headers["X-Refresh-Token"].FirstOrDefault();
+            var sessoes = await _authService.ListarSessoesAtivasAsync(usuarioId, refreshAtual, ct);
             return Ok(sessoes);
         }
 

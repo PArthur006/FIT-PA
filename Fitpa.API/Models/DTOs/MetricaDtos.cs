@@ -106,6 +106,29 @@ namespace Fitpa.API.Models.DTOs
         public string Status { get; set; } = "Abaixo"; // Abaixo | Ideal | Alto
     }
 
+    public class RecuperacaoGrupoMuscularDto
+    {
+        public string Grupo { get; set; } = string.Empty;
+        public string Chave { get; set; } = string.Empty;
+        public int RecuperacaoPercentual { get; set; } = 100;
+        public double FadigaResidualPercentual { get; set; }
+        public string Status { get; set; } = "relaxado"; // fadigado | recuperando | recuperado | relaxado
+        public int HorasRecuperacaoBase { get; set; } = 48;
+        public int HorasRestantesEstimadas { get; set; }
+        public string? UltimoEstimuloData { get; set; }
+        public string UltimoEstimuloTexto { get; set; } = "sem estímulo recente";
+        public double SeriesUltimoEstimulo { get; set; }
+        public double SeriesUltimos7Dias { get; set; }
+        public bool EstimuloApenasAuxiliar { get; set; }
+    }
+
+    public class RecuperacaoMuscularResponseDto
+    {
+        public DateTime GeradoEmUtc { get; set; } = DateTime.UtcNow;
+        public int JanelaDias { get; set; } = 14;
+        public List<RecuperacaoGrupoMuscularDto> Grupos { get; set; } = new();
+    }
+
     public class ResumoContextoUsuarioDto
     {
         public DateTime GeradoEmUtc { get; set; } = DateTime.UtcNow;

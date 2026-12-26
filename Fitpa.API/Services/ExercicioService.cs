@@ -41,7 +41,9 @@ namespace Fitpa.API.Services
                     Tipo = string.IsNullOrWhiteSpace(e.Tipo) ? "Musculacao" : e.Tipo.Trim(),
                     ProgressaoInversa = e.ProgressaoInversa,
                     Customizado = e.UsuarioId == usuarioId,
-                    Tags = e.Tags ?? new List<string>()
+                    Tags = e.Tags ?? new List<string>(),
+                    MidiaUrls = e.MidiaUrls ?? new List<string>(),
+                    Instrucoes = e.Instrucoes ?? new List<string>()
                 })
                 .OrderBy(e => e.GrupoMuscular)
                 .ThenBy(e => e.Nome)
@@ -87,7 +89,9 @@ namespace Fitpa.API.Services
                     Tipo = string.IsNullOrWhiteSpace(e.Tipo) ? "Musculacao" : e.Tipo.Trim(),
                     ProgressaoInversa = e.ProgressaoInversa,
                     Customizado = e.UsuarioId == usuarioId,
-                    Tags = e.Tags ?? new List<string>()
+                    Tags = e.Tags ?? new List<string>(),
+                    MidiaUrls = e.MidiaUrls ?? new List<string>(),
+                    Instrucoes = e.Instrucoes ?? new List<string>()
                 })
                 .ToListAsync(ct);
 
@@ -124,6 +128,8 @@ namespace Fitpa.API.Services
                     ProgressaoInversa = x.Exercicio.ProgressaoInversa,
                     Customizado = x.Exercicio.Customizado,
                     Tags = x.Exercicio.Tags,
+                    MidiaUrls = x.Exercicio.MidiaUrls,
+                    Instrucoes = x.Exercicio.Instrucoes,
                     TagsEmComum = x.TagsEmComum
                 })
                 .ToList();
@@ -149,6 +155,8 @@ namespace Fitpa.API.Services
                 Tipo = tipo,
                 ProgressaoInversa = tipo == "Musculacao" && dto.ProgressaoInversa,
                 Tags = tags,
+                MidiaUrls = NormalizarMidiaUrls(dto.MidiaUrls),
+                Instrucoes = NormalizarInstrucoes(dto.Instrucoes),
                 UsuarioId = usuarioId
             };
 
@@ -163,7 +171,9 @@ namespace Fitpa.API.Services
                 Tipo = exercicio.Tipo,
                 ProgressaoInversa = exercicio.ProgressaoInversa,
                 Customizado = true,
-                Tags = exercicio.Tags
+                Tags = exercicio.Tags,
+                MidiaUrls = exercicio.MidiaUrls,
+                Instrucoes = exercicio.Instrucoes
             });
         }
 
@@ -190,6 +200,10 @@ namespace Fitpa.API.Services
             exercicio.Tipo = tipo;
             exercicio.ProgressaoInversa = tipo == "Musculacao" && dto.ProgressaoInversa;
             exercicio.Tags = NormalizarTags(dto.Tags, grupo);
+            if (dto.MidiaUrls != null)
+                exercicio.MidiaUrls = NormalizarMidiaUrls(dto.MidiaUrls);
+            if (dto.Instrucoes != null)
+                exercicio.Instrucoes = NormalizarInstrucoes(dto.Instrucoes);
 
             await _context.SaveChangesAsync(ct);
 
@@ -201,7 +215,9 @@ namespace Fitpa.API.Services
                 Tipo = exercicio.Tipo,
                 ProgressaoInversa = exercicio.ProgressaoInversa,
                 Customizado = true,
-                Tags = exercicio.Tags
+                Tags = exercicio.Tags,
+                MidiaUrls = exercicio.MidiaUrls,
+                Instrucoes = exercicio.Instrucoes
             });
         }
 
@@ -244,6 +260,28 @@ namespace Fitpa.API.Services
             }
 
             return lista;
+        }
+
+        private static List<string> NormalizarMidiaUrls(List<string>? urls)
+        {
+            return (urls ?? new List<string>())
+                .Where(u => !string.IsNullOrWhiteSpace(u))
+                .Select(u => u.Trim())
+                .Where(u => Uri.TryCreate(u, UriKind.Absolute, out var uri) &&
+                            (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+                .Distinct(StringComparer.Ordinal)
+                .Take(4)
+                .ToList();
+        }
+
+        private static List<string> NormalizarInstrucoes(List<string>? instrucoes)
+        {
+            return (instrucoes ?? new List<string>())
+                .Where(i => !string.IsNullOrWhiteSpace(i))
+                .Select(i => i.Trim())
+                .Select(i => i.Length > 280 ? i[..280] : i)
+                .Take(8)
+                .ToList();
         }
     }
 }

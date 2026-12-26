@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.IO.Compression;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -141,6 +143,25 @@ builder.Services.AddRateLimiter(options =>
                 AutoReplenishment = true
             });
     });
+});
+
+/*
+ * Compressão HTTP (Brotli + Gzip)
+ * Reduz o tamanho dos payloads JSON (catálogo, métricas, histórico) em 70-85% no 4G/5G.
+ */
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
 });
 
 /*
@@ -299,6 +320,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
+app.UseResponseCompression();
 
 if (app.Environment.IsDevelopment())
 {

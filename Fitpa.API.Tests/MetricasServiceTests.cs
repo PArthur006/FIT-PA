@@ -113,4 +113,117 @@ public class MetricasServiceTests
         Assert.Equal(3, contextoIa.PrincipaisPrs.Count);
         Assert.NotEmpty(contextoIa.VolumeSemanalPorGrupo);
     }
+
+    [Fact]
+    public async Task RecuperacaoMuscular_DeveCalcularFadigaPrimariaAuxiliar_EQuatroEstadosDeCor()
+    {
+        await using var db = TestDbFactory.CriarContexto();
+
+        var puxada = new Exercicio
+        {
+            Id = 10,
+            Nome = "Puxada Frontal",
+            GrupoMuscular = "Costas",
+            Tipo = "Musculacao",
+            Tags = new List<string> { "Costas", "Bíceps", "Deltóide Posterior" }
+        };
+        var agachamento = new Exercicio
+        {
+            Id = 11,
+            Nome = "Agachamento Livre",
+            GrupoMuscular = "Quadríceps",
+            Tipo = "Musculacao",
+            Tags = new List<string> { "Quadríceps", "Glúteos" }
+        };
+        var supino = new Exercicio
+        {
+            Id = 12,
+            Nome = "Supino Reto",
+            GrupoMuscular = "Peito",
+            Tipo = "Musculacao",
+            Tags = new List<string> { "Peito", "Tríceps" }
+        };
+        db.Exercicios.AddRange(puxada, agachamento, supino);
+
+        var refUtc = new DateTime(2026, 12, 26, 18, 0, 0, DateTimeKind.Utc);
+        var hoje = refUtc.Date;
+
+        // Hoje: 8 séries válidas + 2 aquecimentos de Costas (Bíceps recebe 4 séries auxiliares)
+        var seriesCostas = Enumerable.Range(0, 8)
+            .Select(_ => new TreinoSerie { Repeticoes = 10, Peso = 60, TipoSerie = "Trabalho" })
+            .Concat(Enumerable.Range(0, 2).Select(_ => new TreinoSerie { Repeticoes = 15, Peso = 25, TipoSerie = "Aquecimento" }))
+            .ToList();
+
+        // Ontem: 6 séries válidas de Quadríceps (72h base -> 24h depois fica ~52% recuperado = amarelo)
+        var seriesPernas = Enumerable.Range(0, 6)
+            .Select(_ => new TreinoSerie { Repeticoes = 10, Peso = 100, TipoSerie = "Trabalho" })
+            .ToList();
+
+        // Há 5 dias: 6 séries de Peito (72h já passou, dentro de 10 dias -> verde recuperado)
+        var seriesPeito = Enumerable.Range(0, 6)
+            .Select(_ => new TreinoSerie { Repeticoes = 10, Peso = 80, TipoSerie = "Trabalho" })
+            .ToList();
+
+        db.Treinos.AddRange(
+            new Treino
+            {
+                UsuarioId = 1,
+                Data = hoje,
+                ExerciciosPraticados = new List<TreinoExercicio>
+                {
+                    new() { ExercicioId = 10, Ordem = 1, Series = seriesCostas }
+                }
+            },
+            new Treino
+            {
+                UsuarioId = 1,
+                Data = hoje.AddDays(-1),
+                ExerciciosPraticados = new List<TreinoExercicio>
+                {
+                    new() { ExercicioId = 11, Ordem = 1, Series = seriesPernas }
+                }
+            },
+            new Treino
+            {
+                UsuarioId = 1,
+                Data = hoje.AddDays(-5),
+                ExerciciosPraticados = new List<TreinoExercicio>
+                {
+                    new() { ExercicioId = 12, Ordem = 1, Series = seriesPeito }
+                }
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var service = new MetricasService(db);
+        var res = await service.ObterRecuperacaoMuscularAsync(1, refUtc);
+
+        Assert.Equal(11, res.Grupos.Count);
+
+        var costas = res.Grupos.Single(g => g.Chave == "costas");
+        Assert.Equal("fadigado", costas.Status);
+        Assert.True(costas.RecuperacaoPercentual < 50);
+        Assert.Equal(8.0, costas.SeriesUltimoEstimulo);
+        Assert.Equal("hoje", costas.UltimoEstimuloTexto);
+        Assert.False(costas.EstimuloApenasAuxiliar);
+
+        var biceps = res.Grupos.Single(g => g.Chave == "biceps");
+        Assert.Equal("recuperando", biceps.Status);
+        Assert.InRange(biceps.RecuperacaoPercentual, 50, 85);
+        Assert.Equal(4.0, biceps.SeriesUltimoEstimulo);
+        Assert.True(biceps.EstimuloApenasAuxiliar);
+
+        var quads = res.Grupos.Single(g => g.Chave == "quadriceps");
+        Assert.Equal("recuperando", quads.Status);
+        Assert.InRange(quads.RecuperacaoPercentual, 50, 85);
+        Assert.Equal("ontem", quads.UltimoEstimuloTexto);
+
+        var peito = res.Grupos.Single(g => g.Chave == "peito");
+        Assert.Equal("recuperado", peito.Status);
+        Assert.Equal(100, peito.RecuperacaoPercentual);
+
+        var panturrilha = res.Grupos.Single(g => g.Chave == "panturrilha");
+        Assert.Equal("relaxado", panturrilha.Status);
+        Assert.Equal(0, panturrilha.SeriesUltimoEstimulo);
+    }
 }

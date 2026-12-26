@@ -53,6 +53,8 @@ namespace Fitpa.API.Services
                             GrupoMuscular = te.Exercicio.GrupoMuscular,
                             Tipo = string.IsNullOrWhiteSpace(te.Exercicio.Tipo) ? "Musculacao" : te.Exercicio.Tipo.Trim(),
                             ProgressaoInversa = te.Exercicio.ProgressaoInversa,
+                            MidiaUrls = te.Exercicio.MidiaUrls ?? new List<string>(),
+                            Instrucoes = te.Exercicio.Instrucoes ?? new List<string>(),
                             Ordem = te.Ordem,
                             DuracaoMinutos = te.DuracaoMinutos,
                             DistanciaKm = te.DistanciaKm,
@@ -98,6 +100,8 @@ namespace Fitpa.API.Services
                             GrupoMuscular = te.Exercicio.GrupoMuscular,
                             Tipo = string.IsNullOrWhiteSpace(te.Exercicio.Tipo) ? "Musculacao" : te.Exercicio.Tipo.Trim(),
                             ProgressaoInversa = te.Exercicio.ProgressaoInversa,
+                            MidiaUrls = te.Exercicio.MidiaUrls ?? new List<string>(),
+                            Instrucoes = te.Exercicio.Instrucoes ?? new List<string>(),
                             Ordem = te.Ordem,
                             DuracaoMinutos = te.DuracaoMinutos,
                             DistanciaKm = te.DistanciaKm,
@@ -123,20 +127,39 @@ namespace Fitpa.API.Services
 
         public async Task<List<UltimaExecucaoExercicioDto>> ObterUltimasExecucoesAsync(int usuarioId, int? excluirTreinoId = null, CancellationToken ct = default)
         {
-            var query = _context.TreinosExercicios
+            var baseQuery = _context.TreinosExercicios
                 .AsNoTracking()
                 .Where(te => te.Treino.UsuarioId == usuarioId);
 
             if (excluirTreinoId.HasValue)
             {
-                query = query.Where(te => te.TreinoId != excluirTreinoId.Value);
+                baseQuery = baseQuery.Where(te => te.TreinoId != excluirTreinoId.Value);
             }
 
-            var registros = await query
+            // Passo 1: varredura leve apenas de IDs (sem JOIN em Series) para descobrir o registro mais recente de cada exercício.
+            var ultimosPorExercicio = await baseQuery
                 .OrderByDescending(te => te.Treino.Data)
                 .ThenByDescending(te => te.TreinoId)
                 .ThenByDescending(te => te.Id)
+                .Select(te => new { te.Id, te.ExercicioId })
                 .Take(2000)
+                .ToListAsync(ct);
+
+            var idsMaisRecentes = ultimosPorExercicio
+                .GroupBy(x => x.ExercicioId)
+                .Select(g => g.First().Id)
+                .ToList();
+
+            if (idsMaisRecentes.Count == 0)
+            {
+                return new List<UltimaExecucaoExercicioDto>();
+            }
+
+            // Passo 2: busca Series e metadados somente para os 1-por-exercício selecionados.
+            var registros = await _context.TreinosExercicios
+                .AsNoTracking()
+                .AsSingleQuery()
+                .Where(te => idsMaisRecentes.Contains(te.Id))
                 .Select(te => new
                 {
                     te.ExercicioId,
@@ -162,10 +185,8 @@ namespace Fitpa.API.Services
                 .ToListAsync(ct);
 
             return registros
-                .GroupBy(r => r.ExercicioId)
-                .Select(g =>
+                .Select(ultimo =>
                 {
-                    var ultimo = g.First();
                     var seriesOrdenadas = ultimo.Series
                         .OrderBy(s => s.Id)
                         .Select(s => new TreinoSerieResponseDto

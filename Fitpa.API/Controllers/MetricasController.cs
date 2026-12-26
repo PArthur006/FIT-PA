@@ -63,6 +63,14 @@ namespace Fitpa.API.Controllers
             return Ok(resultado);
         }
 
+        [HttpGet("recuperacao-muscular")]
+        public async Task<ActionResult<RecuperacaoMuscularResponseDto>> ObterRecuperacaoMuscular(CancellationToken ct = default)
+        {
+            var usuarioId = User.ObterUsuarioId();
+            var resultado = await _metricasService.ObterRecuperacaoMuscularAsync(usuarioId, null, ct);
+            return Ok(resultado);
+        }
+
         [HttpGet("contexto-ia")]
         [EnableRateLimiting("AiLimit")]
         public async Task<ActionResult<ResumoContextoUsuarioDto>> ObterContextoIa(CancellationToken ct = default)

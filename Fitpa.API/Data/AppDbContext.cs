@@ -107,6 +107,14 @@ namespace Fitpa.API.Data
                 .HasForeignKey(e => e.UsuarioId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            modelBuilder.Entity<Exercicio>()
+                .Property(e => e.MidiaUrls)
+                .HasDefaultValueSql("'{}'::text[]");
+
+            modelBuilder.Entity<Exercicio>()
+                .Property(e => e.Instrucoes)
+                .HasDefaultValueSql("'{}'::text[]");
+
             modelBuilder.Entity<MedidaCorporal>()
                 .HasIndex(m => new { m.UsuarioId, m.Data });
 
