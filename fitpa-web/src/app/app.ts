@@ -6,16 +6,22 @@ import { NetworkErrorService } from './services/network-error.service';
 import { ThemeService } from './services/theme.service';
 import { PwaUpdateService } from './services/pwa-update.service';
 import { OfflineSyncService } from './services/offline-sync.service';
-import { routeTransitionAnimations } from './animations/route.animations';
+import { ColdStartService } from './services/cold-start.service';
 import { TabSwipeNavDirective } from './directives/tab-swipe-nav.directive';
 import { FeedbackModalComponent } from './components/feedback-modal/feedback-modal.component';
 
 @Component({
   selector: 'app-root',
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, TabSwipeNavDirective, FeedbackModalComponent],
+  imports: [
+    CommonModule,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    TabSwipeNavDirective,
+    FeedbackModalComponent,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css',
-  animations: [routeTransitionAnimations],
 })
 export class App {
   protected readonly title = signal('fitpa-web');
@@ -35,7 +41,8 @@ export class App {
     public networkErrorService: NetworkErrorService,
     private themeService: ThemeService,
     public pwaUpdateService: PwaUpdateService,
-    public offlineSyncService: OfflineSyncService
+    public offlineSyncService: OfflineSyncService,
+    public coldStartService: ColdStartService
   ) {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
@@ -45,10 +52,6 @@ export class App {
       const rotasPublicas = ['/login', '/registrar', '/esqueci-senha', '/redefinir-senha'];
       this.mostrarNavbar = !rotasPublicas.some((rota) => url.startsWith(rota));
     });
-  }
-
-  prepararRota(outlet: RouterOutlet): string | number {
-    return outlet?.activatedRouteData?.['animation'] ?? '';
   }
 
   navegarAbaPorSwipe(direcao: 1 | -1): void {

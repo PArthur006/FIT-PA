@@ -14,10 +14,17 @@ namespace Fitpa.API.Controllers
     public class MetricasController : ControllerBase
     {
         private readonly IMetricasService _metricasService;
+        private readonly IContextoIaService _contextoIaService;
+        private readonly IExportacaoCsvService _exportacaoCsvService;
 
-        public MetricasController(IMetricasService metricasService)
+        public MetricasController(
+            IMetricasService metricasService,
+            IContextoIaService contextoIaService,
+            IExportacaoCsvService exportacaoCsvService)
         {
             _metricasService = metricasService;
+            _contextoIaService = contextoIaService;
+            _exportacaoCsvService = exportacaoCsvService;
         }
 
         [HttpGet("historico")]
@@ -61,7 +68,7 @@ namespace Fitpa.API.Controllers
         public async Task<ActionResult<ResumoContextoUsuarioDto>> ObterContextoIa(CancellationToken ct = default)
         {
             var usuarioId = User.ObterUsuarioId();
-            var contexto = await _metricasService.ObterContextoIaAsync(usuarioId, ct);
+            var contexto = await _contextoIaService.ObterContextoIaAsync(usuarioId, ct);
             return Ok(contexto);
         }
 
@@ -69,7 +76,7 @@ namespace Fitpa.API.Controllers
         public async Task<IActionResult> ExportarPesagemCsv(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var arquivo = await _metricasService.ExportarPesagemCsvAsync(usuarioId, ct);
+            var arquivo = await _exportacaoCsvService.ExportarPesagemCsvAsync(usuarioId, ct);
             return File(arquivo.Bytes, "text/csv; charset=utf-8", arquivo.FileName);
         }
 
@@ -77,7 +84,7 @@ namespace Fitpa.API.Controllers
         public async Task<IActionResult> ExportarTreinosCsv(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var arquivo = await _metricasService.ExportarTreinosCsvAsync(usuarioId, ct);
+            var arquivo = await _exportacaoCsvService.ExportarTreinosCsvAsync(usuarioId, ct);
             return File(arquivo.Bytes, "text/csv; charset=utf-8", arquivo.FileName);
         }
 
@@ -85,7 +92,7 @@ namespace Fitpa.API.Controllers
         public async Task<IActionResult> ExportarPrsCsv(CancellationToken ct)
         {
             var usuarioId = User.ObterUsuarioId();
-            var arquivo = await _metricasService.ExportarPrsCsvAsync(usuarioId, ct);
+            var arquivo = await _exportacaoCsvService.ExportarPrsCsvAsync(usuarioId, ct);
             return File(arquivo.Bytes, "text/csv; charset=utf-8", arquivo.FileName);
         }
     }

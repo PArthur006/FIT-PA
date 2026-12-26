@@ -31,6 +31,7 @@ import {
   VolumeGrupoMuscularDto,
 } from '../../services/metrica.service';
 import { ThemeService } from '../../services/theme.service';
+import { obterDataLocalYMD } from '../../core/date-utils';
 
 Chart.register(
   LineController,
@@ -374,7 +375,7 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
     this.metricaService.exportarTreinosCsv().subscribe({
       next: (blob) => {
-        const hoje = new Date().toISOString().slice(0, 10);
+        const hoje = obterDataLocalYMD();
         this.metricaService.baixarArquivo(blob, `fitpa-treinos-${hoje}.csv`);
         this.exportandoTreinos = false;
         this.cdr.detectChanges();
@@ -397,7 +398,7 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
     this.metricaService.exportarPrsCsv().subscribe({
       next: (blob) => {
-        const hoje = new Date().toISOString().slice(0, 10);
+        const hoje = obterDataLocalYMD();
         this.metricaService.baixarArquivo(blob, `fitpa-prs-progressao-${hoje}.csv`);
         this.exportandoPrs = false;
         this.cdr.detectChanges();

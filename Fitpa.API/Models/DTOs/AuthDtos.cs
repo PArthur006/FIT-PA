@@ -34,19 +34,6 @@ namespace Fitpa.API.Models.DTOs
 
         [Required(ErrorMessage = "Informe sua senha.")]
         public string Password { get; set; } = string.Empty;
-
-        // [MFA STANDBY] Mantidos opcionais para compatibilidade futura sem quebrar clientes
-        public string? MfaCode { get; set; }
-        public string? TrustToken { get; set; }
-    }
-
-    /*
-     * [MFA STANDBY] Ativação de MFA
-     * Transporta o código informado pelo aplicativo autenticador.
-     */
-    public class MfaAtivarDto
-    {
-        public string Codigo { get; set; } = string.Empty;
     }
 
     /*

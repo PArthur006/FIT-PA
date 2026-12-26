@@ -29,6 +29,7 @@ import { Pesagem } from '../../models/pesagem.model';
 import { MedidasCorporaisComponent } from '../../components/medidas-corporais/medidas-corporais.component';
 import { DecimalInputDirective } from '../../directives/decimal-input.directive';
 import { OfflineSyncService } from '../../services/offline-sync.service';
+import { obterDataLocalYMD } from '../../core/date-utils';
 
 Chart.register(
   LineController,
@@ -53,6 +54,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
 
   abaAtiva: 'peso' | 'medidas' = 'peso';
   pesagens: Pesagem[] = [];
+  carregandoPesagens = false;
   novoPeso: number | null = null;
   dataSelecionada: string = '';
   dataMaxima: string = '';
@@ -154,10 +156,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
    * Retorna a data do dia no formato compatível com input date (YYYY-MM-DD local).
    */
   obterDataAtualFormatada(): string {
-    const agora = new Date();
-    const offset = agora.getTimezoneOffset();
-    const dataLocal = new Date(agora.getTime() - offset * 60 * 1000);
-    return dataLocal.toISOString().slice(0, 10);
+    return obterDataLocalYMD();
   }
 
   private extrairDataParaInput(data: string): string {
@@ -183,14 +182,20 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
   carregarPesagens(): void {
     if (!this.isBrowser) return;
 
+    this.carregandoPesagens = true;
     this.pesagemService.getPesagens().subscribe({
       next: (dados) => {
         this.pesagens = dados;
+        this.carregandoPesagens = false;
         this.calcularMetricasResumo();
         this.cdr.detectChanges();
         this.atualizarGrafico();
       },
-      error: (err) => console.error('Erro ao buscar pesagens:', err),
+      error: (err) => {
+        console.error('Erro ao buscar pesagens:', err);
+        this.carregandoPesagens = false;
+        this.cdr.detectChanges();
+      },
     });
   }
 
@@ -255,9 +260,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
   private obterDataDeslocadaIso(deltaDias: number): string {
     const base = new Date();
     base.setDate(base.getDate() + deltaDias);
-    const offset = base.getTimezoneOffset();
-    const local = new Date(base.getTime() - offset * 60 * 1000);
-    return local.toISOString().slice(0, 10);
+    return obterDataLocalYMD(base);
   }
 
   private obterPesagensDoPeriodo(): Pesagem[] {

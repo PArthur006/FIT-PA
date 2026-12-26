@@ -3,6 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MedidaService, MedidaCreateDto, MedidaResponseDto } from '../../services/medida.service';
 import { DecimalInputDirective } from '../../directives/decimal-input.directive';
+import { obterDataLocalYMD } from '../../core/date-utils';
 
 @Component({
   selector: 'app-medidas-corporais',
@@ -99,10 +100,8 @@ export class MedidasCorporaisComponent implements OnInit {
   }
 
   private criarFormVazio(): MedidaCreateDto {
-    const agora = new Date();
-    agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
     return {
-      data: agora.toISOString().slice(0, 10),
+      data: obterDataLocalYMD(),
       alturaCm: null,
       cinturaCm: null,
       abdomenCm: null,

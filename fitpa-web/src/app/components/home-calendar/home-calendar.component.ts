@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MetricasHistoricoResponse, TreinoDiaMetrica } from '../../services/metrica.service';
+import { obterDataLocalYMD } from '../../core/date-utils';
 
 export interface CelulaCalendario {
   dataIso: string; // YYYY-MM-DD (ISO puro, sem fuso)
@@ -254,9 +255,7 @@ export class HomeCalendarComponent implements OnInit, OnChanges {
   }
 
   obterDataLocalYMD(data: Date = new Date()): string {
-    const offset = data.getTimezoneOffset();
-    const dataLocal = new Date(data.getTime() - offset * 60 * 1000);
-    return dataLocal.toISOString().split('T')[0];
+    return obterDataLocalYMD(data);
   }
 
   private formatarBrLocal(data: Date): string {

@@ -21,6 +21,7 @@ import {
   NovoPrDetectadoDto,
 } from '../../../services/treino.service';
 import { calcularOneRmEpley } from '../../../core/fitness-math';
+import { obterDataLocalYMD } from '../../../core/date-utils';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
 import { TreinoDraftService } from '../../../services/treino-draft.service';
@@ -479,9 +480,7 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
   }
 
   private obterDataAtualFormatada(): string {
-    const agora = new Date();
-    agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
-    return agora.toISOString().slice(0, 10);
+    return obterDataLocalYMD();
   }
 
   private carregarRotinaPorId(rotinaId: number) {

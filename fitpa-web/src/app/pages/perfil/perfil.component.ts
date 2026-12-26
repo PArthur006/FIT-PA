@@ -3,13 +3,13 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
-// [MFA STANDBY] import QRCode from 'qrcode';
 import { AuthService, PerfilUsuario, SessaoAtiva } from '../../services/auth.service';
 import { ThemeService, ThemePreference } from '../../services/theme.service';
 import { PwaUpdateService } from '../../services/pwa-update.service';
 import { FeedbackService, FeedbackItem, TipoFeedback } from '../../services/feedback.service';
 import { AnalyticsTreinosComponent } from '../../components/analytics-treinos/analytics-treinos.component';
 import { APP_VERSION } from '../../core/app-version';
+import { obterDataLocalYMD } from '../../core/date-utils';
 
 @Component({
   selector: 'app-perfil',
@@ -28,14 +28,6 @@ export class PerfilComponent implements OnInit, OnDestroy {
   salvandoPerfil: boolean = false;
   editNome: string = '';
   editEmail: string = '';
-
-  // Fluxo de Setup do MFA
-  gerandoMfa: boolean = false;
-  ativandoMfa: boolean = false;
-  qrCodeDataUrl: string = '';
-  chaveManual: string = '';
-  codigoMfa: string = '';
-  chaveCopiada: boolean = false;
 
   // Sessões Ativas (Refresh Tokens)
   sessoesAtivas: SessaoAtiva[] = [];
@@ -275,91 +267,6 @@ export class PerfilComponent implements OnInit, OnDestroy {
     });
   }
 
-  /* [MFA STANDBY] Fluxo de Setup do MFA desativado temporariamente
-  iniciarConfiguracaoMfa() {
-    if (this.gerandoMfa) return;
-
-    this.gerandoMfa = true;
-    this.mensagemErro = '';
-    this.mensagemSucesso = '';
-
-    this.authService.gerarMfa().subscribe({
-      next: async (res) => {
-        this.chaveManual = res.chaveManual;
-        try {
-          this.qrCodeDataUrl = await QRCode.toDataURL(res.qrCodeUri, {
-            width: 220,
-            margin: 2,
-            color: {
-              dark: '#0A0A0A',
-              light: '#FFFFFF',
-            },
-          });
-        } catch (qrErr) {
-          console.error('Erro ao renderizar QR Code:', qrErr);
-          this.mensagemErro = 'Chave gerada, mas não foi possível renderizar o QR Code. Use a chave manual.';
-        }
-        this.gerandoMfa = false;
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Erro ao gerar MFA:', err);
-        this.mensagemErro =
-          typeof err?.error === 'string'
-            ? err.error
-            : 'Erro ao iniciar a configuração do MFA.';
-        this.gerandoMfa = false;
-        this.cdr.detectChanges();
-      },
-    });
-  }
-
-  confirmarAtivacaoMfa() {
-    const codigoLimpo = this.codigoMfa.trim();
-    if (codigoLimpo.length !== 6 || this.ativandoMfa) return;
-
-    this.ativandoMfa = true;
-    this.mensagemErro = '';
-    this.mensagemSucesso = '';
-
-    this.authService.ativarMfa(codigoLimpo).subscribe({
-      next: (res) => {
-        this.ativandoMfa = false;
-        this.mensagemSucesso = res?.mensagem || 'MFA ativado com sucesso!';
-        if (this.perfil) {
-          this.perfil = { ...this.perfil, isMfaEnabled: true };
-        }
-        this.qrCodeDataUrl = '';
-        this.chaveManual = '';
-        this.codigoMfa = '';
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Erro ao ativar MFA:', err);
-        this.mensagemErro =
-          typeof err?.error === 'string'
-            ? err.error
-            : 'Código inválido. Verifique o app autenticador e tente novamente.';
-        this.ativandoMfa = false;
-        this.cdr.detectChanges();
-      },
-    });
-  }
-
-  copiarChaveManual() {
-    if (!this.chaveManual || !isPlatformBrowser(this.platformId)) return;
-
-    navigator.clipboard?.writeText(this.chaveManual).then(() => {
-      this.chaveCopiada = true;
-      this.cdr.detectChanges();
-      setTimeout(() => {
-        this.chaveCopiada = false;
-        this.cdr.detectChanges();
-      }, 2000);
-    });
-  }
-  */
-
   selecionarTema(tema: ThemePreference) {
     this.themeService.setTema(tema);
     this.cdr.detectChanges();
@@ -520,10 +427,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
 
     this.authService.exportarDadosLgpd().subscribe({
       next: (blob) => {
-        const agora = new Date();
-        const dataLocal = new Date(agora.getTime() - agora.getTimezoneOffset() * 60_000)
-          .toISOString()
-          .slice(0, 10);
+        const dataLocal = obterDataLocalYMD();
 
         const url = window.URL.createObjectURL(blob);
         const link = document.createElement('a');

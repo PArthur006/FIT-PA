@@ -163,24 +163,5 @@ namespace Fitpa.API.Controllers
             var result = await _authService.ExcluirContaAsync(usuarioId, request, ct);
             return StatusCode(result.StatusCode, result.Body);
         }
-
-        /*
-         * [MFA STANDBY] Endpoints de configuração e ativação TOTP desativados temporariamente.
-         * Para reativar no futuro, descomentar aqui, em AuthService e em TokenService.
-         *
-        [Authorize]
-        [HttpPost("mfa/gerar")]
-        public async Task<IActionResult> GerarChaveMfa()
-        {
-            ...
-        }
-
-        [Authorize]
-        [HttpPost("mfa/ativar")]
-        public async Task<IActionResult> AtivarMfa([FromBody] MfaAtivarDto request)
-        {
-            ...
-        }
-        */
     }
 }

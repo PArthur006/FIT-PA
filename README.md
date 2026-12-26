@@ -1,10 +1,10 @@
-# FIT-PA — Plataforma de Gestão de Treinos, Analytics e Evolução Física (`v2.0-ready`)
+# FIT-PA — Plataforma de Gestão de Treinos, Analytics e Evolução Física (`v2.0.2`)
 
 ![FIT-PA CI](https://github.com/PArthur006/FIT-PA/actions/workflows/ci.yml/badge.svg)
 
-O **FIT-PA** é uma aplicação web _full-stack_, _mobile-first_ e instalável como **PWA (Progressive Web App)**, projetada para o planejamento, execução, análise avançada de performance e rastreamento de musculação, cardio, peso corporal e perimetria.
+O **FIT-PA** é uma aplicação web _full-stack_, _mobile-first_ e instalável como **PWA (Progressive Web App)**, projetada para o planejamento, execução, análise avançada de performance e rastreamento de musculação, isometria, cardio, peso corporal e perimetria.
 
-Desenvolvido sob os padrões comerciais de engenharia de software da **Cloud to Code (C2C)**, o projeto combina ergonomia real para o ambiente de academia, operação _thumb-friendly_, Light/Dark/Sistema sincronizado em nuvem, gestos nativos com Pointer Events, cronômetro automático e fila offline, com uma API REST em camadas, segura, testada e pronta para o **Assistente de IA (`v2.0`)**.
+Desenvolvido sob os padrões comerciais de engenharia de software da **Cloud to Code (C2C)**, o projeto combina ergonomia real para o ambiente de academia, operação _thumb-friendly_, Light/Dark/Sistema sincronizado em nuvem, gestos nativos com Pointer Events, cache SWR (`0ms`), cronômetro automático e fila offline, com uma API REST em camadas, segura, observável via Sentry e pronta para o **Smart Coach com IA**.
 
 ---
 
@@ -12,9 +12,9 @@ Desenvolvido sob os padrões comerciais de engenharia de software da **Cloud to 
 
 ```mermaid
 flowchart LR
-    PWA["FIT-PA Web (PWA + SSR)\nAngular 21 Zoneless · Tailwind · Chart.js\nVercel"] -->|HTTPS + JWT + Refresh Token| API["Fitpa.API (.NET 10)\nServices · Rate Limiter · SplitQuery\nDocker Non-Root · Render"]
+    PWA["FIT-PA Web (PWA + SSR)\nAngular 21 Zoneless · Tailwind · Chart.js\nSWR Cache · View Transitions · Sentry Lazy\nVercel"] -->|HTTPS + JWT + Refresh Token| API["Fitpa.API (.NET 10)\nServices · Rate Limiter · AsSingleQuery/SplitQuery\nResend · Sentry · Docker Non-Root · Render"]
     API -->|EF Core 10 + Npgsql| DB[("Neon Serverless\nPostgreSQL")]
-    CI["GitHub Actions CI\ndotnet test (xUnit) + ng test (Vitest) + ng build"] -.->|Qualidade contínua| API
+    CI["GitHub Actions CI/CD\nxUnit + Vitest + SSR Build + EF Migrations"] -.->|Deploy contínuo| API
     CI -.->|Qualidade contínua| PWA
 ```
 
@@ -23,80 +23,44 @@ flowchart LR
 #### Front-end (`fitpa-web`)
 
 - **Framework:** Angular 21 (Zoneless, Standalone Components, Lazy Loading via `loadComponent`, SSR) e TypeScript estrito (`0` ocorrências de `any`).
-- **Estilização & UX:** Tailwind CSS 3 sob o Design System Neon Academia_ com suporte completo a **Light Mode e Dark Mode ou o Tema do Sistema** sincronizado no perfil (`ThemeService`), animações GPU-accelerated e gestos nativos com **Pointer Events API** (swipe-to-delete com desfazer + navegação lateral entre abas).
-- **Gráficos & Analytics:** `Chart.js` com _tree-shaking_ (`LineController` + `BarController`), totalmente reativo ao Light/Dark Mode.
-- **PWA & Offline-First:** `@angular/service-worker` com atualização automática (`SwUpdate`), cache de catálogo (`dataGroups` em `ngsw-config.json`), autosave de rascunho (`TreinoDraftService`) e **Fila de Sincronização Offline (`OfflineSyncService`)** para salvar treinos sem sinal.
-- **Compartilhamento Social:** geração de **Workout Summary Card** em PNG via HTML5 Canvas API + Web Share API.
+- **Estilização & UX:** Tailwind CSS 3 sob o Design System _Ultra Academia_ com suporte completo a **Light Mode, Dark Mode e Tema do Sistema** sincronizado no perfil (`ThemeService`), transições nativas via **CSS View Transitions API** (`withViewTransitions()`), gestos com **Pointer Events API** e diretiva `DecimalInputDirective` (`inputmode="decimal"`, aceitando `,` e `.` no mobile).
+- **Performance & Cold Start:** cache local **Stale-While-Revalidate (`comCacheSwr`)** isolado por `usuarioId` (com limpeza total no logout), cache em memória com `shareReplay(1)` no catálogo, detector de Cold Start (`ColdStartService` + `coldStartInterceptor`) com banner acima de 3s e _Skeleton Loaders_ em todas as telas.
+- **PWA & Offline-First:** `@angular/service-worker` com `registerImmediately`, headers `no-cache` na Vercel (`vercel.json`), tela de atualização inteligente com cooldown de 12h (`PwaUpdateService`), autosave de rascunho (`TreinoDraftService`) e **Fila de Sincronização Offline (`OfflineSyncService`)**.
+- **Observabilidade:** `SentryErrorHandler` com carregamento _lazy_ de `@sentry/browser` (0 bytes no bundle inicial), isolado do módulo de Feedbacks humanos.
 
 #### Back-end (`Fitpa.API`)
 
-- **Runtime & Framework:** C# com **.NET 10** (ASP.NET Core Web API) em arquitetura em camadas (`Controllers` enxutos → `Services/` de domínio → `AppDbContext`).
-- **Banco de Dados & ORM:** Entity Framework Core 10 + **Neon Serverless PostgreSQL** com `QuerySplittingBehavior.SplitQuery`, índices compostos, integridade referencial multi-usuário (`FK` em cascata), transações explícitas e aplicação automática de _migrations_.
-- **Segurança & Governança:**
-  - Senhas com **BCrypt** (`BCrypt.Net-Next`).
-  - **Access Token JWT curto (60 min)** padronizado em UTF-8 (validação _fail-fast_ no startup) + **Refresh Token rotativo** com hash SHA-256 e gestão de **Sessões Ativas** por dispositivo.
-  - **Rate Limiting nativo (.NET 10)** com `UseForwardedHeaders` para proxy reverso (Render): `AuthLimit` (10 req/min por IP), `AuthenticatedUserLimit` (120 req/min por `UsuarioId`) e `AiLimit` (15 req/min por `UsuarioId`).
-  - **Global Exception Handler** (`IExceptionHandler`) + envelope padronizado `{ mensagem, erros, statusCode }` (incluindo `409 Conflict` para violações de unicidade).
-  - **Health Checks:** `/health` (liveness) e `/health/ready` (readiness validando `CanConnectAsync` no Neon).
-  - _Nota:_ o módulo de **MFA / 2FA (TOTP)** está estruturado em _standby_ no código para ativação futura.
+- **Runtime & Framework:** C# com **.NET 10** (ASP.NET Core Web API) em arquitetura em camadas (`Controllers` enxutos → `Services/` de domínio desacoplados, incluindo `ContextoIaService`, `ExportacaoCsvService`, `FeedbackService`, `AdminAccessService` e `ResendEmailService`).
+- **Banco de Dados & ORM:** Entity Framework Core 10 + **Neon Serverless PostgreSQL** com `SplitQuery` global + `.AsSingleQuery()` nas leituras simples, agregação `GROUP BY` direta no SQL para detecção de PRs, índices compostos, FKs em cascata e migrations aplicadas via **GitHub Actions** no push para `main`.
+- **Segurança, LGPD & Governança:**
+  - Senhas com **BCrypt**, **Access Token JWT (60 min)** + **Refresh Token rotativo** com hash SHA-256, `POST /api/Auth/logout` com revogação real e gestão de **Sessões Ativas**.
+  - Recuperação de senha com envio real via **Resend** (token nunca exposto em Produção).
+  - Administradores configurados exclusivamente via `Admin:Emails` (`IConfiguration`) + claim/flag `isAdmin`.
+  - **Conformidade LGPD:** exportação completa de backup pessoal em JSON (`GET /api/Auth/exportar-dados`) e exclusão permanente de conta com confirmação de senha (`DELETE /api/Auth/conta`).
+  - **Rate Limiting nativo (.NET 10)** (`AuthLimit`, `AuthenticatedUserLimit`, `AiLimit`), `GlobalExceptionHandler` integrado ao **Sentry.AspNetCore** e Health Checks anônimos (`/health` leve em memória para keep-alive e `/health/ready`).
 - **Containerização:** Docker multi-stage build rodando com `USER $APP_UID` (non-root) no Render.
 
 ---
 
-## Módulos Funcionais (`v1.9.9`)
+## Módulos Funcionais (`v2.0.2`)
 
-1. **Autenticação, Refresh Token & Perfil (`/login`, `/registrar`, `/perfil`)**
-   - Cadastro público, login por e-mail/usuário, edição inline de perfil com renovação de JWT, seleção de tema (**Sistema / Escuro / Claro**) e gerenciamento de **Sessões Ativas** (revogar dispositivo individual ou encerrar todas).
+1. **Autenticação, Perfil, LGPD & Feedbacks (`/login`, `/registrar`, `/perfil`)**
+   - Cadastro público, login, recuperação via Resend, edição inline de perfil, tema (**Sistema / Escuro / Claro**), **Meta Semanal (1x–7x)**, **Sessões Ativas**, **Backup JSON + Excluir Conta (LGPD)** e módulo de **Feedbacks (`Erro` / `Melhoria` / `Elogio`)** com painel administrativo exclusivo (exclusão com *Desfazer*).
 2. **Home Expansível, Execução Inteligente e Consistência (`/novo-treino`)**
-   - **HomeCalendar:** faixa semanal (`DOM–SÁB`) expansível para o Calendário de Consistência anual em _Ultra Purple_ com contagem dinâmica de semanas restantes e _streaks_.
-   - **Execução Musculação + Cardio:** check de série concluída com **disparo automático do cronômetro de descanso**, tipos de série (`Trabalho`, `Aquecimento`, `DropSet`, `Falha`), **RPE**, **1RM Estimado (Epley)**, **Notas de Execução por série** (`"banco no furo 3"`), histórico da última carga e **Calculadora de Anilhas** visual.
-   - **Substituição por Similares:** sugestão de exercícios alternativos com mesmo tipo e interseção `>= 3 tags` em comum.
-   - **Detecção Automática de Novo PR + Share Card:** badges `↑ +2,5kg` em tempo real, modal celebrando recordes batidos ao salvar (respeitando `ProgressaoInversa`) e geração de card PNG compartilhável.
-   - **Resiliência Offline:** autosave contínuo de rascunho + fila offline automática (`OfflineSyncService`).
-3. **Gestão de Rotinas (`/lista-rotinas`, `/nova-rotina`)**
-   - CRUD transacional de fichas híbridas (Musculação + Cardio) com dia da semana e integração temporal direta com a data selecionada na Home.
+   - **HomeCalendar + Streak Protection:** faixa semanal (`DOM–SÁB`) expansível com barra de **Meta Semanal** e escudo de semanas consecutivas (dias de descanso não quebram o streak).
+   - **Musculação + Isometria + Cardio:** suporte a séries×kg, **Isometria (séries×segundos com `IsometricTimerComponent` integrado — modo Meta com 3s de preparo e modo Livre)** e Cardio (`Min`/`Km`/`Nível`).
+   - **Agilidade na Academia:** herança automática de carga/reps ao adicionar série, botão **"Repetir S1"**, **"Preencher última carga"**, **"Copiar Último Treino"**, **Calculadora de Anilhas**, notas por série, RPE, 1RM Epley, substituição por similares (`>= 3 tags`) e descarte de rascunho com confirmação.
+   - **Duração Total vs Descanso:** mede a duração da sessão separada do tempo acumulado no `RestTimerComponent`, com proteção automática para treinos esquecidos abertos (`> 45 min` inativo ou `> 3h`).
+   - **Detecção de PR + Share Card PNG:** lista vertical com quebra de linha dinâmica para múltiplos PRs.
+3. **Gestão de Rotinas & Onboarding (`/lista-rotinas`, `/nova-rotina`)**
+   - CRUD transacional de fichas híbridas, **Templates Prontos em 1 clique (PPL, Upper/Lower e Full Body A/B)** montados a partir do catálogo real e botão **Duplicar Rotina**.
 4. **Catálogo Central & Exercícios Customizados (`/exercicios`)**
-   - Catálogo global dinâmico + **criação, edição e exclusão de exercícios próprios por usuário** (com suporte a `Tipo`, `ProgressaoInversa` e `Tags`), além de vínculo direto às rotinas.
+   - Catálogo global + criação/edição/exclusão de exercícios próprios (`Musculacao`, `Isometria`, `Cardio`), `ProgressaoInversa` e `Tags`.
 5. **Evolução Corporal: Peso & Perimetria (`/pesagem`)**
-   - **Peso (kg):** KPIs (_Peso Inicial_, _Médio Mensal_, _Atual_), gráfico temporal `Chart.js` (`7d` / `30d` / `90d`) e exportação CSV.
-   - **Medidas (cm):** registro de altura, cintura, abdômen, tórax, braços e coxas com cálculo automático da **Relação Cintura/Altura (RCA)**.
+   - KPIs de peso, gráfico `Chart.js` (`7d`/`30d`/`90d`), exportação CSV e medidas corporais com **Relação Cintura/Altura (RCA)**.
 6. **Analytics Avançado & Exportação CSV (Aba `Analytics` em `/perfil`)**
-   - **Progressão por Exercício:** alternância dinâmica no Eixo Y para **Musculação** (_Peso/PR_ vs _Tonagem_, com **Progressão Inversa `MIN`** para Graviton + **1RM Estimado**) e **Cardio** (_Distância km_ vs _Nível/Velocidade_).
-   - **Tonagem Total por Treino** e **Mapa de Volume Semanal por Grupo Muscular** (séries válidas excluindo aquecimento vs faixa alvo `10–20 séries`).
-   - **Exportação CSV** (UTF-8 BOM, delimitado por `;`): Pesagem, Histórico de Treinos e PRs/Top 5 Tonagem.
-   - **Contrato de Contexto IA (`GET /api/Metricas/contexto-ia`):** payload enxuto preparado para o Assistente de IA da `v2.0`.
-
----
-
-## Estrutura do Repositório
-
-```text
-FIT-PA/
-├── .github/workflows/ci.yml    # Pipeline CI (xUnit + Vitest + Release/SSR Builds)
-├── Fitpa.slnx                  # Solução .NET (API + Tests)
-├── Fitpa.API/                  # Back-end ASP.NET Core (.NET 10)
-│   ├── Controllers/            # Auth, Exercicios, Medidas, Metricas, Pesagem, Rotinas, Treinos
-│   ├── Data/                   # AppDbContext (EF Core + Fluent API)
-│   ├── Extensions/             # ClaimsPrincipalExtensions
-│   ├── Middleware/             # GlobalExceptionHandler (IExceptionHandler)
-│   ├── Migrations/             # Histórico de migrations PostgreSQL
-│   ├── Models/                 # Entidades de domínio e Models/DTOs tipados
-│   ├── Services/               # Camada de domínio (Auth, Token, Treino, Rotina, Exercicio, Pesagem, Medida, Metricas)
-│   ├── Dockerfile              # Build multi-stage non-root
-│   └── Program.cs              # ForwardedHeaders, CORS, RateLimiter, JWT, SplitQuery e Health Checks
-├── Fitpa.API.Tests/            # Suíte de testes unitários e isolamento multi-usuário (xUnit + EF InMemory)
-└── fitpa-web/                  # Front-end Angular 21 (Zoneless + SSR + PWA)
-    ├── public/                 # Manifest PWA e ícones Ultra Dark
-    └── src/app/
-        ├── animations/         # Transições direcionais de rota
-        ├── components/         # HomeCalendar, AnalyticsTreinos, RestTimer, PlateCalculator, MedidasCorporais, Modais
-        ├── core/               # Versão centralizada (app-version.ts) e cálculos (fitness-math.ts)
-        ├── directives/         # SwipeToDelete e TabSwipeNav (Pointer Events nativos)
-        ├── guards/             # authGuard / guestGuard (validação exp + refresh)
-        ├── interceptors/       # JWT, refresh token silencioso com fila, retry cold-start e alerta global (429/5xx)
-        ├── pages/              # Login, Registro, Recuperação, Novo Treino, Rotinas, Catálogo, Pesagem, Perfil
-        └── services/           # HTTP REST, Theme, PwaUpdate, TreinoDraft, OfflineSync, WorkoutShareCard
-```
+   - **Seletor Categorizado de Exercícios** em modal bottom-sheet com busca e filtros por grupo muscular, gráficos dinâmicos para Força/Graviton/Cardio, Tonagem Total, Volume Semanal por Grupo e exportação CSV.
+   - **Contrato de Contexto IA (`GET /api/Metricas/contexto-ia`):** via `ContextoIaService` dedicado.
 
 ---
 
@@ -114,14 +78,14 @@ FIT-PA/
 cd Fitpa.API
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=fitpa_db;Username=postgres;Password=SUA_SENHA"
 dotnet user-secrets set "Jwt:Key" "SUA_CHAVE_SECRETA_COM_NO_MINIMO_32_CARACTERES"
-dotnet ef database update
+dotnet user-secrets set "Admin:Emails" "seu@email.com"
 dotnet run
 ```
 
 **Testes xUnit (da raiz do repositório):**
 
 ```bash
-dotnet test Fitpa.API.Tests/Fitpa.API.Tests.csproj
+dotnet test Fitpa.API.Tests/Fitpa.API.Tests.csproj -c Release
 ```
 
 ### 2. Front-end (`fitpa-web`)

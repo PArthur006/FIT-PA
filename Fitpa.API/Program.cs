@@ -182,6 +182,8 @@ builder.Services.AddScoped<IEmailService, ResendEmailService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IMetricasService, MetricasService>();
+builder.Services.AddScoped<IContextoIaService, ContextoIaService>();
+builder.Services.AddScoped<IExportacaoCsvService, ExportacaoCsvService>();
 builder.Services.AddScoped<ITreinoService, TreinoService>();
 builder.Services.AddScoped<IRotinaService, RotinaService>();
 builder.Services.AddScoped<IExercicioService, ExercicioService>();
@@ -285,11 +287,12 @@ builder.Services.AddSwaggerGen(c =>
 var app = builder.Build();
 
 /*
- * Migrations
- * Garante que o schema do PostgreSQL esteja atualizado no startup (ex: Render).
+ * Migrations automáticas apenas em Development.
+ * Em produção (Render), as migrations são aplicadas via GitHub Actions para não travar o startup esperando o Neon acordar.
  */
-using (var scope = app.Services.CreateScope())
+if (app.Environment.IsDevelopment())
 {
+    using var scope = app.Services.CreateScope();
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     context.Database.Migrate();
 }
@@ -310,13 +313,13 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-// Health Check leve (liveness) para monitoramento e keep-alive no Render
+// Health Check leve (liveness) para cron/keep-alive no Render sem encostar no PostgreSQL
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "ok",
     service = "Fitpa.API",
     timestampUtc = DateTime.UtcNow
-}));
+})).AllowAnonymous();
 
 // Health Check completo (readiness) validando conectividade real com o PostgreSQL (Neon)
 app.MapGet("/health/ready", async (AppDbContext db, CancellationToken cancellationToken) =>
@@ -347,7 +350,7 @@ app.MapGet("/health/ready", async (AppDbContext db, CancellationToken cancellati
         database = "disconnected",
         timestampUtc = DateTime.UtcNow
     }, statusCode: StatusCodes.Status503ServiceUnavailable);
-});
+}).AllowAnonymous();
 
 app.MapControllers();
 

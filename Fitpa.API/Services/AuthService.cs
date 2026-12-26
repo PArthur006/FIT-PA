@@ -4,7 +4,6 @@ using Fitpa.API.Models.DTOs;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
 using System.Text.Json;
-// [MFA STANDBY] using OtpNet;
 
 namespace Fitpa.API.Services
 {
@@ -29,7 +28,6 @@ namespace Fitpa.API.Services
 
     /*
      * Serviço de Autenticação e Governança de Conta
-     * Nota: Fluxo de MFA (TOTP) mantido comentado em standby para ativação futura.
      */
     public class AuthService : IAuthService
     {
@@ -99,11 +97,6 @@ namespace Fitpa.API.Services
 
             if (usuario == null || !BCrypt.Net.BCrypt.Verify(request.Password, usuario.PasswordHash))
                 return new ServiceResult(StatusCodes.Status401Unauthorized, new MensagemResponseDto { Mensagem = "Usuário ou senha inválidos." });
-
-            /*
-             * [MFA STANDBY] Verificação TOTP / TrustToken desativada temporariamente.
-             * ...
-             */
 
             var token = _tokenService.CriarTokenJwt(usuario);
             var refreshRaw = await CriarEPersistirRefreshTokenAsync(usuario.Id, dispositivo, ct);

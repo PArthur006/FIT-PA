@@ -1,5 +1,12 @@
 <div class="flex flex-col h-screen overflow-hidden bg-gray-100 text-gray-900 dark:bg-ultra-dark dark:text-white font-sans transition-colors duration-200">
 
+  <!-- Banner de Cold Start (só aparece se uma requisição passar de 3s) -->
+  @if (coldStartService.servidorAcordando()) {
+    <div class="fixed top-0 inset-x-0 z-[88] bg-amber-500/95 text-black text-xs font-semibold text-center py-1.5 px-3 backdrop-blur shadow-md animate-toast-down">
+      Conectando ao servidor... pode levar alguns segundos na primeira abertura.
+    </div>
+  }
+
   <!-- Telinha de Busca / Aplicação de Atualizações do PWA -->
   @if (pwaUpdateService.exibirTelaAtualizacao()) {
     <div
@@ -97,8 +104,8 @@
     (swipePrev)="navegarAbaPorSwipe(-1)"
     class="flex-1 overflow-y-auto overflow-x-hidden pb-24"
   >
-    <div class="relative min-h-full" [@routeAnimations]="prepararRota(outlet)">
-      <router-outlet #outlet="outlet"></router-outlet>
+    <div class="relative min-h-full">
+      <router-outlet></router-outlet>
     </div>
   </main>
 

@@ -106,8 +106,9 @@ public class MetricasServiceTests
         Assert.Equal(1, volume.Single(v => v.GrupoMuscular == "Peito").SeriesValidas);
         Assert.Equal(3, volume.Single(v => v.GrupoMuscular == "Costas").SeriesValidas);
 
-        // Contexto enxuto para IA (v2.0) consolida treinos, volume semanal e PRs
-        var contextoIa = await service.ObterContextoIaAsync(1);
+        // Contexto enxuto para IA (v2.0) via ContextoIaService dedicado
+        var contextoIaService = new ContextoIaService(db, service);
+        var contextoIa = await contextoIaService.ObterContextoIaAsync(1);
         Assert.Equal(2, contextoIa.TreinosUltimos30Dias);
         Assert.Equal(3, contextoIa.PrincipaisPrs.Count);
         Assert.NotEmpty(contextoIa.VolumeSemanalPorGrupo);

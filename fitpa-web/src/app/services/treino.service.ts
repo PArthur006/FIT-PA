@@ -1,8 +1,11 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { TipoExercicio } from './exercicio.service';
+import { AuthService } from './auth.service';
+import { invalidarCacheSwrPorPrefixo } from '../core/swr-cache.util';
+import { obterDataLocalYMD } from '../core/date-utils';
 
 export type TipoSerie = 'Trabalho' | 'Aquecimento' | 'DropSet' | 'Falha';
 
@@ -85,12 +88,20 @@ export class TreinoService {
   private apiUrl = `${environment.apiUrl}/Treinos`;
   private dataTreinoSelecionada: string = this.obterHojeIso();
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private authService: AuthService
+  ) {}
+
+  private invalidarCacheMetricas(): void {
+    const uid = this.authService.obterUsuarioId();
+    if (uid) {
+      invalidarCacheSwrPorPrefixo(`fitpa_swr_${uid}_metricas_historico_`);
+    }
+  }
 
   obterHojeIso(data: Date = new Date()): string {
-    const offset = data.getTimezoneOffset();
-    const dataLocal = new Date(data.getTime() - offset * 60 * 1000);
-    return dataLocal.toISOString().split('T')[0];
+    return obterDataLocalYMD(data);
   }
 
   obterDataSelecionada(): string {
@@ -117,14 +128,20 @@ export class TreinoService {
   }
 
   registrarTreino(treino: TreinoCreateDto): Observable<TreinoSalvoResponseDto> {
-    return this.http.post<TreinoSalvoResponseDto>(this.apiUrl, treino);
+    return this.http
+      .post<TreinoSalvoResponseDto>(this.apiUrl, treino)
+      .pipe(tap(() => this.invalidarCacheMetricas()));
   }
 
   atualizarTreino(id: number, treino: TreinoCreateDto): Observable<TreinoSalvoResponseDto> {
-    return this.http.put<TreinoSalvoResponseDto>(`${this.apiUrl}/${id}`, treino);
+    return this.http
+      .put<TreinoSalvoResponseDto>(`${this.apiUrl}/${id}`, treino)
+      .pipe(tap(() => this.invalidarCacheMetricas()));
   }
 
   deletarTreino(id: number): Observable<{ mensagem: string }> {
-    return this.http.delete<{ mensagem: string }>(`${this.apiUrl}/${id}`);
+    return this.http
+      .delete<{ mensagem: string }>(`${this.apiUrl}/${id}`)
+      .pipe(tap(() => this.invalidarCacheMetricas()));
   }
 }
