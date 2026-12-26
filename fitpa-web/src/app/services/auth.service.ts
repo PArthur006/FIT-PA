@@ -3,6 +3,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { limparTodoCacheSwr } from '../core/swr-cache.util';
 
 export interface LoginCredentials {
   username: string;
@@ -143,6 +144,12 @@ export class AuthService {
 
     localStorage.removeItem('jwt_token');
     localStorage.removeItem('refresh_token');
+    limparTodoCacheSwr();
+  }
+
+  obterUsuarioId(): number | null {
+    const dados = this.obterDadosDoToken();
+    return dados && dados.id > 0 ? dados.id : null;
   }
 
   /*

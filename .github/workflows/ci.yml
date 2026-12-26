@@ -31,6 +31,19 @@ jobs:
       - name: Run xUnit tests
         run: dotnet test Fitpa.API.Tests/Fitpa.API.Tests.csproj --no-build -c Release --verbosity normal
 
+      - name: Aplicar Migrations no Neon
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          NEON_CONNECTION_STRING: ${{ secrets.NEON_CONNECTION_STRING }}
+        run: |
+          if [ -z "$NEON_CONNECTION_STRING" ]; then
+            echo "NEON_CONNECTION_STRING não configurado nos secrets; pulando dotnet ef database update."
+            exit 0
+          fi
+          dotnet tool install --global dotnet-ef
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet ef database update --project Fitpa.API --connection "$NEON_CONNECTION_STRING"
+
   frontend:
     name: Front-end (Angular 21 Vitest & Production SSR Build)
     runs-on: ubuntu-latest

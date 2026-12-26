@@ -32,6 +32,7 @@ namespace Fitpa.API.Services
         {
             return await _context.Rotinas
                 .AsNoTracking()
+                .AsSingleQuery()
                 .Where(r => r.UsuarioId == usuarioId)
                 .Select(r => new RotinaResponseDto
                 {
@@ -61,6 +62,7 @@ namespace Fitpa.API.Services
         {
             return await _context.Rotinas
                 .AsNoTracking()
+                .AsSingleQuery()
                 .Where(r => r.Id == rotinaId && r.UsuarioId == usuarioId)
                 .Select(r => new RotinaResponseDto
                 {

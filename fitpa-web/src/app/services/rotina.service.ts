@@ -1,8 +1,10 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { TipoExercicio } from './exercicio.service';
+import { AuthService } from './auth.service';
+import { comCacheSwr, invalidarCacheSwr } from '../core/swr-cache.util';
 
 export interface RotinaExercicioDto {
   exercicioId: number;
@@ -52,10 +54,22 @@ export interface RotinaAdicionarExercicioDto {
 export class RotinaService {
   private apiUrl = `${environment.apiUrl}/Rotinas`;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private authService: AuthService
+  ) {}
+
+  private chaveRotinas(): string | null {
+    const uid = this.authService.obterUsuarioId();
+    return uid ? `fitpa_swr_${uid}_rotinas` : null;
+  }
+
+  private invalidarCache(): void {
+    invalidarCacheSwr(this.chaveRotinas());
+  }
 
   listarRotinas(): Observable<RotinaResponseDto[]> {
-    return this.http.get<RotinaResponseDto[]>(this.apiUrl);
+    return comCacheSwr(this.chaveRotinas(), this.http.get<RotinaResponseDto[]>(this.apiUrl));
   }
 
   obterRotinaPorId(id: number): Observable<RotinaResponseDto> {
@@ -63,21 +77,29 @@ export class RotinaService {
   }
 
   criarRotina(rotina: RotinaCreateDto): Observable<{ id?: number; mensagem: string }> {
-    return this.http.post<{ id?: number; mensagem: string }>(this.apiUrl, rotina);
+    return this.http
+      .post<{ id?: number; mensagem: string }>(this.apiUrl, rotina)
+      .pipe(tap(() => this.invalidarCache()));
   }
 
   atualizarRotina(id: number, rotina: RotinaCreateDto): Observable<{ mensagem: string }> {
-    return this.http.put<{ mensagem: string }>(`${this.apiUrl}/${id}`, rotina);
+    return this.http
+      .put<{ mensagem: string }>(`${this.apiUrl}/${id}`, rotina)
+      .pipe(tap(() => this.invalidarCache()));
   }
 
   deletarRotina(id: number): Observable<{ mensagem: string }> {
-    return this.http.delete<{ mensagem: string }>(`${this.apiUrl}/${id}`);
+    return this.http
+      .delete<{ mensagem: string }>(`${this.apiUrl}/${id}`)
+      .pipe(tap(() => this.invalidarCache()));
   }
 
   adicionarExercicioARotina(
     rotinaId: number,
     payload: RotinaAdicionarExercicioDto
   ): Observable<{ mensagem: string }> {
-    return this.http.post<{ mensagem: string }>(`${this.apiUrl}/${rotinaId}/exercicios`, payload);
+    return this.http
+      .post<{ mensagem: string }>(`${this.apiUrl}/${rotinaId}/exercicios`, payload)
+      .pipe(tap(() => this.invalidarCache()));
   }
 }

@@ -35,6 +35,7 @@ namespace Fitpa.API.Services
 
             return await _context.Treinos
                 .AsNoTracking()
+                .AsSingleQuery()
                 .Where(t => t.UsuarioId == usuarioId && t.Data >= inicioDia && t.Data < fimDia)
                 .OrderByDescending(t => t.Id)
                 .Select(t => new TreinoResponseDto
@@ -78,6 +79,7 @@ namespace Fitpa.API.Services
         {
             return await _context.Treinos
                 .AsNoTracking()
+                .AsSingleQuery()
                 .Where(t => t.UsuarioId == usuarioId && t.ExerciciosPraticados.Any())
                 .OrderByDescending(t => t.Data)
                 .ThenByDescending(t => t.Id)

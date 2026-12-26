@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AuthService } from './auth.service';
+import { comCacheSwr } from '../core/swr-cache.util';
 
 export interface TreinoDiaMetrica {
   data: string; // YYYY-MM-DD
@@ -103,12 +105,20 @@ export interface VolumeGrupoMuscularDto {
 export class MetricaService {
   private apiUrl = `${environment.apiUrl}/Metricas`;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private authService: AuthService
+  ) {}
 
   obterHistorico(dias: number = 112): Observable<MetricasHistoricoResponse> {
-    return this.http.get<MetricasHistoricoResponse>(`${this.apiUrl}/historico`, {
-      params: { dias: dias.toString() },
-    });
+    const uid = this.authService.obterUsuarioId();
+    const chave = uid ? `fitpa_swr_${uid}_metricas_historico_${dias}` : null;
+    return comCacheSwr(
+      chave,
+      this.http.get<MetricasHistoricoResponse>(`${this.apiUrl}/historico`, {
+        params: { dias: dias.toString() },
+      })
+    );
   }
 
   obterExerciciosPraticados(): Observable<ExercicioPraticadoResumo[]> {
