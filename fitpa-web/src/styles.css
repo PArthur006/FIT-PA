@@ -4,15 +4,20 @@
 
 :root {
   color-scheme: light;
-  --surface-page: #f3f4f6;
+  --surface-page: #f2f3f7;
   --surface-card: #ffffff;
-  --surface-elevated: #f9fafb;
-  --border-subtle: #e5e7eb;
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --accent-purple: #7e22ce;
-  --accent-purple-soft: #9333ea;
-  --accent-purple-solid: #7e22ce;
+  --surface-elevated: #eceef4;
+  --border-subtle: #d5d9e2;
+  --text-primary: #111318;
+  --text-secondary: #4a5060;
+  --accent-purple: #6d28d9;
+  --accent-purple-soft: #7c3aed;
+  --accent-purple-solid: #6d28d9;
+  --accent-orange: #c2410c;
+  --accent-green: #059669;
+  --svg-muscle-relaxed: #94a3b8;
+  --svg-muscle-stroke: rgba(15, 23, 42, 0.22);
+  --svg-muscle-selected-stroke: #18181b;
 }
 
 html.dark {
@@ -26,6 +31,11 @@ html.dark {
   --accent-purple: #c084fc;
   --accent-purple-soft: #d8b4fe;
   --accent-purple-solid: #9333ea;
+  --accent-orange: #fb923c;
+  --accent-green: #10b981;
+  --svg-muscle-relaxed: #52525b;
+  --svg-muscle-stroke: rgba(15, 23, 42, 0.45);
+  --svg-muscle-selected-stroke: #ffffff;
 }
 
 @layer base {
@@ -35,9 +45,17 @@ html.dark {
     @apply antialiased transition-colors duration-200;
   }
 
-  /* Garante contraste WCAG 2.1 AA (>= 4.5:1) para textos/ícones roxos sobre superfícies escuras */
-  html.dark .text-ultra-purple {
+  /* Garante contraste WCAG 2.1 AA (>= 4.5:1) para textos/ícones de destaque em Light e Dark Mode */
+  .text-ultra-purple {
     color: var(--accent-purple);
+  }
+
+  html:not(.dark) .text-ultra-orange {
+    color: var(--accent-orange);
+  }
+
+  html:not(.dark) .bg-surface-card {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
   ::-webkit-scrollbar {

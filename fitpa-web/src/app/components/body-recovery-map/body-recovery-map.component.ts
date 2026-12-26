@@ -135,7 +135,7 @@ export class BodyRecoveryMapComponent implements OnInit {
         return '#10B981'; // Verde Esmeralda
       case 'relaxado':
       default:
-        return '#6B7280'; // Cinza
+        return 'var(--svg-muscle-relaxed)'; // Slate suave no claro, Zinc no escuro
     }
   }
 

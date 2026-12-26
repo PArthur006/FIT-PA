@@ -2,7 +2,7 @@
 
   <!-- Toast Amigável de Rascunho Recuperado -->
   @if (toastRascunho) {
-    <div class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-md bg-ultra-purple text-white font-bold px-4 py-3 rounded-xl shadow-[0_0_20px_rgba(157,0,255,0.45)] flex items-center gap-2.5 animate-toast-down">
+    <div class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-md bg-accent-purple-solid text-white font-bold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 animate-toast-down">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
       </svg>
@@ -709,8 +709,8 @@
                 [title]="serie.concluida ? 'Série concluída' : 'Marcar série concluída e iniciar descanso'"
                 [ngClass]="
                   serie.concluida
-                    ? 'bg-ultra-green text-black border-ultra-green shadow-[0_0_10px_rgba(0,230,118,0.35)]'
-                    : 'bg-gray-100 dark:bg-gray-800/70 text-gray-600 dark:text-gray-400 border-gray-300 dark:border-gray-700 hover:border-ultra-green'
+                    ? 'bg-emerald-600 dark:bg-emerald-500 text-white border-emerald-600 dark:border-emerald-500 shadow-sm'
+                    : 'bg-surface-elevated text-ink-secondary border-line-subtle hover:border-emerald-500'
                 "
                 class="w-11 h-11 rounded-xl border font-black text-sm flex items-center justify-center transition active:scale-95"
               >
@@ -747,8 +747,8 @@
                   (click)="selecionarSerieTimerIsometria(i)"
                   [ngClass]="
                     indexSerieTimerIsometria === i
-                      ? 'bg-indigo-600 text-white border-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.4)]'
-                      : 'bg-gray-100 dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 border-gray-300 dark:border-gray-700'
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                      : 'bg-surface-elevated text-indigo-600 dark:text-indigo-400 border-line-subtle'
                   "
                   title="Usar temporizador nesta série"
                   class="w-10 h-10 rounded-xl border flex items-center justify-center transition"
@@ -911,7 +911,7 @@
           </div>
         </div>
 
-        <button (click)="fecharModalEdicao()" class="w-full bg-ultra-purple text-white font-bold py-4 rounded-xl shadow-[0_0_15px_rgba(157,0,255,0.4)]">
+        <button (click)="fecharModalEdicao()" class="w-full bg-accent-purple-solid text-white font-bold py-4 rounded-xl shadow-md hover:brightness-110 transition">
           {{ exercicioAtualEdicao.exercicio.tipo === 'Isometria' ? 'CONFIRMAR TEMPOS' : 'CONFIRMAR CARGAS' }}
         </button>
       </div>
@@ -995,11 +995,11 @@
       aria-live="assertive"
       aria-busy="true"
     >
-      <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-ultra-purple/40 rounded-3xl px-8 py-7 max-w-xs w-full text-center shadow-[0_0_40px_rgba(157,0,255,0.28)] space-y-4 animate-modal-pop">
+      <div class="bg-surface-card border border-line-subtle rounded-3xl px-8 py-7 max-w-xs w-full text-center shadow-2xl space-y-4 animate-modal-pop">
         <div class="relative mx-auto w-16 h-16 flex items-center justify-center">
-          <span class="absolute inset-0 rounded-full border-4 border-ultra-purple/20"></span>
-          <span class="absolute inset-0 rounded-full border-4 border-transparent border-t-ultra-purple border-r-ultra-green animate-spin"></span>
-          <span class="w-3 h-3 rounded-full bg-ultra-green animate-pulse shadow-[0_0_12px_rgba(0,230,118,0.8)]"></span>
+          <span class="absolute inset-0 rounded-full border-4 border-accent-purple/20"></span>
+          <span class="absolute inset-0 rounded-full border-4 border-transparent border-t-accent-purple border-r-emerald-500 animate-spin"></span>
+          <span class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
         </div>
         <div class="space-y-1">
           <p class="text-base font-extrabold text-gray-900 dark:text-white tracking-tight">
@@ -1063,7 +1063,7 @@
       (click)="fecharModalPrs()"
     >
       <div
-        class="bg-white dark:bg-ultra-card w-full max-w-sm rounded-2xl border border-ultra-orange/50 shadow-[0_0_30px_rgba(255,107,0,0.3)] p-6 space-y-4 animate-modal-pop"
+        class="bg-surface-card w-full max-w-sm rounded-2xl border border-amber-500/40 shadow-2xl p-6 space-y-4 animate-modal-pop"
         (click)="$event.stopPropagation()"
       >
         <div class="text-center space-y-1">

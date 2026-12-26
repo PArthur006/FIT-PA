@@ -86,7 +86,7 @@ describe('BodyRecoveryMapComponent', () => {
     expect(comp.corDoGrupo('costas')).toBe('#EF4444');
     expect(comp.corDoGrupo('biceps')).toBe('#F59E0B');
     expect(comp.corDoGrupo('peito')).toBe('#10B981');
-    expect(comp.corDoGrupo('triceps')).toBe('#6B7280');
+    expect(comp.corDoGrupo('triceps')).toBe('var(--svg-muscle-relaxed)');
 
     comp.selecionarGrupo('biceps');
     expect(comp.grupoSelecionado()?.chave).toBe('biceps');

@@ -22,7 +22,7 @@
         Recuperado
       </span>
       <span class="inline-flex items-center gap-1">
-        <span class="text-gray-400 font-bold" aria-hidden="true">○</span>
+        <span class="text-slate-500 dark:text-zinc-400 font-bold" aria-hidden="true">○</span>
         Relaxado
       </span>
     </div>
@@ -92,8 +92,8 @@
               <g
                 [attr.id]="'front-' + regiao.slug"
                 [attr.fill]="corDoGrupo(regiao.chave)"
-                [attr.fill-opacity]="chaveSelecionada() === regiao.chave ? 1 : 0.82"
-                [attr.stroke]="chaveSelecionada() === regiao.chave ? '#FFFFFF' : 'rgba(15, 23, 42, 0.35)'"
+                [attr.fill-opacity]="chaveSelecionada() === regiao.chave ? 1 : 0.85"
+                [attr.stroke]="chaveSelecionada() === regiao.chave ? 'var(--svg-muscle-selected-stroke)' : 'var(--svg-muscle-stroke)'"
                 [attr.stroke-width]="chaveSelecionada() === regiao.chave ? 7 : 1.5"
                 (click)="selecionarGrupo(regiao.chave)"
                 class="cursor-pointer transition-all duration-300"
@@ -137,8 +137,8 @@
               <g
                 [attr.id]="'back-' + regiao.slug"
                 [attr.fill]="corDoGrupo(regiao.chave)"
-                [attr.fill-opacity]="chaveSelecionada() === regiao.chave ? 1 : 0.82"
-                [attr.stroke]="chaveSelecionada() === regiao.chave ? '#FFFFFF' : 'rgba(15, 23, 42, 0.35)'"
+                [attr.fill-opacity]="chaveSelecionada() === regiao.chave ? 1 : 0.85"
+                [attr.stroke]="chaveSelecionada() === regiao.chave ? 'var(--svg-muscle-selected-stroke)' : 'var(--svg-muscle-stroke)'"
                 [attr.stroke-width]="chaveSelecionada() === regiao.chave ? 7 : 1.5"
                 (click)="selecionarGrupo(regiao.chave)"
                 class="cursor-pointer transition-all duration-300"

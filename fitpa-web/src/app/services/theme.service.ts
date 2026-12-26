@@ -128,7 +128,7 @@ export class ThemeService {
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', usarEscuro ? '#0A0A0A' : '#F3F4F6');
+      metaTheme.setAttribute('content', usarEscuro ? '#0E0E11' : '#F2F3F7');
     }
   }
 }

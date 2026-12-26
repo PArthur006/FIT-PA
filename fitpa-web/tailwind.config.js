@@ -32,6 +32,8 @@ module.exports = {
           purple: 'var(--accent-purple)',
           'purple-soft': 'var(--accent-purple-soft)',
           'purple-solid': 'var(--accent-purple-solid)',
+          orange: 'var(--accent-orange)',
+          green: 'var(--accent-green)',
         },
       },
     },

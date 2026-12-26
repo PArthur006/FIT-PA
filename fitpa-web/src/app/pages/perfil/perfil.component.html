@@ -299,7 +299,7 @@
             type="button"
             (click)="enviarFeedbackInline()"
             [disabled]="enviandoFeedback || mensagemFeedback.trim().length < 3"
-            class="flex-1 py-3 rounded-xl bg-ultra-green text-black font-bold text-sm shadow-[0_0_15px_rgba(0,230,118,0.3)] hover:brightness-110 disabled:opacity-50 disabled:shadow-none transition"
+            class="flex-1 py-3 rounded-xl bg-accent-purple-solid text-white font-bold text-sm shadow-sm hover:brightness-110 disabled:opacity-50 transition"
           >
             {{ enviandoFeedback ? 'Enviando...' : 'Enviar' }}
           </button>
