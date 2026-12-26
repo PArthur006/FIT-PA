@@ -4,15 +4,40 @@
 
 :root {
   color-scheme: light;
+  --surface-page: #f3f4f6;
+  --surface-card: #ffffff;
+  --surface-elevated: #f9fafb;
+  --border-subtle: #e5e7eb;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --accent-purple: #7e22ce;
+  --accent-purple-soft: #9333ea;
+  --accent-purple-solid: #7e22ce;
 }
 
 html.dark {
   color-scheme: dark;
+  --surface-page: #0e0e11;
+  --surface-card: #18181d;
+  --surface-elevated: #24242c;
+  --border-subtle: #2e2e38;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --accent-purple: #c084fc;
+  --accent-purple-soft: #d8b4fe;
+  --accent-purple-solid: #9333ea;
 }
 
 @layer base {
   body {
-    @apply bg-gray-100 text-gray-900 dark:bg-ultra-dark dark:text-gray-200 antialiased transition-colors duration-200;
+    background-color: var(--surface-page);
+    color: var(--text-primary);
+    @apply antialiased transition-colors duration-200;
+  }
+
+  /* Garante contraste WCAG 2.1 AA (>= 4.5:1) para textos/ícones roxos sobre superfícies escuras */
+  html.dark .text-ultra-purple {
+    color: var(--accent-purple);
   }
 
   ::-webkit-scrollbar {
@@ -26,7 +51,7 @@ html.dark {
     border-radius: 10px;
   }
   html.dark ::-webkit-scrollbar-thumb {
-    background: #2a2a2a;
+    background: #2e2e38;
   }
 }
 
@@ -116,6 +141,16 @@ html.dark {
 
   .hide-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Evita hover "preso" em dispositivos touch (HIG Mobile) */
+  .card-hover-accent {
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  @media (hover: hover) {
+    .card-hover-accent:hover {
+      border-color: var(--accent-purple);
+    }
   }
 
   .animate-backdrop-in {

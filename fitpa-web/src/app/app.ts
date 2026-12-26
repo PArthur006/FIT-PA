@@ -1,6 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { NetworkErrorService } from './services/network-error.service';
 import { ThemeService } from './services/theme.service';
@@ -25,39 +32,61 @@ import { FeedbackModalComponent } from './components/feedback-modal/feedback-mod
 })
 export class App {
   protected readonly title = signal('fitpa-web');
-  mostrarNavbar = true;
-  rotaAtual = '/novo-treino';
+  readonly mostrarNavbar = signal(true);
+  readonly rotaAtual = signal('/novo-treino');
 
   private readonly abasPrincipais = [
-    '/pesagem',
-    '/exercicios',
     '/novo-treino',
-    '/lista-rotinas',
+    '/rotinas',
+    '/evolucao',
     '/perfil',
   ];
 
   constructor(
     private router: Router,
+    private activatedRoute: ActivatedRoute,
     public networkErrorService: NetworkErrorService,
     private themeService: ThemeService,
     public pwaUpdateService: PwaUpdateService,
     public offlineSyncService: OfflineSyncService,
     public coldStartService: ColdStartService
   ) {
-    this.router.events.pipe(
-      filter(event => event instanceof NavigationEnd)
-    ).subscribe((event: NavigationEnd) => {
-      const url = (event.urlAfterRedirects || event.url).split('?')[0];
-      this.rotaAtual = url;
-      const rotasPublicas = ['/login', '/registrar', '/esqueci-senha', '/redefinir-senha'];
-      this.mostrarNavbar = !rotasPublicas.some((rota) => url.startsWith(rota));
-    });
+    this.atualizarEstadoRota(this.router.url);
+
+    this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe((event) => {
+        this.atualizarEstadoRota(event.urlAfterRedirects || event.url);
+      });
+  }
+
+  private atualizarEstadoRota(urlCompleta: string): void {
+    const urlLimpa = (urlCompleta || '/novo-treino').split('?')[0];
+    this.rotaAtual.set(urlLimpa);
+
+    let rota = this.activatedRoute;
+    while (rota.firstChild) {
+      rota = rota.firstChild;
+    }
+
+    const ocultarPorData = Boolean(rota.snapshot.data?.['hideBottomBar']);
+    const rotasOcultasFallback = [
+      '/login',
+      '/registrar',
+      '/esqueci-senha',
+      '/redefinir-senha',
+      '/nova-rotina',
+      '/editar-rotina',
+    ];
+    const ocultarPorUrl = rotasOcultasFallback.some((prefixo) => urlLimpa.startsWith(prefixo));
+
+    this.mostrarNavbar.set(!(ocultarPorData || ocultarPorUrl));
   }
 
   navegarAbaPorSwipe(direcao: 1 | -1): void {
-    if (!this.mostrarNavbar) return;
+    if (!this.mostrarNavbar()) return;
 
-    const indiceAtual = this.abasPrincipais.indexOf(this.rotaAtual);
+    const indiceAtual = this.abasPrincipais.indexOf(this.rotaAtual());
     if (indiceAtual === -1) return;
 
     const proximoIndice = indiceAtual + direcao;
