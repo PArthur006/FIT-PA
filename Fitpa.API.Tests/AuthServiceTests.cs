@@ -146,4 +146,137 @@ public class AuthServiceTests
         Assert.Equal(StatusCodes.Status200OK, exOk.StatusCode);
         Assert.Empty(db.Usuarios.ToList());
     }
+
+    [Fact]
+    public async Task AtualizarPerfil_ComCamposOpcionaisEAvatarValidos_DevePersistirERetornarNoPerfilEBackup()
+    {
+        await using var db = TestDbFactory.CriarContexto();
+        var authService = new AuthService(db, new TokenService(TestDbFactory.CriarConfigJwt()));
+
+        await authService.RegistrarAsync(new RegistroDto
+        {
+            Nome = "Maria Fit",
+            Email = "maria@fitpa.dev",
+            Password = "Password123!"
+        });
+        var usuario = db.Usuarios.Single();
+
+        // 1. Atualiza com inicial + cor válida + dataNascimento + sexo
+        var resInicial = await authService.AtualizarPerfilAsync(usuario.Id, new AtualizarPerfilDto
+        {
+            Nome = "Maria Silva",
+            Email = "maria@fitpa.dev",
+            DataNascimento = new DateOnly(1995, 6, 15),
+            Sexo = "Feminino",
+            AvatarTipo = "inicial",
+            AvatarValor = "#047857"
+        });
+        Assert.Equal(StatusCodes.Status200OK, resInicial.StatusCode);
+        var bodyInicial = Assert.IsType<AtualizarPerfilResponseDto>(resInicial.Body);
+        Assert.Equal(new DateOnly(1995, 6, 15), bodyInicial.DataNascimento);
+        Assert.Equal("Feminino", bodyInicial.Sexo);
+        Assert.Equal("inicial", bodyInicial.AvatarTipo);
+        Assert.Equal("#047857", bodyInicial.AvatarValor);
+
+        // 2. Atualiza para ícone pré-definido
+        var resIcone = await authService.AtualizarPerfilAsync(usuario.Id, new AtualizarPerfilDto
+        {
+            Nome = "Maria Silva",
+            Email = "maria@fitpa.dev",
+            DataNascimento = new DateOnly(1995, 6, 15),
+            Sexo = "PrefiroNaoInformar",
+            AvatarTipo = "icone",
+            AvatarValor = "foguete"
+        });
+        Assert.Equal(StatusCodes.Status200OK, resIcone.StatusCode);
+
+        // Verifica GET /me
+        var perfilRes = await authService.ObterPerfilAsync(usuario.Id);
+        Assert.Equal(StatusCodes.Status200OK, perfilRes.StatusCode);
+        var perfil = Assert.IsType<PerfilResponseDto>(perfilRes.Body);
+        Assert.Equal(new DateOnly(1995, 6, 15), perfil.DataNascimento);
+        Assert.Equal("PrefiroNaoInformar", perfil.Sexo);
+        Assert.Equal("icone", perfil.AvatarTipo);
+        Assert.Equal("foguete", perfil.AvatarValor);
+
+        // Verifica inclusão no backup de portabilidade
+        var backupBytes = await authService.ExportarDadosLgpdAsync(usuario.Id);
+        Assert.NotNull(backupBytes);
+        var json = System.Text.Encoding.UTF8.GetString(backupBytes!);
+        Assert.Contains("1995-06-15", json);
+        Assert.Contains("PrefiroNaoInformar", json);
+        Assert.Contains("foguete", json);
+    }
+
+    [Fact]
+    public async Task AtualizarPerfil_ComValoresInvalidos_DeveRejeitarCom400()
+    {
+        await using var db = TestDbFactory.CriarContexto();
+        var authService = new AuthService(db, new TokenService(TestDbFactory.CriarConfigJwt()));
+
+        await authService.RegistrarAsync(new RegistroDto
+        {
+            Nome = "Carlos Teste",
+            Email = "carlos@fitpa.dev",
+            Password = "Password123!"
+        });
+        var usuario = db.Usuarios.Single();
+
+        // Data futura
+        var resFutura = await authService.AtualizarPerfilAsync(usuario.Id, new AtualizarPerfilDto
+        {
+            Nome = "Carlos Teste",
+            Email = "carlos@fitpa.dev",
+            DataNascimento = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5))
+        });
+        Assert.Equal(StatusCodes.Status400BadRequest, resFutura.StatusCode);
+
+        // Data anterior a 1920
+        var resAntiga = await authService.AtualizarPerfilAsync(usuario.Id, new AtualizarPerfilDto
+        {
+            Nome = "Carlos Teste",
+            Email = "carlos@fitpa.dev",
+            DataNascimento = new DateOnly(1919, 12, 31)
+        });
+        Assert.Equal(StatusCodes.Status400BadRequest, resAntiga.StatusCode);
+
+        // Sexo inválido
+        var resSexo = await authService.AtualizarPerfilAsync(usuario.Id, new AtualizarPerfilDto
+        {
+            Nome = "Carlos Teste",
+            Email = "carlos@fitpa.dev",
+            Sexo = "Invalido"
+        });
+        Assert.Equal(StatusCodes.Status400BadRequest, resSexo.StatusCode);
+
+        // AvatarTipo inválido
+        var resTipo = await authService.AtualizarPerfilAsync(usuario.Id, new AtualizarPerfilDto
+        {
+            Nome = "Carlos Teste",
+            Email = "carlos@fitpa.dev",
+            AvatarTipo = "foto_base64",
+            AvatarValor = "data:image/png;base64,..."
+        });
+        Assert.Equal(StatusCodes.Status400BadRequest, resTipo.StatusCode);
+
+        // Cor fora da paleta
+        var resCor = await authService.AtualizarPerfilAsync(usuario.Id, new AtualizarPerfilDto
+        {
+            Nome = "Carlos Teste",
+            Email = "carlos@fitpa.dev",
+            AvatarTipo = "inicial",
+            AvatarValor = "#000000"
+        });
+        Assert.Equal(StatusCodes.Status400BadRequest, resCor.StatusCode);
+
+        // Ícone fora da lista
+        var resIcone = await authService.AtualizarPerfilAsync(usuario.Id, new AtualizarPerfilDto
+        {
+            Nome = "Carlos Teste",
+            Email = "carlos@fitpa.dev",
+            AvatarTipo = "icone",
+            AvatarValor = "inexistente"
+        });
+        Assert.Equal(StatusCodes.Status400BadRequest, resIcone.StatusCode);
+    }
 }

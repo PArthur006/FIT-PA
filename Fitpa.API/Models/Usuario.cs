@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace Fitpa.API.Models
@@ -23,6 +24,18 @@ namespace Fitpa.API.Models
 
         // Meta semanal de treinos para Streak Protection (1 a 7 dias/semana)
         public int MetaSemanalTreinos { get; set; } = 4;
+
+        // Perfil estendido (opcionais) e Avatar sem storage externo
+        public DateOnly? DataNascimento { get; set; }
+
+        [MaxLength(30)]
+        public string? Sexo { get; set; }
+
+        [MaxLength(20)]
+        public string AvatarTipo { get; set; } = "inicial";
+
+        [MaxLength(40)]
+        public string AvatarValor { get; set; } = "#9333EA";
 
         // Relação 1:N com as pesagens
         [JsonIgnore] // Evita referência circular durante a serialização

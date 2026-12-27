@@ -63,7 +63,7 @@ namespace Fitpa.API.Models.DTOs
 
     /*
      * Atualização de Perfil
-     * Transporta o novo nome e e-mail do usuário autenticado.
+     * Transporta nome, e-mail, dados opcionais e preferências de avatar do usuário autenticado.
      */
     public class AtualizarPerfilDto
     {
@@ -74,6 +74,17 @@ namespace Fitpa.API.Models.DTOs
         [Required(ErrorMessage = "O e-mail é obrigatório.")]
         [EmailAddress(ErrorMessage = "Informe um e-mail válido.")]
         public string Email { get; set; } = string.Empty;
+
+        public DateOnly? DataNascimento { get; set; }
+
+        [MaxLength(30)]
+        public string? Sexo { get; set; }
+
+        [MaxLength(20)]
+        public string? AvatarTipo { get; set; }
+
+        [MaxLength(40)]
+        public string? AvatarValor { get; set; }
     }
 
     /*
@@ -104,6 +115,8 @@ namespace Fitpa.API.Models.DTOs
         public string TrustToken { get; set; } = string.Empty;
         public bool SetupMfaRequired { get; set; }
         public string TemaPreferido { get; set; } = "system";
+        public string AvatarTipo { get; set; } = "inicial";
+        public string AvatarValor { get; set; } = "#9333EA";
     }
 
     public class RefreshTokenRequestDto
@@ -142,12 +155,20 @@ namespace Fitpa.API.Models.DTOs
         public bool IsAdmin { get; set; }
         public string TemaPreferido { get; set; } = "system";
         public int MetaSemanalTreinos { get; set; } = 4;
+        public DateOnly? DataNascimento { get; set; }
+        public string? Sexo { get; set; }
+        public string AvatarTipo { get; set; } = "inicial";
+        public string AvatarValor { get; set; } = "#9333EA";
     }
 
     public class AtualizarPerfilResponseDto
     {
         public string Mensagem { get; set; } = string.Empty;
         public string Token { get; set; } = string.Empty;
+        public DateOnly? DataNascimento { get; set; }
+        public string? Sexo { get; set; }
+        public string AvatarTipo { get; set; } = "inicial";
+        public string AvatarValor { get; set; } = "#9333EA";
     }
 
     public class AtualizarTemaResponseDto

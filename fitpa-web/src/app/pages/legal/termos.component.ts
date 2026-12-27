@@ -34,7 +34,7 @@ import { RouterLink } from '@angular/router';
           <section class="space-y-1">
             <h2 class="text-base font-bold text-ink-primary">3. Portabilidade e Exclusão</h2>
             <p>
-              Você pode exportar seus dados (CSV/JSON) ou excluir permanentemente sua conta a qualquer momento em <em>Perfil &gt; Dados &amp; Privacidade</em>.
+              Você pode exportar seus dados ou excluir permanentemente sua conta a qualquer momento em <em>Perfil &gt; Dados e Privacidade</em>.
             </p>
           </section>
         </div>

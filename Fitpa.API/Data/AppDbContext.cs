@@ -38,6 +38,16 @@ namespace Fitpa.API.Data
                 .IsUnique()
                 .HasFilter("\"Email\" IS NOT NULL");
 
+            modelBuilder.Entity<Usuario>()
+                .Property(u => u.AvatarTipo)
+                .HasMaxLength(20)
+                .HasDefaultValue("inicial");
+
+            modelBuilder.Entity<Usuario>()
+                .Property(u => u.AvatarValor)
+                .HasMaxLength(40)
+                .HasDefaultValue("#9333EA");
+
             modelBuilder.Entity<Pesagem>()
                 .Property(p => p.Id)
                 .HasColumnName("ID");

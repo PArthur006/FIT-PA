@@ -12,12 +12,17 @@ export interface LoginCredentials {
   trustToken: string | null;
 }
 
+export type SexoUsuario = 'Masculino' | 'Feminino' | 'Outro' | 'PrefiroNaoInformar';
+export type AvatarTipo = 'inicial' | 'icone';
+
 export interface LoginResponse {
   token: string;
   refreshToken?: string;
   trustToken: string;
   setupMfaRequired?: boolean;
   temaPreferido?: 'dark' | 'light' | 'system';
+  avatarTipo?: AvatarTipo;
+  avatarValor?: string;
 }
 
 export interface SessaoAtiva {
@@ -51,6 +56,28 @@ export interface PerfilUsuario {
   isAdmin?: boolean;
   temaPreferido?: 'dark' | 'light' | 'system';
   metaSemanalTreinos?: number;
+  dataNascimento?: string | null;
+  sexo?: SexoUsuario | null;
+  avatarTipo?: AvatarTipo;
+  avatarValor?: string;
+}
+
+export interface AtualizarPerfilPayload {
+  nome: string;
+  email: string;
+  dataNascimento?: string | null;
+  sexo?: SexoUsuario | null;
+  avatarTipo?: AvatarTipo;
+  avatarValor?: string;
+}
+
+export interface AtualizarPerfilResponse {
+  mensagem: string;
+  token: string;
+  dataNascimento?: string | null;
+  sexo?: SexoUsuario | null;
+  avatarTipo?: AvatarTipo;
+  avatarValor?: string;
 }
 
 export interface MfaGerarResponse {
@@ -286,10 +313,10 @@ export class AuthService {
 
   /*
    * Atualizar Perfil
-   * Atualiza nome e e-mail do usuário e retorna um novo JWT com as Claims atualizadas.
+   * Atualiza nome, e-mail, dados opcionais e preferências de avatar do usuário.
    */
-  atualizarPerfil(dados: { nome: string; email: string }): Observable<{ mensagem: string; token: string }> {
-    return this.http.put<{ mensagem: string; token: string }>(`${this.apiUrl}/perfil`, dados);
+  atualizarPerfil(dados: AtualizarPerfilPayload): Observable<AtualizarPerfilResponse> {
+    return this.http.put<AtualizarPerfilResponse>(`${this.apiUrl}/perfil`, dados);
   }
 
   /*

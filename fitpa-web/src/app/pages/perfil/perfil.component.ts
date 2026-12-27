@@ -3,7 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { AuthService, PerfilUsuario, SessaoAtiva } from '../../services/auth.service';
+import { AuthService, AvatarTipo, PerfilUsuario, SessaoAtiva, SexoUsuario } from '../../services/auth.service';
 import { MetricaService } from '../../services/metrica.service';
 import { ThemeService, ThemePreference } from '../../services/theme.service';
 import { PwaUpdateService } from '../../services/pwa-update.service';
@@ -11,11 +11,16 @@ import { FeedbackService, FeedbackItem, TipoFeedback } from '../../services/feed
 import { APP_VERSION } from '../../core/app-version';
 import { obterDataLocalYMD } from '../../core/date-utils';
 import { PluralizarPipe } from '../../core/format-utils';
+import {
+  AVATAR_CORES,
+  AVATAR_ICONES,
+  UserAvatarComponent,
+} from '../../components/user-avatar/user-avatar.component';
 
 @Component({
   selector: 'app-perfil',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PluralizarPipe],
+  imports: [CommonModule, FormsModule, RouterLink, PluralizarPipe, UserAvatarComponent],
   templateUrl: './perfil.component.html',
 })
 export class PerfilComponent implements OnInit, OnDestroy {
@@ -24,10 +29,25 @@ export class PerfilComponent implements OnInit, OnDestroy {
   carregandoPerfil: boolean = false;
 
   // Edição de Perfil
+  readonly avatarCores = AVATAR_CORES;
+  readonly avatarIcones = AVATAR_ICONES;
+  readonly hojeIso = obterDataLocalYMD();
+  readonly opcoesSexo: ReadonlyArray<{ valor: SexoUsuario; label: string }> = [
+    { valor: 'Masculino', label: 'Masculino' },
+    { valor: 'Feminino', label: 'Feminino' },
+    { valor: 'Outro', label: 'Outro' },
+    { valor: 'PrefiroNaoInformar', label: 'Prefiro não informar' },
+  ];
+
   modoEdicao: boolean = false;
   salvandoPerfil: boolean = false;
   editNome: string = '';
   editEmail: string = '';
+  editDataNascimento: string = '';
+  editSexo: SexoUsuario | '' = '';
+  editAvatarTipo: AvatarTipo = 'inicial';
+  editAvatarCor: string = '#9333EA';
+  editAvatarIcone: string = 'haltere';
 
   // Sessões Ativas (Refresh Tokens)
   sessoesAtivas: SessaoAtiva[] = [];
@@ -198,13 +218,44 @@ export class PerfilComponent implements OnInit, OnDestroy {
     });
   }
 
+  get editAvatarValorAtual(): string {
+    return this.editAvatarTipo === 'icone' ? this.editAvatarIcone : this.editAvatarCor;
+  }
+
   iniciarEdicaoPerfil() {
     if (!this.perfil) return;
     this.editNome = this.perfil.nome || this.perfil.username || '';
     this.editEmail = this.perfil.email || '';
+    this.editDataNascimento = this.perfil.dataNascimento ? this.perfil.dataNascimento.slice(0, 10) : '';
+    this.editSexo = this.perfil.sexo ?? '';
+    this.editAvatarTipo = this.perfil.avatarTipo === 'icone' ? 'icone' : 'inicial';
+    if (this.editAvatarTipo === 'icone') {
+      this.editAvatarIcone = this.perfil.avatarValor || 'haltere';
+      this.editAvatarCor = '#9333EA';
+    } else {
+      this.editAvatarCor = (this.perfil.avatarValor || '#9333EA').toUpperCase();
+      this.editAvatarIcone = 'haltere';
+    }
     this.modoEdicao = true;
     this.mensagemErro = '';
     this.mensagemSucesso = '';
+    this.cdr.detectChanges();
+  }
+
+  selecionarTipoAvatar(tipo: AvatarTipo) {
+    this.editAvatarTipo = tipo;
+    this.cdr.detectChanges();
+  }
+
+  selecionarCorAvatar(hex: string) {
+    this.editAvatarTipo = 'inicial';
+    this.editAvatarCor = hex;
+    this.cdr.detectChanges();
+  }
+
+  selecionarIconeAvatar(iconeId: string) {
+    this.editAvatarTipo = 'icone';
+    this.editAvatarIcone = iconeId;
     this.cdr.detectChanges();
   }
 
@@ -230,43 +281,67 @@ export class PerfilComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const dataNascimento = this.editDataNascimento.trim() || null;
+    if (dataNascimento && (dataNascimento > this.hojeIso || dataNascimento < '1920-01-01')) {
+      this.mensagemErro = 'Informe uma data de nascimento válida (entre 1920 e hoje).';
+      return;
+    }
+
+    const sexo: SexoUsuario | null = this.editSexo || null;
+    const avatarTipo: AvatarTipo = this.editAvatarTipo;
+    const avatarValor = this.editAvatarValorAtual;
+
     this.salvandoPerfil = true;
     this.mensagemErro = '';
     this.mensagemSucesso = '';
     this.cdr.detectChanges();
 
-    this.authService.atualizarPerfil({ nome, email }).subscribe({
-      next: (res) => {
-        this.salvandoPerfil = false;
+    this.authService
+      .atualizarPerfil({
+        nome,
+        email,
+        dataNascimento,
+        sexo,
+        avatarTipo,
+        avatarValor,
+      })
+      .subscribe({
+        next: (res) => {
+          this.salvandoPerfil = false;
 
-        if (res?.token) {
-          this.authService.salvarToken(res.token);
-          const dadosAtualizados = this.authService.obterDadosDoToken();
-          if (dadosAtualizados) {
-            this.perfil = {
-              id: dadosAtualizados.id,
-              username: dadosAtualizados.username,
-              nome: dadosAtualizados.nome,
-              email: dadosAtualizados.email,
-              isMfaEnabled: this.perfil?.isMfaEnabled ?? false,
-              isAdmin: dadosAtualizados.isAdmin,
-            };
+          if (res?.token) {
+            this.authService.salvarToken(res.token);
+            const dadosAtualizados = this.authService.obterDadosDoToken();
+            if (dadosAtualizados) {
+              this.perfil = {
+                ...this.perfil,
+                id: dadosAtualizados.id,
+                username: dadosAtualizados.username,
+                nome: dadosAtualizados.nome,
+                email: dadosAtualizados.email,
+                isMfaEnabled: this.perfil?.isMfaEnabled ?? false,
+                isAdmin: dadosAtualizados.isAdmin,
+                dataNascimento: res.dataNascimento ?? dataNascimento,
+                sexo: res.sexo ?? sexo,
+                avatarTipo: res.avatarTipo ?? avatarTipo,
+                avatarValor: res.avatarValor ?? avatarValor,
+              };
+            }
           }
-        }
 
-        this.modoEdicao = false;
-        this.mensagemSucesso = res?.mensagem || 'Perfil atualizado com sucesso!';
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Erro ao atualizar perfil:', err);
-        this.salvandoPerfil = false;
-        this.mensagemErro =
-          err?.error?.mensagem ||
-          (typeof err?.error === 'string' ? err.error : 'Não foi possível atualizar o perfil.');
-        this.cdr.detectChanges();
-      },
-    });
+          this.modoEdicao = false;
+          this.mensagemSucesso = res?.mensagem || 'Perfil atualizado com sucesso!';
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          console.error('Erro ao atualizar perfil:', err);
+          this.salvandoPerfil = false;
+          this.mensagemErro =
+            err?.error?.mensagem ||
+            (typeof err?.error === 'string' ? err.error : 'Não foi possível atualizar o perfil.');
+          this.cdr.detectChanges();
+        },
+      });
   }
 
   selecionarTema(tema: ThemePreference) {
@@ -312,7 +387,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
       error: (err) => {
         console.error(`Erro ao exportar CSV (${tipo}):`, err);
         this.exportandoCsvTipo = null;
-        this.mensagemErro = 'Não foi possível exportar o arquivo CSV agora.';
+        this.mensagemErro = 'Não foi possível exportar o relatório agora.';
         this.cdr.detectChanges();
       },
     });
@@ -486,7 +561,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
         setTimeout(() => window.URL.revokeObjectURL(url), 10_000);
 
         this.exportandoBackup = false;
-        this.mensagemSucesso = 'Backup completo (JSON) baixado com sucesso!';
+        this.mensagemSucesso = 'Backup completo baixado com sucesso!';
         this.cdr.detectChanges();
       },
       error: (err) => {

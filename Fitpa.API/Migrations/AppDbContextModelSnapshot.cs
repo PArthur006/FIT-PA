@@ -403,6 +403,23 @@ namespace Fitpa.API.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AvatarTipo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("inicial");
+
+                    b.Property<string>("AvatarValor")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("#9333EA");
+
+                    b.Property<DateOnly?>("DataNascimento")
+                        .HasColumnType("date");
+
                     b.Property<string>("Email")
                         .HasColumnType("text");
 
@@ -424,6 +441,10 @@ namespace Fitpa.API.Migrations
 
                     b.Property<string>("ResetSenhaToken")
                         .HasColumnType("text");
+
+                    b.Property<string>("Sexo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<string>("TemaPreferido")
                         .IsRequired()

@@ -31,6 +31,40 @@ namespace Fitpa.API.Services
      */
     public class AuthService : IAuthService
     {
+        private static readonly DateOnly DataNascimentoMinima = new(1920, 1, 1);
+
+        private static readonly Dictionary<string, string> SexosPermitidos = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Masculino"] = "Masculino",
+            ["Feminino"] = "Feminino",
+            ["Outro"] = "Outro",
+            ["PrefiroNaoInformar"] = "PrefiroNaoInformar"
+        };
+
+        private static readonly HashSet<string> AvatarCoresPermitidas = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "#9333EA", // Roxo FIT-PA
+            "#4F46E5", // Índigo
+            "#0E7490", // Ciano
+            "#047857", // Esmeralda
+            "#B45309", // Âmbar
+            "#BE185D", // Rosa
+            "#DC2626", // Coral / Vermelho
+            "#334155"  // Grafite
+        };
+
+        private static readonly HashSet<string> AvatarIconesPermitidos = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "haltere",
+            "fogo",
+            "raio",
+            "coroa",
+            "alvo",
+            "foguete",
+            "escudo",
+            "trofeu"
+        };
+
         private readonly AppDbContext _context;
         private readonly ITokenService _tokenService;
         private readonly IAdminAccessService? _adminAccess;
@@ -108,7 +142,9 @@ namespace Fitpa.API.Services
                 RefreshToken = refreshRaw,
                 TrustToken = string.Empty,
                 SetupMfaRequired = false,
-                TemaPreferido = temaPreferido
+                TemaPreferido = temaPreferido,
+                AvatarTipo = NormalizarAvatarTipo(usuario.AvatarTipo),
+                AvatarValor = NormalizarAvatarValorSeguro(usuario.AvatarTipo, usuario.AvatarValor)
             });
         }
 
@@ -159,7 +195,9 @@ namespace Fitpa.API.Services
                     RefreshToken = novoRefreshRaw,
                     TrustToken = string.Empty,
                     SetupMfaRequired = false,
-                    TemaPreferido = NormalizarTema(existente.Usuario.TemaPreferido)
+                    TemaPreferido = NormalizarTema(existente.Usuario.TemaPreferido),
+                    AvatarTipo = NormalizarAvatarTipo(existente.Usuario.AvatarTipo),
+                    AvatarValor = NormalizarAvatarValorSeguro(existente.Usuario.AvatarTipo, existente.Usuario.AvatarValor)
                 });
             }
             catch
@@ -265,7 +303,11 @@ namespace Fitpa.API.Services
                 IsMfaEnabled = usuario.IsMfaEnabled,
                 IsAdmin = _adminAccess?.EhAdminEmail(usuario.Email) ?? false,
                 TemaPreferido = NormalizarTema(usuario.TemaPreferido),
-                MetaSemanalTreinos = Math.Clamp(usuario.MetaSemanalTreinos <= 0 ? 4 : usuario.MetaSemanalTreinos, 1, 7)
+                MetaSemanalTreinos = Math.Clamp(usuario.MetaSemanalTreinos <= 0 ? 4 : usuario.MetaSemanalTreinos, 1, 7),
+                DataNascimento = usuario.DataNascimento,
+                Sexo = usuario.Sexo,
+                AvatarTipo = NormalizarAvatarTipo(usuario.AvatarTipo),
+                AvatarValor = NormalizarAvatarValorSeguro(usuario.AvatarTipo, usuario.AvatarValor)
             });
         }
 
@@ -327,8 +369,85 @@ namespace Fitpa.API.Services
             if (emailEmUso)
                 return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto { Mensagem = "E-mail já em uso." });
 
+            if (request.DataNascimento.HasValue)
+            {
+                var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
+                if (request.DataNascimento.Value > hoje || request.DataNascimento.Value < DataNascimentoMinima)
+                {
+                    return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto
+                    {
+                        Mensagem = "Data de nascimento inválida. Informe uma data entre 1920 e hoje."
+                    });
+                }
+            }
+
+            string? sexoNormalizado = null;
+            if (!string.IsNullOrWhiteSpace(request.Sexo))
+            {
+                if (!SexosPermitidos.TryGetValue(request.Sexo.Trim(), out var sexoCanonico))
+                {
+                    return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto
+                    {
+                        Mensagem = "Valor de sexo inválido."
+                    });
+                }
+                sexoNormalizado = sexoCanonico;
+            }
+
+            var avatarTipoFinal = NormalizarAvatarTipo(usuario.AvatarTipo);
+            var avatarValorFinal = NormalizarAvatarValorSeguro(usuario.AvatarTipo, usuario.AvatarValor);
+
+            if (!string.IsNullOrWhiteSpace(request.AvatarTipo) || !string.IsNullOrWhiteSpace(request.AvatarValor))
+            {
+                var tipoInformado = string.IsNullOrWhiteSpace(request.AvatarTipo)
+                    ? avatarTipoFinal
+                    : request.AvatarTipo.Trim().ToLowerInvariant();
+
+                if (tipoInformado != "inicial" && tipoInformado != "icone")
+                {
+                    return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto
+                    {
+                        Mensagem = "Tipo de avatar inválido. Use 'inicial' ou 'icone'."
+                    });
+                }
+
+                var valorInformado = request.AvatarValor?.Trim() ?? string.Empty;
+                if (tipoInformado == "inicial")
+                {
+                    if (string.IsNullOrWhiteSpace(valorInformado))
+                    {
+                        valorInformado = "#9333EA";
+                    }
+                    else if (!AvatarCoresPermitidas.Contains(valorInformado))
+                    {
+                        return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto
+                        {
+                            Mensagem = "Cor de avatar inválida."
+                        });
+                    }
+                    avatarValorFinal = valorInformado.ToUpperInvariant();
+                }
+                else
+                {
+                    if (!AvatarIconesPermitidos.Contains(valorInformado))
+                    {
+                        return new ServiceResult(StatusCodes.Status400BadRequest, new MensagemResponseDto
+                        {
+                            Mensagem = "Ícone de avatar inválido."
+                        });
+                    }
+                    avatarValorFinal = valorInformado.ToLowerInvariant();
+                }
+
+                avatarTipoFinal = tipoInformado;
+            }
+
             usuario.Nome = nome;
             usuario.Email = email;
+            usuario.DataNascimento = request.DataNascimento;
+            usuario.Sexo = sexoNormalizado;
+            usuario.AvatarTipo = avatarTipoFinal;
+            usuario.AvatarValor = avatarValorFinal;
             await _context.SaveChangesAsync(ct);
 
             var novoToken = _tokenService.CriarTokenJwt(usuario);
@@ -336,7 +455,11 @@ namespace Fitpa.API.Services
             return new ServiceResult(StatusCodes.Status200OK, new AtualizarPerfilResponseDto
             {
                 Mensagem = "Perfil atualizado com sucesso!",
-                Token = novoToken
+                Token = novoToken,
+                DataNascimento = usuario.DataNascimento,
+                Sexo = usuario.Sexo,
+                AvatarTipo = usuario.AvatarTipo,
+                AvatarValor = usuario.AvatarValor
             });
         }
 
@@ -397,7 +520,11 @@ namespace Fitpa.API.Services
                     u.Username,
                     u.Nome,
                     u.Email,
-                    u.TemaPreferido
+                    u.TemaPreferido,
+                    DataNascimento = u.DataNascimento.HasValue ? u.DataNascimento.Value.ToString("yyyy-MM-dd") : null,
+                    u.Sexo,
+                    u.AvatarTipo,
+                    u.AvatarValor
                 })
                 .FirstOrDefaultAsync(ct);
 
@@ -679,6 +806,26 @@ namespace Fitpa.API.Services
                 "dark" => "dark",
                 _ => "system"
             };
+        }
+
+        private static string NormalizarAvatarTipo(string? tipo)
+        {
+            return string.Equals(tipo?.Trim(), "icone", StringComparison.OrdinalIgnoreCase)
+                ? "icone"
+                : "inicial";
+        }
+
+        private static string NormalizarAvatarValorSeguro(string? tipo, string? valor)
+        {
+            var tipoNorm = NormalizarAvatarTipo(tipo);
+            var limpo = valor?.Trim() ?? string.Empty;
+
+            if (tipoNorm == "icone")
+            {
+                return AvatarIconesPermitidos.Contains(limpo) ? limpo.ToLowerInvariant() : "haltere";
+            }
+
+            return AvatarCoresPermitidas.Contains(limpo) ? limpo.ToUpperInvariant() : "#9333EA";
         }
     }
 }

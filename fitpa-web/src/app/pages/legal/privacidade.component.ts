@@ -9,7 +9,7 @@ import { RouterLink } from '@angular/router';
     <div class="min-h-screen bg-surface-page text-ink-primary p-4 lg:p-8">
       <div class="max-w-2xl mx-auto bg-surface-card border border-line-subtle rounded-2xl p-6 space-y-5">
         <div class="flex items-center justify-between gap-3">
-          <h1 class="text-2xl font-bold text-ink-primary">Política de Privacidade (LGPD)</h1>
+          <h1 class="text-2xl font-bold text-ink-primary">Política de Privacidade</h1>
           <a routerLink="/registrar" class="min-h-[44px] px-3 flex items-center text-sm font-semibold text-accent-purple hover:underline">
             ← Voltar
           </a>
@@ -34,7 +34,7 @@ import { RouterLink } from '@angular/router';
           <section class="space-y-1">
             <h2 class="text-base font-bold text-ink-primary">3. Seus Direitos (Portabilidade e Eliminação)</h2>
             <p>
-              Em <em>Perfil &gt; Dados &amp; Privacidade (LGPD)</em>, você pode baixar uma cópia completa dos seus dados em JSON/CSV ou solicitar a exclusão definitiva da sua conta e de todos os registros vinculados.
+              Em <em>Perfil &gt; Dados e Privacidade</em>, você pode baixar uma cópia completa dos seus dados ou solicitar a exclusão definitiva da sua conta e de todos os registros vinculados.
             </p>
           </section>
         </div>

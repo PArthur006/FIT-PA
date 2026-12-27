@@ -66,7 +66,7 @@ export class PesagemComponent implements OnInit, AfterViewInit, OnDestroy {
     return [
       {
         id: 'exportar-csv',
-        label: this.exportandoCsv ? 'Exportando CSV...' : 'Exportar Histórico de Pesagem (CSV)',
+        label: this.exportandoCsv ? 'Exportando...' : 'Exportar Histórico de Pesagem',
         icon: 'share',
         disabled: this.exportandoCsv || this.pesagens.length === 0,
       },

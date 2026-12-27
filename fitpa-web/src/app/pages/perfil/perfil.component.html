@@ -22,25 +22,28 @@
   </div>
 
   <!-- Card do Usuário -->
-  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 mb-6 shadow-lg">
+  <div class="bg-surface-card border border-line-subtle rounded-2xl p-5 mb-6">
     @if (!modoEdicao) {
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-4 min-w-0">
-          <div class="w-14 h-14 rounded-full bg-ultra-purple/15 dark:bg-ultra-purple/20 border border-ultra-purple/40 dark:border-ultra-purple/50 flex items-center justify-center text-ultra-purple text-2xl font-bold uppercase shrink-0">
-            {{ (perfil?.nome || perfil?.username) ? (perfil!.nome || perfil!.username).charAt(0) : '?' }}
-          </div>
+          <app-user-avatar
+            [nome]="perfil?.nome || perfil?.username"
+            [avatarTipo]="perfil?.avatarTipo"
+            [avatarValor]="perfil?.avatarValor"
+            size="md"
+          />
           <div class="min-w-0">
-            <p class="text-xs uppercase tracking-wider text-gray-500 font-semibold">Conta conectada</p>
+            <p class="text-xs uppercase tracking-wider text-ink-secondary font-semibold">Conta conectada</p>
             <div class="flex items-center gap-2">
-              <h2 class="text-xl font-bold text-gray-900 dark:text-white truncate">
+              <h2 class="text-xl font-bold text-ink-primary truncate">
                 {{ carregandoPerfil ? 'Carregando...' : (perfil?.nome || perfil?.username || 'Usuário') }}
               </h2>
               @if (perfil) {
                 <button
                   type="button"
                   (click)="iniciarEdicaoPerfil()"
-                  aria-label="Editar nome e e-mail"
-                  title="Editar nome e e-mail"
+                  aria-label="Editar perfil"
+                  title="Editar perfil"
                   class="min-w-[44px] min-h-[44px] rounded-xl bg-surface-elevated border border-line-subtle text-accent-purple flex items-center justify-center transition shrink-0"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -49,7 +52,7 @@
                 </button>
               }
             </div>
-            <p *ngIf="perfil?.email" class="text-xs text-gray-600 dark:text-gray-400 truncate mt-0.5">{{ perfil!.email }}</p>
+            <p *ngIf="perfil?.email" class="text-xs text-ink-secondary truncate mt-0.5">{{ perfil!.email }}</p>
           </div>
         </div>
       </div>
@@ -57,44 +60,176 @@
       <!-- Formulário Inline de Edição de Perfil -->
       <div class="space-y-4 animate-expand-in">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-bold text-gray-900 dark:text-white">Editar Dados da Conta</h2>
-          <span class="text-[11px] uppercase tracking-wider text-ultra-purple font-semibold">Atualiza JWT</span>
+          <h2 class="text-base font-bold text-ink-primary">Editar Dados da Conta</h2>
+        </div>
+
+        <!-- Seletor Compacto de Avatar (Inicial | Ícones) -->
+        <div class="rounded-2xl bg-surface-elevated/70 border border-line-subtle p-4 space-y-3.5">
+          <div class="flex items-center gap-4">
+            <app-user-avatar
+              [nome]="editNome || perfil?.username"
+              [avatarTipo]="editAvatarTipo"
+              [avatarValor]="editAvatarValorAtual"
+              size="lg"
+            />
+            <div class="flex-1 min-w-0 space-y-2">
+              <p class="text-xs font-bold text-ink-primary">Avatar do perfil</p>
+              <div class="grid grid-cols-2 gap-1.5 bg-surface-card border border-line-subtle rounded-xl p-1">
+                <button
+                  type="button"
+                  (click)="selecionarTipoAvatar('inicial')"
+                  [ngClass]="
+                    editAvatarTipo === 'inicial'
+                      ? 'bg-accent-purple-solid text-white font-bold'
+                      : 'text-ink-secondary hover:text-ink-primary font-medium'
+                  "
+                  class="min-h-[44px] rounded-lg text-xs transition"
+                >
+                  Inicial
+                </button>
+                <button
+                  type="button"
+                  (click)="selecionarTipoAvatar('icone')"
+                  [ngClass]="
+                    editAvatarTipo === 'icone'
+                      ? 'bg-accent-purple-solid text-white font-bold'
+                      : 'text-ink-secondary hover:text-ink-primary font-medium'
+                  "
+                  class="min-h-[44px] rounded-lg text-xs transition"
+                >
+                  Ícones
+                </button>
+              </div>
+            </div>
+          </div>
+
+          @if (editAvatarTipo === 'inicial') {
+            <div class="grid grid-cols-4 sm:grid-cols-8 gap-2 pt-1">
+              @for (cor of avatarCores; track cor.hex) {
+                <button
+                  type="button"
+                  (click)="selecionarCorAvatar(cor.hex)"
+                  [attr.aria-label]="'Cor ' + cor.nome"
+                  [attr.aria-pressed]="editAvatarCor === cor.hex"
+                  [title]="cor.nome"
+                  class="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition"
+                  [ngClass]="
+                    editAvatarCor === cor.hex
+                      ? 'bg-surface-card ring-2 ring-accent-purple'
+                      : 'hover:bg-surface-card/70'
+                  "
+                >
+                  <span
+                    class="w-7 h-7 rounded-full border border-black/15 dark:border-white/15 flex items-center justify-center text-white text-xs font-bold"
+                    [style.backgroundColor]="cor.hex"
+                  >
+                    @if (editAvatarCor === cor.hex) {
+                      ✓
+                    }
+                  </span>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="grid grid-cols-4 sm:grid-cols-8 gap-2 pt-1">
+              @for (icone of avatarIcones; track icone.id) {
+                <button
+                  type="button"
+                  (click)="selecionarIconeAvatar(icone.id)"
+                  [attr.aria-label]="'Ícone ' + icone.nome"
+                  [attr.aria-pressed]="editAvatarIcone === icone.id"
+                  [title]="icone.nome"
+                  class="min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center transition"
+                  [ngClass]="
+                    editAvatarIcone === icone.id
+                      ? 'bg-accent-purple/15 border-accent-purple text-accent-purple'
+                      : 'bg-surface-card border-line-subtle text-ink-secondary hover:text-ink-primary'
+                  "
+                >
+                  <app-user-avatar
+                    [nome]="editNome"
+                    avatarTipo="icone"
+                    [avatarValor]="icone.id"
+                    size="sm"
+                  />
+                </button>
+              }
+            </div>
+          }
         </div>
 
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">Nome</label>
+          <label for="perfil-nome" class="block text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1.5">Nome</label>
           <input
+            id="perfil-nome"
             type="text"
             [(ngModel)]="editNome"
             [disabled]="salvandoPerfil"
             placeholder="Seu nome"
-            class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition disabled:opacity-50"
+            class="w-full min-h-[44px] bg-surface-elevated text-ink-primary px-4 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
           />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">E-mail</label>
+          <label for="perfil-email" class="block text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1.5">E-mail</label>
           <input
+            id="perfil-email"
             type="email"
             [(ngModel)]="editEmail"
             [disabled]="salvandoPerfil"
             placeholder="seu@email.com"
-            class="w-full bg-gray-50 dark:bg-ultra-dark text-gray-900 dark:text-white px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 focus:outline-none focus:border-ultra-purple transition disabled:opacity-50"
+            class="w-full min-h-[44px] bg-surface-elevated text-ink-primary px-4 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
           />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="perfil-nascimento" class="block text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1.5">
+              Data de nascimento <span class="normal-case font-normal">(opcional)</span>
+            </label>
+            <input
+              id="perfil-nascimento"
+              type="date"
+              min="1920-01-01"
+              [max]="hojeIso"
+              [(ngModel)]="editDataNascimento"
+              [disabled]="salvandoPerfil"
+              class="w-full min-h-[44px] bg-surface-elevated text-ink-primary px-4 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
+            />
+          </div>
+
+          <div>
+            <label for="perfil-sexo" class="block text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1.5">
+              Sexo <span class="normal-case font-normal">(opcional)</span>
+            </label>
+            <select
+              id="perfil-sexo"
+              [(ngModel)]="editSexo"
+              [disabled]="salvandoPerfil"
+              class="w-full min-h-[44px] bg-surface-elevated text-ink-primary px-4 py-3 rounded-xl border border-line-subtle focus:outline-none focus:border-accent-purple transition disabled:opacity-50"
+            >
+              <option value="">Não informado</option>
+              @for (op of opcoesSexo; track op.valor) {
+                <option [value]="op.valor">{{ op.label }}</option>
+              }
+            </select>
+          </div>
         </div>
 
         <div class="flex gap-3 pt-1">
           <button
+            type="button"
             (click)="cancelarEdicaoPerfil()"
             [disabled]="salvandoPerfil"
-            class="flex-1 py-3 rounded-xl bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-300 dark:hover:bg-gray-700 transition text-sm"
+            class="flex-1 min-h-[44px] py-3 rounded-xl bg-surface-elevated border border-line-subtle text-ink-primary font-semibold transition text-sm"
           >
             Cancelar
           </button>
           <button
+            type="button"
             (click)="salvarPerfil()"
             [disabled]="salvandoPerfil"
-            class="flex-1 py-3 rounded-xl bg-ultra-green text-black font-bold hover:brightness-110 disabled:opacity-50 transition text-sm"
+            class="flex-1 min-h-[44px] py-3 rounded-xl bg-accent-purple-solid text-white font-bold hover:brightness-110 disabled:opacity-50 transition text-sm"
           >
             {{ salvandoPerfil ? 'Salvando...' : 'Salvar' }}
           </button>
@@ -390,12 +525,12 @@
     }
   </div>
 
-  <!-- Central de Exportações & Privacidade (LGPD) -->
+  <!-- Central de Exportações e Privacidade -->
   <div class="bg-surface-card border border-line-subtle rounded-2xl p-5 mb-6 space-y-4">
     <div>
-      <h3 class="text-base font-bold text-ink-primary">Dados &amp; Privacidade (LGPD)</h3>
+      <h3 class="text-base font-bold text-ink-primary">Dados e Privacidade</h3>
       <p class="text-xs text-ink-secondary mt-0.5">
-        Exporte seus relatórios em CSV ou baixe uma cópia completa da sua conta em JSON.
+        Exporte seus relatórios de treino e pesagem ou baixe uma cópia completa dos dados da sua conta.
       </p>
     </div>
 
@@ -406,7 +541,7 @@
         [disabled]="exportandoCsvTipo !== null"
         class="min-h-[44px] py-2.5 px-4 rounded-xl bg-surface-elevated border border-line-subtle text-ink-primary font-semibold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
       >
-        {{ exportandoCsvTipo === 'treinos' ? 'Exportando...' : 'Exportar Treinos (CSV)' }}
+        {{ exportandoCsvTipo === 'treinos' ? 'Exportando...' : 'Exportar Treinos' }}
       </button>
 
       <button
@@ -415,7 +550,7 @@
         [disabled]="exportandoCsvTipo !== null"
         class="min-h-[44px] py-2.5 px-4 rounded-xl bg-surface-elevated border border-line-subtle text-ink-primary font-semibold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
       >
-        {{ exportandoCsvTipo === 'pesagem' ? 'Exportando...' : 'Exportar Pesagem (CSV)' }}
+        {{ exportandoCsvTipo === 'pesagem' ? 'Exportando...' : 'Exportar Pesagem' }}
       </button>
 
       <button
@@ -424,7 +559,7 @@
         [disabled]="exportandoCsvTipo !== null"
         class="min-h-[44px] py-2.5 px-4 rounded-xl bg-surface-elevated border border-line-subtle text-ink-primary font-semibold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
       >
-        {{ exportandoCsvTipo === 'prs' ? 'Exportando...' : 'Exportar PRs (CSV)' }}
+        {{ exportandoCsvTipo === 'prs' ? 'Exportando...' : 'Exportar PRs' }}
       </button>
 
       <button
@@ -433,7 +568,7 @@
         [disabled]="exportandoBackup"
         class="min-h-[44px] py-2.5 px-4 rounded-xl bg-accent-purple/12 border border-accent-purple/35 text-accent-purple font-bold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
       >
-        {{ exportandoBackup ? 'Gerando backup...' : 'Backup Completo (JSON)' }}
+        {{ exportandoBackup ? 'Gerando backup...' : 'Exportar Backup Completo' }}
       </button>
     </div>
   </div>
@@ -498,7 +633,7 @@
 
 </div>
 
-<!-- Modal Confirmação de Exclusão de Conta (LGPD) — fora de containers animados -->
+<!-- Modal Confirmação de Exclusão de Conta — fora de containers animados -->
 @if (isModalExcluirContaAberto) {
   <div
     class="fixed inset-0 z-[80] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in"
@@ -511,7 +646,7 @@
       <div class="space-y-1.5">
         <h3 class="text-lg font-bold text-red-600 dark:text-red-400">Excluir conta permanentemente?</h3>
         <p class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-          Esta ação é irreversível. Todos os seus treinos, rotinas, pesagens, medidas e exercícios customizados serão apagados. Recomendamos baixar o <strong>Backup JSON</strong> antes.
+          Esta ação é irreversível. Todos os seus treinos, rotinas, pesagens, medidas e exercícios customizados serão apagados. Recomendamos baixar o <strong>Backup Completo</strong> antes.
         </p>
       </div>
 
