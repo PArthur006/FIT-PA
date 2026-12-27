@@ -90,5 +90,10 @@ describe('BodyRecoveryMapComponent', () => {
 
     comp.selecionarGrupo('biceps');
     expect(comp.grupoSelecionado()?.chave).toBe('biceps');
+
+    // Valida classificação da faixa semanal de hipertrofia (10–20 séries)
+    expect(comp.obterStatusVolumeSemanal(4).faixa).toBe('abaixo');
+    expect(comp.obterStatusVolumeSemanal(12).faixa).toBe('ideal');
+    expect(comp.obterStatusVolumeSemanal(22).faixa).toBe('elevado');
   });
 });

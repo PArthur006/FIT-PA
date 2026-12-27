@@ -8,83 +8,164 @@
   }
 
   <!-- ================================================= -->
-  <!-- CARD 0: MAPA CORPORAL DE FADIGA E RECUPERAÇÃO     -->
+  <!-- BLOCO A: RESUMO & CONSISTÊNCIA DE TREINOS         -->
   <!-- ================================================= -->
-  <app-body-recovery-map />
-
-  <!-- ================================================= -->
-  <!-- CARD 0B: CONSISTÊNCIA (HEATMAP + 4 KPIs)          -->
-  <!-- ================================================= -->
-  @if (historico) {
-    <div class="bg-surface-card border border-line-subtle rounded-2xl p-5 space-y-4">
+  @if (carregandoHistorico() && !historico()) {
+    <div class="bg-surface-card border border-line-subtle rounded-2xl p-5 space-y-4 animate-pulse">
+      <div class="h-5 w-48 bg-surface-elevated rounded"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="h-20 bg-surface-elevated rounded-xl"></div>
+        <div class="h-20 bg-surface-elevated rounded-xl"></div>
+        <div class="h-20 bg-surface-elevated rounded-xl"></div>
+        <div class="h-20 bg-surface-elevated rounded-xl"></div>
+      </div>
+      <div class="h-28 bg-surface-elevated rounded-xl"></div>
+    </div>
+  } @else if (historico(); as hist) {
+    <div class="bg-surface-card border border-line-subtle rounded-2xl p-5 space-y-5">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <h2 class="text-lg font-bold text-ink-primary">Consistência de Treinos</h2>
-          <p class="text-xs text-ink-secondary mt-0.5">Últimas 16 semanas · intensidade por volume diário</p>
+          <h2 class="text-lg font-bold text-ink-primary">Resumo &amp; Consistência</h2>
+          <p class="text-xs text-ink-secondary mt-0.5">Frequência, tonagem acumulada e últimos 4 meses</p>
         </div>
-        @if ((historico.semanasConsecutivasMeta ?? 0) > 0) {
+        @if ((hist.semanasConsecutivasMeta ?? 0) > 0) {
           <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-accent-purple/15 text-accent-purple border border-accent-purple/30 shrink-0">
-            🛡 {{ historico.semanasConsecutivasMeta }} {{ historico.semanasConsecutivasMeta === 1 ? 'semana' : 'semanas' }}
+            🛡 {{ hist.semanasConsecutivasMeta | pluralizar:'semana':'semanas' }}
           </span>
         }
       </div>
 
-      <!-- 4 KPIs Consolidados -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div class="bg-surface-elevated rounded-xl p-3">
-          <span class="block text-[10px] uppercase tracking-wider text-ink-secondary font-semibold">Sequência</span>
-          <span class="text-base font-bold text-ink-primary">{{ historico.sequenciaAtualDias | pluralizar:'dia':'dias' }}</span>
-          <span class="block text-[10px] text-ink-secondary">Recorde: {{ historico.maiorSequenciaDias | pluralizar:'dia':'dias' }}</span>
+      <!-- Grid 2×2 Promovido: Frequência + Tonagem -->
+      <div class="grid grid-cols-2 gap-3">
+        <!-- 1. Sequência -->
+        <div class="bg-surface-elevated rounded-xl p-3.5 space-y-1">
+          <span class="block text-[11px] uppercase tracking-wider text-ink-secondary font-semibold">Sequência</span>
+          <span class="block text-xl font-extrabold text-ink-primary leading-tight">
+            {{ hist.sequenciaAtualDias | pluralizar:'dia':'dias' }}
+          </span>
+          <span class="block text-xs text-ink-secondary">
+            Recorde: <strong class="text-ink-primary">{{ hist.maiorSequenciaDias | pluralizar:'dia':'dias' }}</strong>
+          </span>
         </div>
 
-        <div class="bg-surface-elevated rounded-xl p-3">
-          <span class="block text-[10px] uppercase tracking-wider text-ink-secondary font-semibold">Na Semana</span>
-          <span class="text-base font-bold text-ink-primary">{{ historico.treinosNaSemana }}</span>
-          <span class="block text-[10px] text-ink-secondary">{{ formatarVolumeResumo(historico.volumeSemanaKg) }}</span>
+        <!-- 2. Na Semana -->
+        <div class="bg-surface-elevated rounded-xl p-3.5 space-y-1">
+          <span class="block text-[11px] uppercase tracking-wider text-ink-secondary font-semibold">Na Semana</span>
+          <span class="block text-xl font-extrabold text-ink-primary leading-tight">
+            {{ hist.treinosNaSemana | pluralizar:'treino':'treinos' }}
+          </span>
+          <span class="block text-xs font-bold text-accent-purple">
+            {{ formatarVolumeResumo(hist.volumeSemanaKg) }}
+          </span>
         </div>
 
-        <div class="bg-surface-elevated rounded-xl p-3">
-          <span class="block text-[10px] uppercase tracking-wider text-ink-secondary font-semibold">No Mês</span>
-          <span class="text-base font-bold text-ink-primary">{{ historico.treinosNoMes }}</span>
-          <span class="block text-[10px] text-ink-secondary">{{ formatarVolumeResumo(historico.volumeMesKg) }}</span>
+        <!-- 3. No Mês -->
+        <div class="bg-surface-elevated rounded-xl p-3.5 space-y-1">
+          <span class="block text-[11px] uppercase tracking-wider text-ink-secondary font-semibold">No Mês</span>
+          <span class="block text-xl font-extrabold text-ink-primary leading-tight">
+            {{ hist.treinosNoMes | pluralizar:'treino':'treinos' }}
+          </span>
+          <span class="block text-xs font-bold text-accent-purple">
+            {{ formatarVolumeResumo(hist.volumeMesKg) }}
+          </span>
         </div>
 
-        <div class="bg-surface-elevated rounded-xl p-3">
-          <span class="block text-[10px] uppercase tracking-wider text-ink-secondary font-semibold">Total</span>
-          <span class="text-base font-bold text-ink-primary">{{ historico.totalTreinos }}</span>
-          <span class="block text-[10px] text-ink-secondary">{{ formatarVolumeResumo(historico.volumeTotalHistoricoKg) }}</span>
+        <!-- 4. Total Acumulado -->
+        <div class="bg-surface-elevated rounded-xl p-3.5 space-y-1">
+          <span class="block text-[11px] uppercase tracking-wider text-ink-secondary font-semibold">Total Acumulado</span>
+          <span class="block text-xl font-extrabold text-ink-primary leading-tight">
+            {{ hist.totalTreinos | pluralizar:'treino':'treinos' }}
+          </span>
+          <span class="block text-xs font-bold text-accent-purple">
+            {{ formatarVolumeResumo(hist.volumeTotalHistoricoKg) }}
+          </span>
         </div>
       </div>
 
-      <!-- Grade Heatmap (16 semanas) -->
-      <div class="overflow-x-auto hide-scrollbar pb-1">
-        <div class="inline-flex gap-1 min-w-max">
-          @for (sem of semanasHeatmap; track $index) {
-            <div class="flex flex-col gap-1">
-              @for (cel of sem.dias; track cel.dataIso) {
-                <span
-                  [title]="cel.dataIso"
-                  [ngClass]="classeCelulaHeatmap(cel)"
-                  class="w-3.5 h-3.5 rounded-[4px] border"
-                ></span>
-              }
+      <!-- Heatmap de Consistência (16 semanas com meses, dias da semana e detalhe interativo) -->
+      <div class="space-y-2.5">
+        <div class="overflow-x-auto hide-scrollbar pb-1">
+          <div class="inline-flex gap-2 min-w-max">
+            <!-- Rótulos dos dias da semana à esquerda (Dom=0, Seg=1, Ter=2, Qua=3, Qui=4, Sex=5, Sab=6) -->
+            <div class="flex flex-col gap-1 pt-5 text-[10px] font-semibold text-ink-secondary select-none pr-0.5">
+              <span class="h-3.5 leading-[14px]"></span>
+              <span class="h-3.5 leading-[14px]">Seg</span>
+              <span class="h-3.5 leading-[14px]"></span>
+              <span class="h-3.5 leading-[14px]">Qua</span>
+              <span class="h-3.5 leading-[14px]"></span>
+              <span class="h-3.5 leading-[14px]">Sex</span>
+              <span class="h-3.5 leading-[14px]"></span>
             </div>
-          }
+
+            <!-- Colunas das 16 semanas com rótulos de meses no topo -->
+            <div class="flex flex-col gap-1.5">
+              <!-- Linha de Meses -->
+              <div class="flex gap-1 h-3.5">
+                @for (sem of semanasHeatmap(); track $index) {
+                  <span class="w-3.5 text-[10px] font-semibold text-ink-secondary leading-none whitespace-nowrap overflow-visible">
+                    {{ sem.mesLabel }}
+                  </span>
+                }
+              </div>
+
+              <!-- Grade de Quadrados (5 níveis sólidos) -->
+              <div class="flex gap-1">
+                @for (sem of semanasHeatmap(); track $index) {
+                  <div class="flex flex-col gap-1">
+                    @for (cel of sem.dias; track cel.dataIso) {
+                      <button
+                        type="button"
+                        (click)="selecionarDiaHeatmap(cel)"
+                        [attr.aria-label]="ariaLabelDiaHeatmap(cel)"
+                        [attr.aria-pressed]="celulaHeatmapSelecionada()?.dataIso === cel.dataIso"
+                        [ngClass]="classeCelulaHeatmap(cel)"
+                        class="w-3.5 h-3.5 rounded-[4px] transition-transform active:scale-90 focus:outline-none"
+                      ></button>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Legenda: Menos ■ ■ ■ ■ ■ Mais -->
+        <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+          <div class="text-xs font-semibold text-ink-primary">
+            {{ resumoDiaHeatmap() }}
+          </div>
+
+          <div class="flex items-center gap-1.5 text-[10px] font-semibold text-ink-secondary select-none shrink-0">
+            <span>Menos</span>
+            @for (nv of niveisLegendaHeatmap; track nv) {
+              <span
+                [ngClass]="classeNivelHeatmap(nv)"
+                class="w-3 h-3 rounded-[3px] inline-block"
+                aria-hidden="true"
+              ></span>
+            }
+            <span>Mais</span>
+          </div>
         </div>
       </div>
     </div>
   }
 
   <!-- ================================================= -->
-  <!-- CARD 1: PROGRESSÃO POR EXERCÍCIO (FORÇA & CARDIO) -->
+  <!-- BLOCO B: MAPA DE RECUPERAÇÃO MUSCULAR (+ META)    -->
   <!-- ================================================= -->
-  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-lg">
+  <app-body-recovery-map />
+
+  <!-- ================================================= -->
+  <!-- BLOCO C: PROGRESSÃO DE CARGA & PR                 -->
+  <!-- ================================================= -->
+  <div class="bg-surface-card border border-line-subtle rounded-2xl p-5">
     <div class="flex items-start justify-between gap-2 mb-4">
       <div>
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white">
+        <h2 class="text-lg font-bold text-ink-primary">
           {{ isCardioSelecionado ? 'Evolução de Cardio' : 'Progressão de Carga & PR' }}
         </h2>
-        <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+        <p class="text-xs text-ink-secondary mt-0.5">
           @if (isCardioSelecionado) {
             Acompanhe distância percorrida (km) e nível/velocidade ao longo das sessões.
           } @else if (isProgressaoInversa) {
@@ -106,22 +187,22 @@
     </div>
 
     @if (carregandoExercicios) {
-      <div class="h-12 bg-gray-200 dark:bg-ultra-dark rounded-xl animate-pulse mb-4"></div>
+      <div class="h-12 bg-surface-elevated rounded-xl animate-pulse mb-4"></div>
     } @else if (exerciciosPraticados.length === 0) {
-      <div class="bg-gray-50 dark:bg-ultra-dark/60 border border-dashed border-gray-300 dark:border-gray-800 rounded-xl p-6 text-center">
-        <p class="text-sm text-gray-600 dark:text-gray-400">Nenhum exercício registrado ainda.</p>
-        <p class="text-xs text-gray-500 mt-1">Finalize treinos de musculação ou cardio para acompanhar sua evolução.</p>
+      <div class="bg-surface-elevated/60 border border-dashed border-line-subtle rounded-xl p-6 text-center">
+        <p class="text-sm text-ink-secondary">Nenhum exercício registrado ainda.</p>
+        <p class="text-xs text-ink-secondary/80 mt-1">Finalize treinos de musculação ou cardio para acompanhar sua evolução.</p>
       </div>
     } @else {
       <!-- Seletor Estilizado de Exercício (abre Modal Categorizado) -->
       <div class="mb-4">
-        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-secondary mb-1.5">
           Exercício Analisado
         </span>
         <button
           type="button"
           (click)="abrirSeletorExercicio()"
-          class="w-full text-left bg-gray-50 dark:bg-ultra-dark hover:bg-gray-100 dark:hover:bg-ultra-dark/80 border border-gray-300 dark:border-gray-700 hover:border-ultra-purple/60 rounded-xl p-3.5 transition flex items-center justify-between gap-3 group"
+          class="w-full min-h-[48px] text-left bg-surface-elevated border border-line-subtle card-hover-accent rounded-xl p-3.5 transition flex items-center justify-between gap-3 group"
         >
           @if (exercicioSelecionadoResumo; as selecionado) {
             <div class="min-w-0 flex-1">
@@ -130,17 +211,17 @@
                   [ngClass]="
                     selecionado.tipo === 'Cardio'
                       ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30'
-                      : 'bg-ultra-orange/15 text-amber-700 dark:text-ultra-orange border-ultra-orange/30'
+                      : 'bg-amber-500/15 text-ultra-orange border-amber-500/30'
                   "
                   class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border"
                 >
                   {{ selecionado.grupoMuscular }}
                 </span>
-                <span class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-                  {{ selecionado.totalSessoes }} {{ selecionado.totalSessoes === 1 ? 'sessão' : 'sessões' }}
+                <span class="text-[11px] font-semibold text-ink-secondary">
+                  {{ selecionado.totalSessoes | pluralizar:'sessão':'sessões' }}
                 </span>
               </div>
-              <p class="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+              <p class="text-sm sm:text-base font-bold text-ink-primary truncate">
                 {{ selecionado.nome }}
               </p>
             </div>
@@ -150,21 +231,21 @@
                 [ngClass]="
                   selecionado.tipo === 'Cardio'
                     ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-400'
-                    : 'bg-ultra-green/15 text-emerald-700 dark:text-ultra-green'
+                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                 "
                 class="text-xs font-extrabold px-2.5 py-1 rounded-lg"
               >
                 {{ selecionado.tipo === 'Cardio' ? formatarBadgeMetrica(selecionado) : 'PR ' + formatarBadgeMetrica(selecionado) }}
               </span>
-              <span class="p-1.5 rounded-lg bg-ultra-purple/15 text-ultra-purple group-hover:bg-ultra-purple group-hover:text-white transition">
+              <span class="p-1.5 rounded-lg bg-accent-purple/15 text-accent-purple transition">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                 </svg>
               </span>
             </div>
           } @else {
-            <span class="text-sm text-gray-500">Selecione um exercício...</span>
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <span class="text-sm text-ink-secondary">Selecione um exercício...</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-ink-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           }
@@ -173,7 +254,7 @@
 
       <!-- Alternador Dinâmico do Eixo Y -->
       @if (progressao) {
-        <div class="grid grid-cols-2 gap-1.5 bg-gray-100 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-1 mb-4">
+        <div class="grid grid-cols-2 gap-1.5 bg-surface-elevated border border-line-subtle rounded-xl p-1 mb-4">
           @if (isCardioSelecionado) {
             <button
               type="button"
@@ -181,9 +262,9 @@
               [ngClass]="
                 metricaCardio === 'distancia'
                   ? 'bg-cyan-600 text-white shadow-sm'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  : 'text-ink-secondary hover:text-ink-primary'
               "
-              class="py-2 rounded-lg text-xs font-bold transition"
+              class="min-h-[40px] py-2 rounded-lg text-xs font-bold transition"
             >
               Distância (km)
             </button>
@@ -192,10 +273,10 @@
               (click)="selecionarMetricaCardio('nivel')"
               [ngClass]="
                 metricaCardio === 'nivel'
-                  ? 'bg-ultra-orange text-white shadow-sm'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  ? 'bg-amber-600 dark:bg-ultra-orange text-white shadow-sm'
+                  : 'text-ink-secondary hover:text-ink-primary'
               "
-              class="py-2 rounded-lg text-xs font-bold transition"
+              class="min-h-[40px] py-2 rounded-lg text-xs font-bold transition"
             >
               Nível / Velocidade
             </button>
@@ -205,10 +286,10 @@
               (click)="selecionarMetricaMusculacao('peso')"
               [ngClass]="
                 metricaMusculacao === 'peso'
-                  ? 'bg-ultra-purple text-white shadow-sm'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  ? 'bg-accent-purple-solid text-white shadow-sm'
+                  : 'text-ink-secondary hover:text-ink-primary'
               "
-              class="py-2 rounded-lg text-xs font-bold transition"
+              class="min-h-[40px] py-2 rounded-lg text-xs font-bold transition"
             >
               {{ isProgressaoInversa ? 'Menor Carga (PR)' : 'Peso / PR (kg)' }}
             </button>
@@ -218,9 +299,9 @@
               [ngClass]="
                 metricaMusculacao === 'tonagem'
                   ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  : 'text-ink-secondary hover:text-ink-primary'
               "
-              class="py-2 rounded-lg text-xs font-bold transition"
+              class="min-h-[40px] py-2 rounded-lg text-xs font-bold transition"
             >
               Tonagem (kg)
             </button>
@@ -230,82 +311,81 @@
         <!-- KPIs do Exercício Selecionado -->
         @if (isCardioSelecionado) {
           <div class="grid grid-cols-3 gap-2.5 mb-5">
-            <!-- Melhor Distância -->
-            <div class="bg-gray-50 dark:bg-ultra-dark border border-cyan-500/30 rounded-xl p-3">
-              <span class="block text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
+            <div class="bg-surface-elevated border border-cyan-500/30 rounded-xl p-3">
+              <span class="block text-[10px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
                 Melhor Dist.
               </span>
               <div class="mt-1 flex items-baseline gap-1">
-                <span class="text-xl font-black text-gray-900 dark:text-white">{{ progressao.melhorDistanciaKm ?? '--' }}</span>
+                <span class="text-xl font-black text-ink-primary">
+                  {{ progressao.melhorDistanciaKm != null ? (progressao.melhorDistanciaKm | ptBrNumber: 0 : 2) : '--' }}
+                </span>
                 @if (progressao.melhorDistanciaKm != null) {
-                  <span class="text-[11px] text-gray-500 dark:text-gray-400">km</span>
+                  <span class="text-[11px] text-ink-secondary">km</span>
                 }
               </div>
-              <span class="block text-[10px] text-gray-500 mt-0.5 truncate">
+              <span class="block text-[10px] text-ink-secondary mt-0.5 truncate">
                 {{ formatarDataBr(progressao.dataMelhorDistancia) || '--' }}
               </span>
             </div>
 
-            <!-- Maior Nível -->
-            <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-3">
-              <span class="block text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+            <div class="bg-surface-elevated border border-line-subtle rounded-xl p-3">
+              <span class="block text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
                 Maior Nível
               </span>
               <div class="mt-1 flex items-baseline gap-1">
-                <span class="text-xl font-bold text-ultra-orange">{{ progressao.melhorNivel ?? '--' }}</span>
+                <span class="text-xl font-bold text-ink-primary">{{ progressao.melhorNivel ?? '--' }}</span>
               </div>
-              <span class="block text-[10px] text-gray-500 mt-0.5">
-                {{ progressao.totalSessoes }} {{ progressao.totalSessoes === 1 ? 'sessão' : 'sessões' }}
+              <span class="block text-[10px] text-ink-secondary mt-0.5">
+                {{ progressao.totalSessoes | pluralizar:'sessão':'sessões' }}
               </span>
             </div>
 
-            <!-- Último Tempo -->
-            <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-3">
-              <span class="block text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+            <div class="bg-surface-elevated border border-line-subtle rounded-xl p-3">
+              <span class="block text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
                 Último Tempo
               </span>
               <div class="mt-1 flex items-baseline gap-1">
-                <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.ultimaDuracaoMinutos ?? '--' }}</span>
+                <span class="text-xl font-bold text-ink-primary">{{ progressao.ultimaDuracaoMinutos ?? '--' }}</span>
                 @if (progressao.ultimaDuracaoMinutos != null) {
-                  <span class="text-[11px] text-gray-500 dark:text-gray-400">min</span>
+                  <span class="text-[11px] text-ink-secondary">min</span>
                 }
               </div>
-              <span class="block text-[10px] text-gray-500 mt-0.5">Última sessão</span>
+              <span class="block text-[10px] text-ink-secondary mt-0.5">Última sessão</span>
             </div>
           </div>
         } @else {
           <div class="grid grid-cols-3 gap-2.5 mb-5">
             <!-- PR Histórico -->
-            <div class="bg-gray-50 dark:bg-ultra-dark border border-ultra-orange/30 rounded-xl p-3">
+            <div class="bg-surface-elevated border border-line-subtle rounded-xl p-3">
               <span class="block text-[10px] font-bold uppercase tracking-wider text-ultra-orange">
                 {{ isProgressaoInversa ? 'PR (Menor)' : 'PR Recorde' }}
               </span>
               <div class="mt-1 flex items-baseline gap-1">
-                <span class="text-xl font-black text-gray-900 dark:text-white">{{ progressao.prHistoricoKg }}</span>
-                <span class="text-[11px] text-gray-500 dark:text-gray-400">kg</span>
+                <span class="text-xl font-black text-ink-primary">{{ progressao.prHistoricoKg | ptBrNumber: 0 : 2 }}</span>
+                <span class="text-[11px] text-ink-secondary">kg</span>
               </div>
-              <span class="block text-[10px] text-gray-500 mt-0.5 truncate">
+              <span class="block text-[10px] text-ink-secondary mt-0.5 truncate">
                 {{ formatarDataBr(progressao.dataPrHistorico) || '--' }}
               </span>
             </div>
 
             <!-- Última Carga PR -->
-            <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-3">
-              <span class="block text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+            <div class="bg-surface-elevated border border-line-subtle rounded-xl p-3">
+              <span class="block text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
                 Último PR
               </span>
               <div class="mt-1 flex items-baseline gap-1">
-                <span class="text-xl font-bold text-ultra-purple">{{ progressao.ultimoPesoMaximoKg }}</span>
-                <span class="text-[11px] text-gray-500 dark:text-gray-400">kg</span>
+                <span class="text-xl font-bold text-accent-purple">{{ progressao.ultimoPesoMaximoKg | ptBrNumber: 0 : 2 }}</span>
+                <span class="text-[11px] text-ink-secondary">kg</span>
               </div>
-              <span class="block text-[10px] text-gray-500 mt-0.5">
-                {{ progressao.totalSessoes }} {{ progressao.totalSessoes === 1 ? 'sessão' : 'sessões' }}
+              <span class="block text-[10px] text-ink-secondary mt-0.5">
+                {{ progressao.totalSessoes | pluralizar:'sessão':'sessões' }}
               </span>
             </div>
 
-            <!-- Última Tonagem do Exercício -->
-            <div class="bg-gray-50 dark:bg-ultra-dark border border-gray-200 dark:border-gray-800 rounded-xl p-3">
-              <span class="block text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+            <!-- 1RM Estimado / Tonagem -->
+            <div class="bg-surface-elevated border border-line-subtle rounded-xl p-3">
+              <span class="block text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
                 @if (!isProgressaoInversa && (progressao.melhorOneRmEstimadoKg ?? 0) > 0) {
                   1RM Est.
                 } @else {
@@ -314,16 +394,16 @@
               </span>
               <div class="mt-1 flex items-baseline gap-1">
                 @if (!isProgressaoInversa && (progressao.melhorOneRmEstimadoKg ?? 0) > 0) {
-                  <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.melhorOneRmEstimadoKg }}</span>
+                  <span class="text-xl font-bold text-emerald-700 dark:text-emerald-400">{{ progressao.melhorOneRmEstimadoKg | ptBrNumber: 0 : 1 }}</span>
                 } @else {
-                  <span class="text-xl font-bold text-emerald-600 dark:text-ultra-green">{{ progressao.ultimaTonagemKg | ptBrNumber: 0 : 0 }}</span>
+                  <span class="text-xl font-bold text-emerald-700 dark:text-emerald-400">{{ progressao.ultimaTonagemKg | ptBrNumber: 0 : 0 }}</span>
                 }
-                <span class="text-[11px] text-gray-500 dark:text-gray-400">kg</span>
+                <span class="text-[11px] text-ink-secondary">kg</span>
               </div>
               <div class="mt-0.5 flex items-center justify-between gap-1">
-                <span class="text-[10px] text-ink-secondary">
+                <span class="text-[10px] text-ink-secondary truncate">
                   @if (!isProgressaoInversa && (progressao.melhorOneRmEstimadoKg ?? 0) > 0) {
-                    1RM Est. (Epley)
+                    Epley
                   } @else {
                     Última sessão
                   }
@@ -334,7 +414,7 @@
                     (click)="mostrarAjudaEpley = !mostrarAjudaEpley"
                     aria-label="O que é 1RM estimado (Fórmula de Epley)?"
                     title="O que é 1RM estimado (Fórmula de Epley)?"
-                    class="w-5 h-5 rounded-full bg-surface-elevated border border-line-subtle text-accent-purple text-[10px] font-bold flex items-center justify-center shrink-0"
+                    class="w-6 h-6 rounded-full bg-surface-card border border-line-subtle text-accent-purple text-[10px] font-bold flex items-center justify-center shrink-0"
                   >
                     ?
                   </button>
@@ -356,113 +436,13 @@
 
       <!-- Gráfico de Linha Dinâmico -->
       @if (carregandoProgressao) {
-        <div class="h-56 bg-gray-200 dark:bg-ultra-dark rounded-xl animate-pulse"></div>
+        <div class="h-56 bg-surface-elevated rounded-xl animate-pulse"></div>
       } @else if (progressao && progressao.pontos.length > 0) {
         <div class="relative h-56 w-full">
           <canvas #graficoExercicioCanvas></canvas>
         </div>
       }
     }
-  </div>
-
-  <!-- ================================================= -->
-  <!-- CARD 2: TONAGEM TOTAL DO TREINO POR DIA           -->
-  <!-- ================================================= -->
-  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-lg">
-    <div class="flex items-start justify-between gap-3 mb-4">
-      <div>
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white">Tonagem Total por Treino</h2>
-        <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-          Volume total levantado no dia (Séries × Repetições × Carga).
-        </p>
-      </div>
-      @if (historico && historico.volumeMesKg > 0) {
-        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-ultra-green/15 text-emerald-700 dark:text-ultra-green border border-ultra-green/30 shrink-0">
-          Mês: {{ historico.volumeMesKg | ptBrNumber: 0 : 0 }} kg
-        </span>
-      }
-    </div>
-
-    @if (carregandoHistorico) {
-      <div class="h-56 bg-gray-200 dark:bg-ultra-dark rounded-xl animate-pulse"></div>
-    } @else if (diasComTonagem.length === 0) {
-      <div class="h-40 bg-gray-50 dark:bg-ultra-dark/60 border border-dashed border-gray-300 dark:border-gray-800 rounded-xl flex flex-col items-center justify-center text-center p-4">
-        <p class="text-sm text-gray-600 dark:text-gray-400">Sem volume de carga registrado nos últimos 90 dias.</p>
-      </div>
-    } @else {
-      <div class="relative h-56 w-full">
-        <canvas #graficoTonagemCanvas></canvas>
-      </div>
-    }
-  </div>
-
-  <!-- ================================================= -->
-  <!-- CARD 2B: MAPA DE VOLUME SEMANAL POR GRUPO         -->
-  <!-- ================================================= -->
-  <div class="bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-lg">
-    <div class="flex items-start justify-between gap-3 mb-4">
-      <div>
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white">Volume Semanal por Grupo</h2>
-        <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-          Séries válidas nos últimos 7 dias (exclui aquecimento). Faixa alvo: 10–20 séries.
-        </p>
-      </div>
-      <div class="flex items-center gap-1.5 text-[10px] font-bold shrink-0">
-        <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">&lt;10</span>
-        <span class="px-2 py-0.5 rounded bg-ultra-green/15 text-emerald-700 dark:text-ultra-green border border-ultra-green/30">10–20</span>
-        <span class="px-2 py-0.5 rounded bg-accent-purple/15 text-accent-purple border border-accent-purple/35">&gt;20</span>
-      </div>
-    </div>
-
-    @if (carregandoVolumeSemanal) {
-      <div class="h-52 bg-gray-200 dark:bg-ultra-dark rounded-xl animate-pulse"></div>
-    } @else if (volumeSemanal.length === 0) {
-      <div class="h-36 bg-gray-50 dark:bg-ultra-dark/60 border border-dashed border-gray-300 dark:border-gray-800 rounded-xl flex items-center justify-center text-center p-4">
-        <p class="text-sm text-gray-600 dark:text-gray-400">Nenhuma série válida registrada nos últimos 7 dias.</p>
-      </div>
-    } @else {
-      <div class="relative h-56 w-full">
-        <canvas #graficoVolumeSemanalCanvas></canvas>
-      </div>
-    }
-  </div>
-
-  <!-- ================================================= -->
-  <!-- CARD 3: EXPORTAÇÃO DE RELATÓRIOS                  -->
-  <!-- ================================================= -->
-  <div class="bg-surface-card border border-line-subtle rounded-2xl p-5">
-    <div class="mb-4">
-      <h2 class="text-lg font-bold text-ink-primary">Exportar Dados</h2>
-      <p class="text-xs text-ink-secondary mt-0.5">
-        Baixe seus relatórios prontos para planilhas como Excel e Google Sheets.
-      </p>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <button
-        type="button"
-        (click)="exportarTreinosCsv()"
-        [disabled]="exportandoTreinos"
-        class="w-full py-3.5 px-4 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-gray-300 dark:border-gray-700 hover:border-ultra-purple text-gray-900 dark:text-white font-bold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-ultra-purple shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-        </svg>
-        {{ exportandoTreinos ? 'Exportando...' : 'Exportar Histórico de Treinos' }}
-      </button>
-
-      <button
-        type="button"
-        (click)="exportarPrsCsv()"
-        [disabled]="exportandoPrs"
-        class="w-full py-3.5 px-4 rounded-xl bg-gray-50 dark:bg-ultra-dark border border-gray-300 dark:border-gray-700 hover:border-ultra-green text-gray-900 dark:text-white font-bold text-xs flex items-center justify-center gap-2 transition disabled:opacity-50"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-600 dark:text-ultra-green shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-        {{ exportandoPrs ? 'Exportando...' : 'Exportar PRs e Progressão' }}
-      </button>
-    </div>
   </div>
 
 </div>
@@ -478,25 +458,24 @@
     (click)="fecharSeletorExercicio()"
   >
     <div
-      class="bg-white dark:bg-ultra-card w-full sm:max-w-lg h-[82dvh] max-h-[82dvh] sm:h-auto sm:max-h-[82vh] rounded-t-3xl sm:rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl flex flex-col overflow-hidden animate-sheet-up"
+      class="bg-surface-card w-full sm:max-w-lg h-[82dvh] max-h-[82dvh] sm:h-auto sm:max-h-[82vh] rounded-t-3xl sm:rounded-2xl border border-line-subtle shadow-2xl flex flex-col overflow-hidden animate-sheet-up"
       (click)="$event.stopPropagation()"
     >
       <!-- Cabeçalho do Modal -->
-      <div class="p-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 space-y-3">
+      <div class="p-4 border-b border-line-subtle bg-surface-elevated/60 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h3 class="text-base font-bold text-gray-900 dark:text-white">Selecionar Exercício</h3>
-            <p class="text-[11px] text-gray-500 dark:text-gray-400">
-              {{ exerciciosPraticados.length }}
-              {{ exerciciosPraticados.length === 1 ? 'exercício praticado' : 'exercícios praticados' }}
-              em {{ categoriasDisponiveis.length }}
-              {{ categoriasDisponiveis.length === 1 ? 'categoria' : 'categorias' }}
+            <h3 class="text-base font-bold text-ink-primary">Selecionar Exercício</h3>
+            <p class="text-[11px] text-ink-secondary">
+              {{ exerciciosPraticados.length | pluralizar:'exercício praticado':'exercícios praticados' }}
+              em {{ categoriasDisponiveis.length | pluralizar:'categoria':'categorias' }}
             </p>
           </div>
           <button
             type="button"
             (click)="fecharSeletorExercicio()"
-            class="p-2 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition"
+            aria-label="Fechar seletor de exercício"
+            class="min-w-[44px] min-h-[44px] rounded-full bg-surface-elevated border border-line-subtle text-ink-secondary hover:text-ink-primary flex items-center justify-center transition"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -506,28 +485,28 @@
 
         <!-- Busca Rápida -->
         <div class="relative">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-ink-secondary absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
           </svg>
           <input
             type="text"
             [(ngModel)]="termoBuscaExercicio"
             placeholder="Buscar exercício ou grupo muscular..."
-            class="w-full bg-white dark:bg-ultra-dark text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 text-sm focus:outline-none focus:border-ultra-purple transition"
+            class="w-full min-h-[44px] bg-surface-card text-ink-primary placeholder-ink-secondary pl-10 pr-4 py-2.5 rounded-xl border border-line-subtle text-sm focus:outline-none focus:border-accent-purple transition"
           />
         </div>
 
         <!-- Chips de Categorias (Grupos Musculares) -->
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1">
           <button
             type="button"
             (click)="selecionarCategoria('Todos')"
             [ngClass]="
               categoriaSelecionada === 'Todos'
                 ? 'bg-accent-purple-solid text-white border-accent-purple-solid'
-                : 'bg-surface-elevated text-ink-secondary border-line-subtle hover:border-accent-purple/50'
+                : 'bg-surface-card text-ink-secondary border-line-subtle hover:border-accent-purple/50'
             "
-            class="px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition shrink-0"
+            class="min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition shrink-0"
           >
             Todos ({{ exerciciosPraticados.length }})
           </button>
@@ -539,9 +518,9 @@
               [ngClass]="
                 categoriaSelecionada === cat.nome
                   ? 'bg-accent-purple-solid text-white border-accent-purple-solid'
-                  : 'bg-surface-elevated text-ink-secondary border-line-subtle hover:border-accent-purple/50'
+                  : 'bg-surface-card text-ink-secondary border-line-subtle hover:border-accent-purple/50'
               "
-              class="px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition shrink-0"
+              class="min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition shrink-0"
             >
               {{ cat.nome }} ({{ cat.quantidade }})
             </button>
@@ -553,8 +532,8 @@
       <div class="flex-1 overflow-y-auto p-4 space-y-5">
         @if (totalExerciciosFiltrados === 0) {
           <div class="py-12 text-center">
-            <p class="text-sm font-semibold text-gray-600 dark:text-gray-400">Nenhum exercício encontrado.</p>
-            <p class="text-xs text-gray-500 mt-1">Tente outro termo ou selecione outra categoria.</p>
+            <p class="text-sm font-semibold text-ink-secondary">Nenhum exercício encontrado.</p>
+            <p class="text-xs text-ink-secondary/80 mt-1">Tente outro termo ou selecione outra categoria.</p>
           </div>
         } @else {
           @for (grupo of gruposExerciciosFiltrados; track grupo.categoria) {
@@ -564,7 +543,7 @@
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-ultra-orange">
                   {{ grupo.categoria }}
                 </span>
-                <span class="text-[10px] font-bold text-gray-500 bg-gray-100 dark:bg-ultra-dark px-2 py-0.5 rounded-full border border-gray-200 dark:border-gray-800">
+                <span class="text-[10px] font-bold text-ink-secondary bg-surface-elevated px-2 py-0.5 rounded-full border border-line-subtle">
                   {{ grupo.exercicios.length }}
                 </span>
               </div>
@@ -584,21 +563,21 @@
                   >
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5">
-                        <p class="text-sm font-bold text-gray-900 dark:text-white truncate">
+                        <p class="text-sm font-bold text-ink-primary truncate">
                           {{ ex.nome }}
                         </p>
                         @if (ex.exercicioId === exercicioSelecionadoId) {
-                          <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-ultra-purple text-white shrink-0">
+                          <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-accent-purple-solid text-white shrink-0">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
                               <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
                             </svg>
                           </span>
                         }
                       </div>
-                      <div class="flex items-center gap-2 mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-                        <span>{{ ex.totalSessoes }} {{ ex.totalSessoes === 1 ? 'sessão' : 'sessões' }}</span>
+                      <div class="flex items-center gap-2 mt-0.5 text-[11px] text-ink-secondary">
+                        <span>{{ ex.totalSessoes | pluralizar:'sessão':'sessões' }}</span>
                         @if (ex.progressaoInversa) {
-                          <span class="text-amber-600 dark:text-ultra-orange font-semibold">· Inversa</span>
+                          <span class="text-ultra-orange font-semibold">· Inversa</span>
                         }
                       </div>
                     </div>
@@ -607,7 +586,7 @@
                       [ngClass]="
                         ex.tipo === 'Cardio'
                           ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30'
-                          : 'bg-ultra-green/15 text-emerald-700 dark:text-ultra-green border-ultra-green/30'
+                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
                       "
                       class="text-xs font-extrabold px-2.5 py-1 rounded-lg border shrink-0"
                     >

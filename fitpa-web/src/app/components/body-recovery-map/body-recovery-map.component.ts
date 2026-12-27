@@ -184,4 +184,44 @@ export class BodyRecoveryMapComponent implements OnInit {
   formatarSeries(valor: number): string {
     return pluralizar(valor, 'série', 'séries');
   }
+
+  obterStatusVolumeSemanal(series7d: number): {
+    faixa: 'abaixo' | 'ideal' | 'elevado';
+    label: string;
+    classeTexto: string;
+    classeBarra: string;
+    percentualBarra: number;
+  } {
+    const s = Math.max(0, Number(series7d) || 0);
+    // Escala visual 0..25 séries (marcação 10 = 40%, marcação 20 = 80%)
+    const percentualBarra = Math.min(100, Math.round((s / 25) * 100));
+
+    if (s < 10) {
+      return {
+        faixa: 'abaixo',
+        label: 'Abaixo da faixa alvo (10–20)',
+        classeTexto: 'text-amber-700 dark:text-amber-400',
+        classeBarra: 'bg-amber-500',
+        percentualBarra,
+      };
+    }
+
+    if (s <= 20) {
+      return {
+        faixa: 'ideal',
+        label: 'Na faixa ideal (10–20)',
+        classeTexto: 'text-emerald-700 dark:text-emerald-400',
+        classeBarra: 'bg-emerald-500',
+        percentualBarra,
+      };
+    }
+
+    return {
+      faixa: 'elevado',
+      label: 'Volume elevado (>20)',
+      classeTexto: 'text-accent-purple',
+      classeBarra: 'bg-accent-purple-solid',
+      percentualBarra,
+    };
+  }
 }

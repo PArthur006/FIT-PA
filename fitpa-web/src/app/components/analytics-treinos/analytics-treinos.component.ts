@@ -7,6 +7,8 @@ import {
   ChangeDetectorRef,
   ViewChild,
   ElementRef,
+  computed,
+  signal,
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -15,8 +17,6 @@ import {
   LineController,
   LineElement,
   PointElement,
-  BarController,
-  BarElement,
   LinearScale,
   CategoryScale,
   Tooltip,
@@ -28,7 +28,6 @@ import {
   MetricasHistoricoResponse,
   ExercicioPraticadoResumo,
   ExercicioProgressaoResponse,
-  VolumeGrupoMuscularDto,
 } from '../../services/metrica.service';
 import { ThemeService } from '../../services/theme.service';
 import { obterDataLocalYMD } from '../../core/date-utils';
@@ -40,55 +39,31 @@ import {
   PluralizarPipe,
   PtBrNumberPipe,
 } from '../../core/format-utils';
-import { Plugin } from 'chart.js';
 
-interface CelulaHeatmapAnalytics {
+export interface CelulaHeatmapAnalytics {
   dataIso: string;
   nivel: 0 | 1 | 2 | 3 | 4;
   futuro: boolean;
+  hoje: boolean;
+  quantidadeTreinos: number;
+  volumeTotalKg: number;
+  minutosCardio: number;
 }
 
-interface SemanaHeatmapAnalytics {
+export interface SemanaHeatmapAnalytics {
+  mesLabel: string;
   dias: CelulaHeatmapAnalytics[];
 }
 
-const faixaIdealVolumePlugin: Plugin<'bar'> = {
-  id: 'faixaIdealVolume',
-  afterDatasetsDraw(chart) {
-    const yScale = chart.scales['y'];
-    const area = chart.chartArea;
-    if (!yScale || !area) return;
-
-    const ctx = chart.ctx;
-    const drawLine = (val: number, color: string, label: string) => {
-      const y = yScale.getPixelForValue(val);
-      if (y < area.top || y > area.bottom) return;
-      ctx.save();
-      ctx.beginPath();
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.25;
-      ctx.moveTo(area.left, y);
-      ctx.lineTo(area.right, y);
-      ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.font = '600 10px sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(label, area.right - 4, y - 4);
-      ctx.restore();
-    };
-
-    drawLine(10, 'rgba(16, 185, 129, 0.65)', '10 séries');
-    drawLine(20, 'rgba(192, 132, 252, 0.75)', '20 séries');
-  },
-};
+const MESES_ABREV_PT = [
+  'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
+  'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez',
+] as const;
 
 Chart.register(
   LineController,
   LineElement,
   PointElement,
-  BarController,
-  BarElement,
   LinearScale,
   CategoryScale,
   Tooltip,
@@ -103,14 +78,15 @@ Chart.register(
 })
 export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
   @ViewChild('graficoExercicioCanvas') graficoExercicioCanvas?: ElementRef<HTMLCanvasElement>;
-  @ViewChild('graficoTonagemCanvas') graficoTonagemCanvas?: ElementRef<HTMLCanvasElement>;
-  @ViewChild('graficoVolumeSemanalCanvas') graficoVolumeSemanalCanvas?: ElementRef<HTMLCanvasElement>;
 
   exerciciosPraticados: ExercicioPraticadoResumo[] = [];
   exercicioSelecionadoId: number | null = null;
   progressao: ExercicioProgressaoResponse | null = null;
-  historico: MetricasHistoricoResponse | null = null;
-  volumeSemanal: VolumeGrupoMuscularDto[] = [];
+
+  readonly historico = signal<MetricasHistoricoResponse | null>(null);
+  readonly carregandoHistorico = signal(false);
+  readonly diaHeatmapSelecionadoIso = signal<string | null>(null);
+  readonly niveisLegendaHeatmap: readonly (0 | 1 | 2 | 3 | 4)[] = [0, 1, 2, 3, 4];
 
   // Seletor categorizado de exercícios (Modal Bottom-Sheet)
   isSeletorExercicioAberto = false;
@@ -123,15 +99,13 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
   carregandoExercicios = false;
   carregandoProgressao = false;
-  carregandoHistorico = false;
-  carregandoVolumeSemanal = false;
-  exportandoTreinos = false;
-  exportandoPrs = false;
   mostrarAjudaEpley = false;
   erro = '';
 
-  get semanasHeatmap(): SemanaHeatmapAnalytics[] {
-    if (!this.historico) return [];
+  readonly semanasHeatmap = computed<SemanaHeatmapAnalytics[]>(() => {
+    const hist = this.historico();
+    if (!hist) return [];
+
     const hojeIso = obterDataLocalYMD();
     const [ano, mes, dia] = hojeIso.split('-').map(Number);
     const hoje = new Date(ano, mes - 1, dia);
@@ -139,10 +113,10 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     fimSemana.setDate(hoje.getDate() + (6 - hoje.getDay()));
 
     const mapaPorDia = new Map<string, { qtd: number; volume: number; cardio: number }>();
-    for (const d of this.historico.datasTreinadas ?? []) {
+    for (const d of hist.datasTreinadas ?? []) {
       mapaPorDia.set(d.slice(0, 10), { qtd: 1, volume: 0, cardio: 0 });
     }
-    for (const t of this.historico.treinosPorDia ?? []) {
+    for (const t of hist.treinosPorDia ?? []) {
       mapaPorDia.set(t.data.slice(0, 10), {
         qtd: t.quantidadeTreinos,
         volume: t.volumeTotalKg,
@@ -155,50 +129,96 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     inicio.setDate(fimSemana.getDate() - totalSemanas * 7 + 1);
 
     const semanas: SemanaHeatmapAnalytics[] = [];
+    let ultimoMesExibido = -1;
+
     for (let w = 0; w < totalSemanas; w++) {
       const dias: CelulaHeatmapAnalytics[] = [];
+      let mesColuna = -1;
+
       for (let d = 0; d < 7; d++) {
         const dt = new Date(inicio);
         dt.setDate(inicio.getDate() + w * 7 + d);
         const iso = obterDataLocalYMD(dt);
+        if (d === 0 || dt.getDate() === 1) {
+          mesColuna = dt.getMonth();
+        }
         const reg = mapaPorDia.get(iso);
+        const qtd = reg?.qtd ?? 0;
+        const volume = reg?.volume ?? 0;
+        const cardio = reg?.cardio ?? 0;
+
         let nivel: 0 | 1 | 2 | 3 | 4 = 0;
-        if (reg && reg.qtd > 0) {
-          if (reg.qtd >= 3 || reg.volume >= 12000) nivel = 4;
-          else if (reg.qtd === 2 || reg.volume >= 6000) nivel = 3;
-          else if (reg.volume >= 2000 || reg.cardio >= 30) nivel = 2;
+        if (qtd > 0) {
+          if (qtd >= 3 || volume >= 12000) nivel = 4;
+          else if (qtd === 2 || volume >= 6000) nivel = 3;
+          else if (volume >= 2000 || cardio >= 30) nivel = 2;
           else nivel = 1;
         }
-        dias.push({ dataIso: iso, nivel, futuro: iso > hojeIso });
+
+        dias.push({
+          dataIso: iso,
+          nivel,
+          futuro: iso > hojeIso,
+          hoje: iso === hojeIso,
+          quantidadeTreinos: qtd,
+          volumeTotalKg: volume,
+          minutosCardio: cardio,
+        });
       }
-      semanas.push({ dias });
+
+      let mesLabel = '';
+      if (mesColuna !== ultimoMesExibido) {
+        // Evita sobreposição visual se o mês mudar logo na 2ª coluna
+        if (w === 1 && semanas[0]?.mesLabel) {
+          semanas[0].mesLabel = '';
+        }
+        mesLabel = MESES_ABREV_PT[mesColuna] ?? '';
+        ultimoMesExibido = mesColuna;
+      }
+
+      semanas.push({ mesLabel, dias });
     }
+
     return semanas;
-  }
+  });
 
-  classeCelulaHeatmap(celula: CelulaHeatmapAnalytics): string {
-    if (celula.nivel === 0) {
-      return celula.futuro
-        ? 'bg-surface-elevated/40 border-line-subtle/50'
-        : 'bg-surface-elevated border-line-subtle';
-    }
-    if (celula.nivel === 1) return 'bg-accent-purple/30 border-accent-purple/40';
-    if (celula.nivel === 2) return 'bg-accent-purple/55 border-accent-purple/65';
-    if (celula.nivel === 3) return 'bg-accent-purple/80 border-accent-purple';
-    return 'bg-accent-purple-solid border-accent-purple-soft';
-  }
+  readonly celulaHeatmapSelecionada = computed<CelulaHeatmapAnalytics | null>(() => {
+    const semanas = this.semanasHeatmap();
+    if (semanas.length === 0) return null;
 
-  formatarVolumeResumo(volumeKg: number | null | undefined): string {
-    const v = volumeKg ?? 0;
-    if (v >= 1000) {
-      return `${formatarNumeroPtBr(v / 1000, 1, 1)} t`;
+    const todas = semanas.flatMap((s) => s.dias);
+    const isoSelecionado = this.diaHeatmapSelecionadoIso();
+    if (isoSelecionado) {
+      const encontrada = todas.find((c) => c.dataIso === isoSelecionado);
+      if (encontrada) return encontrada;
     }
-    return formatarTonagemKg(v);
-  }
+
+    // Por padrão, exibe o último dia treinado; se não houver, exibe hoje
+    for (let i = todas.length - 1; i >= 0; i--) {
+      if (todas[i].quantidadeTreinos > 0) return todas[i];
+    }
+    return todas.find((c) => c.hoje) ?? todas[todas.length - 1] ?? null;
+  });
+
+  readonly resumoDiaHeatmap = computed<string>(() => {
+    const cel = this.celulaHeatmapSelecionada();
+    if (!cel) return '';
+
+    const dataBr = this.formatarDataBr(cel.dataIso);
+    if (cel.quantidadeTreinos <= 0) {
+      return `${dataBr} · Sem treino registrado`;
+    }
+
+    const partes = [dataBr, pluralizar(cel.quantidadeTreinos, 'treino', 'treinos')];
+    if (cel.volumeTotalKg > 0) {
+      partes.push(formatarTonagemKg(cel.volumeTotalKg));
+    } else if (cel.minutosCardio > 0) {
+      partes.push(`${formatarNumeroPtBr(cel.minutosCardio, 0, 0)} min cardio`);
+    }
+    return partes.join(' · ');
+  });
 
   private chartExercicio: Chart | null = null;
-  private chartTonagem: Chart | null = null;
-  private chartVolumeSemanal: Chart | null = null;
   private temaSub: Subscription | null = null;
   private isBrowser: boolean;
 
@@ -213,18 +233,11 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (this.isBrowser) {
+      this.carregarHistoricoConsistencia();
       this.carregarExerciciosPraticados();
-      this.carregarHistoricoTonagem();
-      this.carregarVolumeSemanal();
       this.temaSub = this.themeService.temaEfetivo$.subscribe(() => {
         if (this.progressao && this.progressao.pontos.length > 0) {
           this.renderizarGraficoExercicio();
-        }
-        if (this.diasComTonagem.length > 0) {
-          this.renderizarGraficoTonagem();
-        }
-        if (this.volumeSemanal.length > 0) {
-          this.renderizarGraficoVolumeSemanal();
         }
       });
     }
@@ -233,12 +246,56 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.temaSub?.unsubscribe();
     this.destruirChartExercicio();
-    this.destruirChartTonagem();
-    this.destruirChartVolumeSemanal();
   }
 
-  get diasComTonagem() {
-    return (this.historico?.treinosPorDia ?? []).filter((d) => d.volumeTotalKg > 0);
+  selecionarDiaHeatmap(celula: CelulaHeatmapAnalytics): void {
+    this.diaHeatmapSelecionadoIso.set(celula.dataIso);
+  }
+
+  classeNivelHeatmap(nivel: 0 | 1 | 2 | 3 | 4): string {
+    switch (nivel) {
+      case 1:
+        return 'bg-[#DDD6FE] dark:bg-[#3B1D60]';
+      case 2:
+        return 'bg-[#C4B5FD] dark:bg-[#5B21B6]';
+      case 3:
+        return 'bg-[#9333EA] dark:bg-[#7E22CE]';
+      case 4:
+        return 'bg-[#6D28D9] dark:bg-[#A855F7]';
+      case 0:
+      default:
+        return 'bg-[#ECEEF4] dark:bg-[#24242C]';
+    }
+  }
+
+  classeCelulaHeatmap(celula: CelulaHeatmapAnalytics): string {
+    const base = this.classeNivelHeatmap(celula.nivel);
+    const futuro = celula.futuro && celula.nivel === 0 ? ' opacity-40' : '';
+    const selecionada = this.celulaHeatmapSelecionada()?.dataIso === celula.dataIso;
+
+    if (selecionada) {
+      return `${base}${futuro} ring-2 ring-ink-primary dark:ring-white ring-offset-1 ring-offset-surface-card`;
+    }
+    if (celula.hoje) {
+      return `${base}${futuro} ring-1 ring-ink-secondary/75`;
+    }
+    return `${base}${futuro}`;
+  }
+
+  ariaLabelDiaHeatmap(celula: CelulaHeatmapAnalytics): string {
+    const dataBr = this.formatarDataBr(celula.dataIso);
+    if (celula.quantidadeTreinos <= 0) {
+      return `${dataBr}, sem treino registrado`;
+    }
+    return `${dataBr}, ${pluralizar(celula.quantidadeTreinos, 'treino', 'treinos')}`;
+  }
+
+  formatarVolumeResumo(volumeKg: number | null | undefined): string {
+    const v = volumeKg ?? 0;
+    if (v >= 1000) {
+      return `${formatarNumeroPtBr(v / 1000, 1, 1)} t`;
+    }
+    return formatarTonagemKg(v);
   }
 
   get isCardioSelecionado(): boolean {
@@ -247,14 +304,6 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
   get isProgressaoInversa(): boolean {
     return Boolean(this.progressao?.progressaoInversa);
-  }
-
-  get temDadosDistanciaCardio(): boolean {
-    return (this.progressao?.pontos ?? []).some((p) => p.distanciaKm != null);
-  }
-
-  get temDadosNivelCardio(): boolean {
-    return (this.progressao?.pontos ?? []).some((p) => p.nivel != null);
   }
 
   get exercicioSelecionadoResumo(): ExercicioPraticadoResumo | null {
@@ -340,27 +389,12 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
 
   formatarBadgeMetrica(ex: ExercicioPraticadoResumo): string {
     if (ex.tipo === 'Cardio') {
-      if (ex.melhorDistanciaKm != null) return `${ex.melhorDistanciaKm} km`;
+      if (ex.melhorDistanciaKm != null) return `${formatarNumeroPtBr(ex.melhorDistanciaKm, 0, 2)} km`;
       if (ex.melhorNivel != null) return `Nível ${ex.melhorNivel}`;
       if (ex.melhorDuracaoMinutos != null) return `${ex.melhorDuracaoMinutos} min`;
       return 'Cardio';
     }
-    return `${ex.prKg} kg`;
-  }
-
-  formatarResumoOpcaoSelect(ex: ExercicioPraticadoResumo): string {
-    if (ex.tipo === 'Cardio') {
-      if (ex.melhorDistanciaKm != null) return `${ex.nome} (Cardio) — Melhor: ${ex.melhorDistanciaKm} km`;
-      if (ex.melhorNivel != null) return `${ex.nome} (Cardio) — Melhor: Nível ${ex.melhorNivel}`;
-      if (ex.melhorDuracaoMinutos != null) return `${ex.nome} (Cardio) — Melhor: ${ex.melhorDuracaoMinutos} min`;
-      return `${ex.nome} (Cardio)`;
-    }
-
-    if (ex.progressaoInversa) {
-      return `${ex.nome} (${ex.grupoMuscular}) — PR: ${ex.prKg} kg (Menor carga)`;
-    }
-
-    return `${ex.nome} (${ex.grupoMuscular}) — PR: ${ex.prKg} kg`;
+    return `${formatarNumeroPtBr(ex.prKg, 0, 2)} kg`;
   }
 
   selecionarMetricaMusculacao(metrica: 'peso' | 'tonagem'): void {
@@ -390,6 +424,23 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     return `${partes[2]}/${partes[1]}`;
   }
 
+  carregarHistoricoConsistencia(): void {
+    this.carregandoHistorico.set(true);
+
+    this.metricaService.obterHistorico(112).subscribe({
+      next: (dados) => {
+        this.historico.set(dados);
+        this.carregandoHistorico.set(false);
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Erro ao carregar histórico de consistência:', err);
+        this.carregandoHistorico.set(false);
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
   carregarExerciciosPraticados(): void {
     this.carregandoExercicios = true;
     this.erro = '';
@@ -412,11 +463,6 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
       },
     });
-  }
-
-  aoTrocarExercicio(): void {
-    if (!this.exercicioSelecionadoId) return;
-    this.carregarProgressao(Number(this.exercicioSelecionadoId));
   }
 
   carregarProgressao(exercicioId: number): void {
@@ -448,87 +494,6 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     });
   }
 
-  carregarHistoricoTonagem(): void {
-    this.carregandoHistorico = true;
-
-    this.metricaService.obterHistorico(90).subscribe({
-      next: (dados) => {
-        this.historico = dados;
-        this.carregandoHistorico = false;
-        this.cdr.detectChanges();
-        this.renderizarGraficoTonagem();
-      },
-      error: (err) => {
-        console.error('Erro ao carregar histórico de tonagem:', err);
-        this.carregandoHistorico = false;
-        this.cdr.detectChanges();
-      },
-    });
-  }
-
-  carregarVolumeSemanal(): void {
-    this.carregandoVolumeSemanal = true;
-    this.metricaService.obterVolumeSemanal(7).subscribe({
-      next: (lista) => {
-        this.volumeSemanal = lista;
-        this.carregandoVolumeSemanal = false;
-        this.cdr.detectChanges();
-        this.renderizarGraficoVolumeSemanal();
-      },
-      error: (err) => {
-        console.error('Erro ao carregar volume semanal:', err);
-        this.carregandoVolumeSemanal = false;
-        this.cdr.detectChanges();
-      },
-    });
-  }
-
-  exportarTreinosCsv(): void {
-    if (!this.isBrowser || this.exportandoTreinos) return;
-
-    this.exportandoTreinos = true;
-    this.erro = '';
-    this.cdr.detectChanges();
-
-    this.metricaService.exportarTreinosCsv().subscribe({
-      next: (blob) => {
-        const hoje = obterDataLocalYMD();
-        this.metricaService.baixarArquivo(blob, `fitpa-treinos-${hoje}.csv`);
-        this.exportandoTreinos = false;
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Erro ao exportar histórico de treinos:', err);
-        this.erro = 'Não foi possível exportar o histórico de treinos.';
-        this.exportandoTreinos = false;
-        this.cdr.detectChanges();
-      },
-    });
-  }
-
-  exportarPrsCsv(): void {
-    if (!this.isBrowser || this.exportandoPrs) return;
-
-    this.exportandoPrs = true;
-    this.erro = '';
-    this.cdr.detectChanges();
-
-    this.metricaService.exportarPrsCsv().subscribe({
-      next: (blob) => {
-        const hoje = obterDataLocalYMD();
-        this.metricaService.baixarArquivo(blob, `fitpa-prs-progressao-${hoje}.csv`);
-        this.exportandoPrs = false;
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Erro ao exportar PRs e progressão:', err);
-        this.erro = 'Não foi possível exportar o relatório de PRs e progressão.';
-        this.exportandoPrs = false;
-        this.cdr.detectChanges();
-      },
-    });
-  }
-
   private renderizarGraficoExercicio(): void {
     if (!this.isBrowser) return;
     this.destruirChartExercicio();
@@ -542,13 +507,13 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     if (!ctx) return;
 
     const isDark = this.themeService.isEscuroAtivo;
-    const tooltipBg = isDark ? '#141414' : '#ffffff';
-    const tooltipTitle = isDark ? '#9ca3af' : '#64748b';
-    const tooltipBody = isDark ? '#ffffff' : '#0f172a';
-    const gridX = isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.06)';
-    const gridY = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.08)';
-    const tickColor = isDark ? '#9ca3af' : '#475569';
-    const pointBorder = isDark ? '#0A0A0A' : '#ffffff';
+    const tooltipBg = isDark ? '#18181d' : '#ffffff';
+    const tooltipTitle = isDark ? '#a1a1aa' : '#4a5060';
+    const tooltipBody = isDark ? '#f4f4f5' : '#111318';
+    const gridX = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.06)';
+    const gridY = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
+    const tickColor = isDark ? '#a1a1aa' : '#4a5060';
+    const pointBorder = isDark ? '#0e0e11' : '#ffffff';
 
     const labels = pontos.map((p) => this.formatarDataCurta(p.data));
 
@@ -563,15 +528,17 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
         ? Math.max(0.5, Number(((maxVal - minVal) * 0.25).toFixed(1)))
         : Math.max(1, Math.round((maxVal - minVal) * 0.25));
 
-      const lineColor = usarDistancia ? '#06b6d4' : '#ff6b00';
+      const lineColor = usarDistancia
+        ? (isDark ? '#22d3ee' : '#0e7490')
+        : (isDark ? '#fb923c' : '#c2410c');
       const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
       gradiente.addColorStop(
         0,
         usarDistancia
-          ? (isDark ? 'rgba(6, 182, 212, 0.35)' : 'rgba(6, 182, 212, 0.22)')
-          : (isDark ? 'rgba(255, 107, 0, 0.35)' : 'rgba(255, 107, 0, 0.22)')
+          ? (isDark ? 'rgba(34, 211, 238, 0.28)' : 'rgba(14, 116, 144, 0.18)')
+          : (isDark ? 'rgba(251, 146, 60, 0.28)' : 'rgba(194, 65, 12, 0.18)')
       );
-      gradiente.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
+      gradiente.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
 
       this.chartExercicio = new Chart(ctx, {
         type: 'line',
@@ -585,7 +552,7 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
               backgroundColor: gradiente,
               borderWidth: 2.5,
               fill: true,
-              tension: 0.3,
+              tension: 0.25,
               pointBackgroundColor: lineColor,
               pointBorderColor: pointBorder,
               pointBorderWidth: 2,
@@ -616,7 +583,9 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
                 label: (item) => {
                   const p = pontos[item.dataIndex];
                   const linhas: string[] = [];
-                  if (p.distanciaKm != null) linhas.push(`Distância: ${p.distanciaKm} km`);
+                  if (p.distanciaKm != null) {
+                    linhas.push(`Distância: ${formatarNumeroPtBr(p.distanciaKm, 0, 2)} km`);
+                  }
                   if (p.nivel != null) linhas.push(`Nível / Vel: ${p.nivel}`);
                   if (p.duracaoMinutos != null) linhas.push(`Tempo: ${p.duracaoMinutos} min`);
                   return linhas.length > 0 ? linhas : ['Sessão registrada'];
@@ -636,7 +605,8 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
               ticks: {
                 color: tickColor,
                 font: { size: 11 },
-                callback: (v) => (usarDistancia ? `${v} km` : `Nível ${v}`),
+                callback: (v) =>
+                  usarDistancia ? `${formatarNumeroPtBr(Number(v), 0, 1)} km` : `Nível ${v}`,
               },
             },
           },
@@ -651,17 +621,19 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     const maxVal = Math.max(...valores);
     const margem = Math.max(2, Math.round((maxVal - minVal) * 0.25));
 
-    const lineColor = usarTonagem ? (isDark ? '#00e676' : '#059669') : '#9d00ff';
-    const pointColor = usarTonagem ? lineColor : '#ff6b00';
+    const lineColor = usarTonagem
+      ? (isDark ? '#10b981' : '#059669')
+      : (isDark ? '#c084fc' : '#6d28d9');
+    const pointColor = usarTonagem ? lineColor : (isDark ? '#fb923c' : '#c2410c');
 
     const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
     gradiente.addColorStop(
       0,
       usarTonagem
-        ? (isDark ? 'rgba(0, 230, 118, 0.32)' : 'rgba(5, 150, 105, 0.22)')
-        : (isDark ? 'rgba(157, 0, 255, 0.35)' : 'rgba(157, 0, 255, 0.22)')
+        ? (isDark ? 'rgba(16, 185, 129, 0.28)' : 'rgba(5, 150, 105, 0.18)')
+        : (isDark ? 'rgba(192, 132, 252, 0.28)' : 'rgba(109, 40, 217, 0.18)')
     );
-    gradiente.addColorStop(1, usarTonagem ? 'rgba(0, 230, 118, 0.0)' : 'rgba(157, 0, 255, 0.0)');
+    gradiente.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
 
     const labelPr = progressao.progressaoInversa ? 'Menor Carga / PR (kg)' : 'Carga Máxima / PR (kg)';
 
@@ -677,7 +649,7 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
             backgroundColor: gradiente,
             borderWidth: 2.5,
             fill: true,
-            tension: 0.3,
+            tension: 0.25,
             pointBackgroundColor: pointColor,
             pointBorderColor: pointBorder,
             pointBorderWidth: 2,
@@ -743,213 +715,10 @@ export class AnalyticsTreinosComponent implements OnInit, OnDestroy {
     });
   }
 
-  private renderizarGraficoTonagem(): void {
-    if (!this.isBrowser) return;
-    this.destruirChartTonagem();
-
-    const dias = this.diasComTonagem;
-    if (dias.length === 0 || !this.graficoTonagemCanvas?.nativeElement) return;
-
-    const canvas = this.graficoTonagemCanvas.nativeElement;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const labels = dias.map((d) => this.formatarDataCurta(d.data));
-    const volumes = dias.map((d) => Math.round(d.volumeTotalKg));
-    const maxVolume = Math.max(...volumes, 0);
-    const usarToneladas = maxVolume >= 1000;
-
-    const isDark = this.themeService.isEscuroAtivo;
-    const tooltipBg = isDark ? '#18181d' : '#ffffff';
-    const tooltipTitle = isDark ? '#a1a1aa' : '#4b5563';
-    const tooltipBody = isDark ? '#f4f4f5' : '#111827';
-    const gridX = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.06)';
-    const gridY = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
-    const tickColor = isDark ? '#a1a1aa' : '#4b5563';
-    const pointBorder = isDark ? '#0e0e11' : '#ffffff';
-    const greenStroke = isDark ? '#00e676' : '#059669';
-
-    const gradiente = ctx.createLinearGradient(0, 0, 0, 220);
-    gradiente.addColorStop(0, isDark ? 'rgba(0, 230, 118, 0.25)' : 'rgba(5, 150, 105, 0.18)');
-    gradiente.addColorStop(1, 'rgba(0, 230, 118, 0.0)');
-
-    this.chartTonagem = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels,
-        datasets: [
-          {
-            label: 'Tonagem Total (kg)',
-            data: volumes,
-            borderColor: greenStroke,
-            backgroundColor: gradiente,
-            borderWidth: 2.5,
-            fill: true,
-            tension: 0.15,
-            pointBackgroundColor: greenStroke,
-            pointBorderColor: pointBorder,
-            pointBorderWidth: 2,
-            pointRadius: dias.length > 20 ? 3 : 4.5,
-            pointHoverRadius: 7,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: tooltipBg,
-            titleColor: tooltipTitle,
-            bodyColor: tooltipBody,
-            borderColor: greenStroke,
-            borderWidth: 1,
-            padding: 10,
-            displayColors: false,
-            callbacks: {
-              title: (items) => {
-                const idx = items[0]?.dataIndex ?? 0;
-                return this.formatarDataBr(dias[idx]?.data);
-              },
-              label: (item) => {
-                const d = dias[item.dataIndex];
-                return [
-                  `Tonagem: ${formatarTonagemKg(d.volumeTotalKg)}`,
-                  `${pluralizar(d.totalSeries, 'série', 'séries')} no dia`,
-                ];
-              },
-            },
-          },
-        },
-        scales: {
-          x: {
-            grid: { color: gridX },
-            ticks: { color: tickColor, font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 },
-          },
-          y: {
-            beginAtZero: true,
-            grid: { color: gridY },
-            ticks: {
-              color: tickColor,
-              font: { size: 11 },
-              callback: (v) => {
-                const n = Number(v);
-                return usarToneladas
-                  ? `${formatarNumeroPtBr(n / 1000, 1, 1)} t`
-                  : `${formatarNumeroPtBr(n, 0, 0)} kg`;
-              },
-            },
-          },
-        },
-      },
-    });
-  }
-
   private destruirChartExercicio(): void {
     if (this.chartExercicio) {
       this.chartExercicio.destroy();
       this.chartExercicio = null;
-    }
-  }
-
-  private renderizarGraficoVolumeSemanal(): void {
-    if (!this.isBrowser) return;
-    this.destruirChartVolumeSemanal();
-
-    if (this.volumeSemanal.length === 0 || !this.graficoVolumeSemanalCanvas?.nativeElement) return;
-
-    const canvas = this.graficoVolumeSemanalCanvas.nativeElement;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const isDark = this.themeService.isEscuroAtivo;
-    const tooltipBg = isDark ? '#18181d' : '#ffffff';
-    const tooltipTitle = isDark ? '#a1a1aa' : '#4b5563';
-    const tooltipBody = isDark ? '#f4f4f5' : '#111827';
-    const gridY = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
-    const tickColor = isDark ? '#a1a1aa' : '#4b5563';
-
-    const labels = this.volumeSemanal.map((v) => v.grupoMuscular);
-    const series = this.volumeSemanal.map((v) => v.seriesValidas);
-    const cores = this.volumeSemanal.map((v) => {
-      if (v.status === 'Ideal') return isDark ? '#00e676' : '#059669';
-      if (v.status === 'Alto') return isDark ? '#c084fc' : '#7e22ce';
-      return '#f59e0b';
-    });
-
-    this.chartVolumeSemanal = new Chart(ctx, {
-      type: 'bar',
-      plugins: [faixaIdealVolumePlugin],
-      data: {
-        labels,
-        datasets: [
-          {
-            label: 'Séries válidas (7d)',
-            data: series,
-            backgroundColor: cores,
-            borderRadius: 8,
-            maxBarThickness: 38,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: tooltipBg,
-            titleColor: tooltipTitle,
-            bodyColor: tooltipBody,
-            borderColor: '#9d00ff',
-            borderWidth: 1,
-            padding: 10,
-            displayColors: false,
-            callbacks: {
-              label: (item) => {
-                const v = this.volumeSemanal[item.dataIndex];
-                return [
-                  `${v.seriesValidas} séries válidas (Faixa: ${v.metaMinimaSeries}–${v.metaMaximaSeries})`,
-                  `Status: ${v.status}`,
-                  `Volume: ${Math.round(v.volumeTotalKg).toLocaleString('pt-BR')} kg`,
-                ];
-              },
-            },
-          },
-        },
-        scales: {
-          x: {
-            grid: { display: false },
-            ticks: { color: tickColor, font: { size: 11 } },
-          },
-          y: {
-            beginAtZero: true,
-            suggestedMax: 22,
-            grid: { color: gridY },
-            ticks: {
-              color: tickColor,
-              font: { size: 11 },
-              stepSize: 5,
-            },
-          },
-        },
-      },
-    });
-  }
-
-  private destruirChartTonagem(): void {
-    if (this.chartTonagem) {
-      this.chartTonagem.destroy();
-      this.chartTonagem = null;
-    }
-  }
-
-  private destruirChartVolumeSemanal(): void {
-    if (this.chartVolumeSemanal) {
-      this.chartVolumeSemanal.destroy();
-      this.chartVolumeSemanal = null;
     }
   }
 }
