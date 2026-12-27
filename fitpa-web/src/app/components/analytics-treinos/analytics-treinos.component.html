@@ -28,23 +28,33 @@
           <h2 class="text-lg font-bold text-ink-primary">Resumo &amp; Consistência</h2>
           <p class="text-xs text-ink-secondary mt-0.5">Frequência, tonagem acumulada e últimos 4 meses</p>
         </div>
-        @if ((hist.semanasConsecutivasMeta ?? 0) > 0) {
-          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-accent-purple/15 text-accent-purple border border-accent-purple/30 shrink-0">
-            🛡 {{ hist.semanasConsecutivasMeta | pluralizar:'semana':'semanas' }}
-          </span>
-        }
+        <div class="flex items-center gap-1.5 shrink-0">
+          @if (gamificacaoResumo(); as gam) {
+            <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30">
+              🛡 {{ gam.protetoresSequencia }}/{{ gam.maxProtetores }}
+            </span>
+          } @else if ((hist.semanasConsecutivasMeta ?? 0) > 0) {
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+              🔥 {{ hist.semanasConsecutivasMeta | pluralizar:'sem':'sems' }}
+            </span>
+          }
+        </div>
       </div>
 
       <!-- Grid 2×2 Promovido: Frequência + Tonagem -->
       <div class="grid grid-cols-2 gap-3">
-        <!-- 1. Sequência -->
+        <!-- 1. Sequência Semanal (ISO) -->
         <div class="bg-surface-elevated rounded-xl p-3.5 space-y-1">
           <span class="block text-[11px] uppercase tracking-wider text-ink-secondary font-semibold">Sequência</span>
           <span class="block text-xl font-extrabold text-ink-primary leading-tight">
-            {{ hist.sequenciaAtualDias | pluralizar:'dia':'dias' }}
+            {{ (gamificacaoResumo()?.sequenciaSemanasAtual ?? hist.semanasConsecutivasMeta ?? 0) }}
+            {{ (gamificacaoResumo()?.sequenciaSemanasAtual ?? hist.semanasConsecutivasMeta ?? 0) === 1 ? 'sem seguida' : 'sem seguidas' }}
           </span>
           <span class="block text-xs text-ink-secondary">
-            Recorde: <strong class="text-ink-primary">{{ hist.maiorSequenciaDias | pluralizar:'dia':'dias' }}</strong>
+            Recorde:
+            <strong class="text-ink-primary">
+              {{ (gamificacaoResumo()?.recordeSemanas ?? hist.maiorSequenciaSemanasMeta ?? 0) | pluralizar:'sem':'sems' }}
+            </strong>
           </span>
         </div>
 
@@ -150,6 +160,11 @@
       </div>
     </div>
   }
+
+  <!-- ================================================= -->
+  <!-- CARD SEQUÊNCIA & CRÉDITOS (GAMIFICAÇÃO)           -->
+  <!-- ================================================= -->
+  <app-gamificacao-card modo="card" (atualizado)="gamificacaoResumo.set($event)" />
 
   <!-- ================================================= -->
   <!-- BLOCO B: MAPA DE RECUPERAÇÃO MUSCULAR (+ META)    -->

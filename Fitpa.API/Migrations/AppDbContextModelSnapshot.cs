@@ -283,6 +283,75 @@ namespace Fitpa.API.Migrations
                     b.ToTable("RotinasExercicios");
                 });
 
+            modelBuilder.Entity("Fitpa.API.Models.SemanaProtegida", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AnoSemanaIso")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("CriadoEmUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "AnoSemanaIso")
+                        .IsUnique();
+
+                    b.ToTable("SemanasProtegidas");
+                });
+
+            modelBuilder.Entity("Fitpa.API.Models.TransacaoCredito", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CriadoEmUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<int>("Quantidade")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReferenciaUnica")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "CriadoEmUtc");
+
+                    b.HasIndex("UsuarioId", "Tipo", "ReferenciaUnica")
+                        .IsUnique();
+
+                    b.ToTable("TransacoesCreditos");
+                });
+
             modelBuilder.Entity("Fitpa.API.Models.Treino", b =>
                 {
                     b.Property<int>("Id")
@@ -436,11 +505,17 @@ namespace Fitpa.API.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("ProtetoresSequencia")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("ResetSenhaExpiracao")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ResetSenhaToken")
                         .HasColumnType("text");
+
+                    b.Property<int>("SaldoCreditos")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Sexo")
                         .HasMaxLength(30)
@@ -548,6 +623,28 @@ namespace Fitpa.API.Migrations
                     b.Navigation("Exercicio");
 
                     b.Navigation("Rotina");
+                });
+
+            modelBuilder.Entity("Fitpa.API.Models.SemanaProtegida", b =>
+                {
+                    b.HasOne("Fitpa.API.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Fitpa.API.Models.TransacaoCredito", b =>
+                {
+                    b.HasOne("Fitpa.API.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Fitpa.API.Models.Treino", b =>

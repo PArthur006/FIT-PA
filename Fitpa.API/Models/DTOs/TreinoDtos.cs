@@ -125,5 +125,6 @@ namespace Fitpa.API.Models.DTOs
         public string Mensagem { get; set; } = string.Empty;
         public int TreinoId { get; set; }
         public List<NovoPrDetectadoDto> NovosPrs { get; set; } = new();
+        public CreditosGanhosTreinoDto? CreditosGanhos { get; set; }
     }
 }

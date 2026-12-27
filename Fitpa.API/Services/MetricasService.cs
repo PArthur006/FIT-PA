@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Fitpa.API.Data;
+using Fitpa.API.Helpers;
 using Fitpa.API.Models.DTOs;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,18 +23,20 @@ namespace Fitpa.API.Services
     public class MetricasService : IMetricasService
     {
         private readonly AppDbContext _context;
+        private readonly IGamificacaoService? _gamificacaoService;
 
-        public MetricasService(AppDbContext context)
+        public MetricasService(AppDbContext context, IGamificacaoService? gamificacaoService = null)
         {
             _context = context;
+            _gamificacaoService = gamificacaoService;
         }
 
         public async Task<MetricasHistoricoResponseDto> ObterHistoricoAsync(int usuarioId, int dias, CancellationToken ct = default)
         {
             var janelaDias = Math.Clamp(dias, 7, 365);
 
-            var hojeUtc = DateOnly.FromDateTime(DateTime.UtcNow);
-            var inicioSemana = hojeUtc.AddDays(-6);
+            var hojeUtc = SemanaIsoHelper.ObterHojeBrasil();
+            var inicioSemana = SemanaIsoHelper.ObterInicioSemanaIso(hojeUtc);
             var inicioMes = new DateOnly(hojeUtc.Year, hojeUtc.Month, 1);
             var inicioJanela = hojeUtc.AddDays(-(janelaDias + 1));
 
@@ -129,28 +132,21 @@ namespace Fitpa.API.Services
 
             var (sequenciaAtual, maiorSequencia) = CalcularSequencias(diasUnicosAteHoje, hojeUtc);
 
-            var metaSemanalRaw = await _context.Usuarios
-                .AsNoTracking()
-                .Where(u => u.Id == usuarioId)
-                .Select(u => (int?)u.MetaSemanalTreinos)
-                .FirstOrDefaultAsync(ct);
-
-            var metaSemanal = Math.Clamp(metaSemanalRaw.GetValueOrDefault(4) <= 0 ? 4 : metaSemanalRaw.GetValueOrDefault(4), 1, 7);
-            var (treinosSemanaCalendario, semanasConsecutivasMeta, maiorSequenciaSemanasMeta) =
-                CalcularSequenciaSemanal(diasUnicosAteHoje, hojeUtc, metaSemanal);
+            var gamificacao = _gamificacaoService ?? new GamificacaoService(_context);
+            var seqSemanal = await gamificacao.AvaliarEProtegerSequenciaAsync(usuarioId, hojeUtc, ct);
 
             return new MetricasHistoricoResponseDto
             {
                 TotalTreinos = treinosComData.Count,
-                TreinosNaSemana = treinosComData.Count(t => t.Dia >= inicioSemana && t.Dia <= hojeUtc),
+                TreinosNaSemana = seqSemanal.TreinosSemanaAtual,
                 TreinosNoMes = treinosComData.Count(t => t.Dia >= inicioMes && t.Dia <= hojeUtc),
                 SequenciaAtualDias = sequenciaAtual,
                 MaiorSequenciaDias = maiorSequencia,
-                MetaSemanalTreinos = metaSemanal,
-                TreinosSemanaCalendario = treinosSemanaCalendario,
-                MetaSemanalAtingida = treinosSemanaCalendario >= metaSemanal,
-                SemanasConsecutivasMeta = semanasConsecutivasMeta,
-                MaiorSequenciaSemanasMeta = maiorSequenciaSemanasMeta,
+                MetaSemanalTreinos = seqSemanal.MetaSemanal,
+                TreinosSemanaCalendario = seqSemanal.TreinosSemanaAtual,
+                MetaSemanalAtingida = seqSemanal.SemanaAtualConcluida,
+                SemanasConsecutivasMeta = seqSemanal.SequenciaSemanasAtual,
+                MaiorSequenciaSemanasMeta = seqSemanal.RecordeSemanas,
                 VolumeTotalHistoricoKg = Math.Round(treinosComData.Sum(t => t.VolumeTotalKg), 2),
                 VolumeSemanaKg = Math.Round(treinosComData.Where(t => t.Dia >= inicioSemana && t.Dia <= hojeUtc).Sum(t => t.VolumeTotalKg), 2),
                 VolumeMesKg = Math.Round(treinosComData.Where(t => t.Dia >= inicioMes && t.Dia <= hojeUtc).Sum(t => t.VolumeTotalKg), 2),

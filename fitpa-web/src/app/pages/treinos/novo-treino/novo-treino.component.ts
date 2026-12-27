@@ -25,6 +25,7 @@ import { obterDataLocalYMD } from '../../../core/date-utils';
 import { formatarCronometroTreino } from '../../../core/format-utils';
 import { RotinaService, RotinaResponseDto } from '../../../services/rotina.service';
 import { MetricaService, MetricasHistoricoResponse } from '../../../services/metrica.service';
+import { GamificacaoResumo, GamificacaoService } from '../../../services/gamificacao.service';
 import { TreinoDraftService } from '../../../services/treino-draft.service';
 import { OfflineSyncService } from '../../../services/offline-sync.service';
 import { WorkoutShareCardService } from '../../../services/workout-share-card.service';
@@ -37,6 +38,7 @@ import { ExercicioBuscaModalComponent } from '../../../components/exercicio-busc
 import { ExerciciosSimilaresModalComponent } from '../../../components/exercicios-similares-modal/exercicios-similares-modal.component';
 import { ExercicioSheetComponent } from '../../../components/exercicio-sheet/exercicio-sheet.component';
 import { ActionSheetComponent, ActionSheetItem } from '../../../components/action-sheet/action-sheet.component';
+import { GamificacaoCardComponent } from '../../../components/gamificacao-card/gamificacao-card.component';
 import { SwipeToDeleteDirective } from '../../../directives/swipe-to-delete.directive';
 import { DecimalInputDirective } from '../../../directives/decimal-input.directive';
 
@@ -72,6 +74,7 @@ interface ExercicioTreinoUI {
     ExerciciosSimilaresModalComponent,
     ExercicioSheetComponent,
     ActionSheetComponent,
+    GamificacaoCardComponent,
     SwipeToDeleteDirective,
     DecimalInputDirective,
   ],
@@ -135,9 +138,11 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
   private backupExerciciosAntesEdicao: ExercicioTreinoUI[] = [];
   dataTreino: string = '';
 
-  // Métricas para o Calendário Expansível
+  // Métricas e Gamificação para o Calendário Expansível
   metricas: MetricasHistoricoResponse | null = null;
   carregandoMetricas: boolean = false;
+  gamificacaoResumo: GamificacaoResumo | null = null;
+  isSheetGamificacaoAberto: boolean = false;
 
   // Histórico da última execução por exercício (para consulta rápida durante o treino)
   ultimasExecucoes: Record<number, UltimaExecucaoExercicioDto> = {};
@@ -190,6 +195,7 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
     private treinoService: TreinoService,
     private rotinaService: RotinaService,
     private metricaService: MetricaService,
+    private gamificacaoService: GamificacaoService,
     private draftService: TreinoDraftService,
     private offlineSyncService: OfflineSyncService,
     private shareCardService: WorkoutShareCardService,
@@ -242,6 +248,7 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
     if (isPlatformBrowser(this.platformId)) {
       this.iniciarTickSessao();
       this.carregarMetricas();
+      this.carregarGamificacao();
       this.carregarUltimasExecucoes();
 
       // Prioriza os dados críticos da Home; pré-carrega o catálogo completo em segundo plano
@@ -607,6 +614,31 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
           nivel: isCardio ? (ex.nivel ?? null) : null,
         };
       });
+  }
+
+  carregarGamificacao() {
+    this.gamificacaoService.obterResumo().subscribe({
+      next: (resumo) => {
+        this.gamificacaoResumo = resumo;
+        this.cdr.detectChanges();
+      },
+      error: () => {},
+    });
+  }
+
+  abrirSheetGamificacao() {
+    this.isSheetGamificacaoAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharSheetGamificacao() {
+    this.isSheetGamificacaoAberto = false;
+    this.cdr.detectChanges();
+  }
+
+  aoAtualizarGamificacao(resumo: GamificacaoResumo) {
+    this.gamificacaoResumo = resumo;
+    this.cdr.detectChanges();
   }
 
   carregarMetricas() {
@@ -1497,11 +1529,18 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
         this.limparRascunho();
         this.resetarTemposSessao();
         this.mensagemSucesso = res.mensagem || 'Treino salvo com sucesso!';
+        if (res.creditosGanhos && res.creditosGanhos.total > 0) {
+          const resumoEventos = res.creditosGanhos.eventos
+            .map((e) => `+${e.quantidade} · ${e.descricao}`)
+            .join(' | ');
+          this.exibirToastRascunho(`⚡ +${res.creditosGanhos.total} créditos (${resumoEventos})`);
+        }
         if (res.novosPrs && res.novosPrs.length > 0) {
           this.novosPrsCelebracao = res.novosPrs;
           this.isModalPrsAberto = true;
         }
         this.carregarMetricas();
+        this.carregarGamificacao();
         this.carregarUltimasExecucoes();
         this.cdr.detectChanges();
       },

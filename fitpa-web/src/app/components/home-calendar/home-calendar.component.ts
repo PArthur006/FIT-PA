@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MetricasHistoricoResponse } from '../../services/metrica.service';
+import { GamificacaoResumo } from '../../services/gamificacao.service';
 import { obterDataLocalYMD } from '../../core/date-utils';
 import { formatarFaltamSemanas } from '../../core/format-utils';
 
@@ -22,10 +23,12 @@ export interface CelulaCalendario {
 })
 export class HomeCalendarComponent implements OnInit, OnChanges {
   @Input() metricas: MetricasHistoricoResponse | null = null;
+  @Input() gamificacao: GamificacaoResumo | null = null;
   @Input() carregando = false;
   @Input() dataSelecionada = '';
 
   @Output() dataSelecionadaChange = new EventEmitter<string>();
+  @Output() abrirGamificacao = new EventEmitter<void>();
 
   expandido = false;
   semanasRestantes = 0;
@@ -37,7 +40,7 @@ export class HomeCalendarComponent implements OnInit, OnChanges {
   semanaAtual: CelulaCalendario[] = [];
   diasMes: (CelulaCalendario | null)[] = [];
 
-  readonly diasSemanaAbrev = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+  readonly diasSemanaAbrev = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
   readonly diasSemanaCurtos = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
   private readonly mesesNomes = [
     'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -173,16 +176,30 @@ export class HomeCalendarComponent implements OnInit, OnChanges {
     this.construirGradeMensal();
   }
 
+  get sequenciaSemanasExibida(): number {
+    return this.gamificacao?.sequenciaSemanasAtual ?? this.metricas?.semanasConsecutivasMeta ?? 0;
+  }
+
+  get protetoresAtuais(): number {
+    return this.gamificacao?.protetoresSequencia ?? 0;
+  }
+
+  get maxProtetores(): number {
+    return this.gamificacao?.maxProtetores ?? 2;
+  }
+
   private construirSemanaAtual(): void {
     const [ano, mes, dia] = this.hojeIso.split('-').map(Number);
     const hojeLocal = new Date(ano, mes - 1, dia);
-    const domingo = new Date(hojeLocal);
-    domingo.setDate(hojeLocal.getDate() - hojeLocal.getDay());
+    // Semana ISO 8601: Segunda (0) a Domingo (6)
+    const deslocamentoSegunda = (hojeLocal.getDay() + 6) % 7;
+    const segunda = new Date(hojeLocal);
+    segunda.setDate(hojeLocal.getDate() - deslocamentoSegunda);
 
     const lista: CelulaCalendario[] = [];
     for (let i = 0; i < 7; i++) {
-      const d = new Date(domingo);
-      d.setDate(domingo.getDate() + i);
+      const d = new Date(segunda);
+      d.setDate(segunda.getDate() + i);
       const iso = obterDataLocalYMD(d);
       lista.push({
         dataIso: iso,

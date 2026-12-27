@@ -22,10 +22,12 @@ namespace Fitpa.API.Services
     public class TreinoService : ITreinoService
     {
         private readonly AppDbContext _context;
+        private readonly IGamificacaoService? _gamificacaoService;
 
-        public TreinoService(AppDbContext context)
+        public TreinoService(AppDbContext context, IGamificacaoService? gamificacaoService = null)
         {
             _context = context;
+            _gamificacaoService = gamificacaoService;
         }
 
         public async Task<TreinoResponseDto?> ObterTreinoPorDataAsync(int usuarioId, DateOnly dataAlvo, CancellationToken ct = default)
@@ -312,11 +314,22 @@ namespace Fitpa.API.Services
             _context.Treinos.Add(novoTreino);
             await _context.SaveChangesAsync(ct);
 
+            CreditosGanhosTreinoDto? creditosGanhos = null;
+            if (_gamificacaoService != null)
+            {
+                creditosGanhos = await _gamificacaoService.ProcessarRecompensasTreinoAsync(
+                    usuarioId,
+                    novoTreino,
+                    novosPrs,
+                    ct);
+            }
+
             return new ServiceResult(StatusCodes.Status200OK, new TreinoSalvoResponseDto
             {
                 Mensagem = "Treino registrado com sucesso!",
                 TreinoId = novoTreino.Id,
-                NovosPrs = novosPrs
+                NovosPrs = novosPrs,
+                CreditosGanhos = creditosGanhos
             });
         }
 

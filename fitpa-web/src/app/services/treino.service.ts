@@ -79,10 +79,23 @@ export interface NovoPrDetectadoDto {
   progressaoInversa: boolean;
 }
 
+export interface EventoCreditoGanhoDto {
+  tipo: string;
+  quantidade: number;
+  descricao: string;
+}
+
+export interface CreditosGanhosTreinoDto {
+  total: number;
+  saldoAtual: number;
+  eventos: EventoCreditoGanhoDto[];
+}
+
 export interface TreinoSalvoResponseDto {
   mensagem: string;
   treinoId: number;
   novosPrs?: NovoPrDetectadoDto[];
+  creditosGanhos?: CreditosGanhosTreinoDto | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -104,6 +117,7 @@ export class TreinoService {
     invalidarCacheSwr(`fitpa_swr_${uid}_metricas_recuperacao_muscular`);
     invalidarCacheSwr(`fitpa_swr_${uid}_metricas_exercicios_praticados`);
     invalidarCacheSwrPorPrefixo(`fitpa_swr_${uid}_metricas_volume_semanal_`);
+    invalidarCacheSwr(`fitpa_swr_${uid}_gamificacao_resumo`);
   }
 
   obterHojeIso(data: Date = new Date()): string {

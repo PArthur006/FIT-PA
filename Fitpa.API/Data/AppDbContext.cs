@@ -28,6 +28,8 @@ namespace Fitpa.API.Data
         public DbSet<MedidaCorporal> MedidasCorporais { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
         public DbSet<Feedback> Feedbacks { get; set; }
+        public DbSet<TransacaoCredito> TransacoesCreditos { get; set; }
+        public DbSet<SemanaProtegida> SemanasProtegidas { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -154,6 +156,29 @@ namespace Fitpa.API.Data
                 .HasOne(f => f.Usuario)
                 .WithMany()
                 .HasForeignKey(f => f.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<TransacaoCredito>()
+                .HasIndex(t => new { t.UsuarioId, t.Tipo, t.ReferenciaUnica })
+                .IsUnique();
+
+            modelBuilder.Entity<TransacaoCredito>()
+                .HasIndex(t => new { t.UsuarioId, t.CriadoEmUtc });
+
+            modelBuilder.Entity<TransacaoCredito>()
+                .HasOne(t => t.Usuario)
+                .WithMany()
+                .HasForeignKey(t => t.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<SemanaProtegida>()
+                .HasIndex(s => new { s.UsuarioId, s.AnoSemanaIso })
+                .IsUnique();
+
+            modelBuilder.Entity<SemanaProtegida>()
+                .HasOne(s => s.Usuario)
+                .WithMany()
+                .HasForeignKey(s => s.UsuarioId)
                 .OnDelete(DeleteBehavior.Cascade);
         }
     }

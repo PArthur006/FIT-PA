@@ -13,9 +13,11 @@
   <!-- Calendário Expansível (Home Calendar) -->
   <app-home-calendar
     [metricas]="metricas"
+    [gamificacao]="gamificacaoResumo"
     [carregando]="carregandoMetricas"
     [dataSelecionada]="dataTreino"
     (dataSelecionadaChange)="aoSelecionarDataCalendario($event)"
+    (abrirGamificacao)="abrirSheetGamificacao()"
   ></app-home-calendar>
 
   <!-- Header do Treino -->
@@ -1041,6 +1043,15 @@
       </button>
     </div>
   }
+
+  <!-- Sheet de Sequência & Créditos (aberto ao tocar no badge da Home) -->
+  <app-gamificacao-card
+    modo="sheet"
+    [aberto]="isSheetGamificacaoAberto"
+    [resumoInicial]="gamificacaoResumo"
+    (fechar)="fecharSheetGamificacao()"
+    (atualizado)="aoAtualizarGamificacao($event)"
+  />
 
   <!-- Cronômetro de Descanso Flutuante / BottomSheet (apenas durante treino ativo/edição) -->
   @if (!emModoSomenteLeitura) {

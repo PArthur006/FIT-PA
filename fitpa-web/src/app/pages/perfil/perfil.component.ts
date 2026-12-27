@@ -5,22 +5,32 @@ import { Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AuthService, AvatarTipo, PerfilUsuario, SessaoAtiva, SexoUsuario } from '../../services/auth.service';
 import { MetricaService } from '../../services/metrica.service';
+import { GamificacaoResumo, GamificacaoService } from '../../services/gamificacao.service';
 import { ThemeService, ThemePreference } from '../../services/theme.service';
 import { PwaUpdateService } from '../../services/pwa-update.service';
 import { FeedbackService, FeedbackItem, TipoFeedback } from '../../services/feedback.service';
 import { APP_VERSION } from '../../core/app-version';
 import { obterDataLocalYMD } from '../../core/date-utils';
-import { PluralizarPipe } from '../../core/format-utils';
+import { PluralizarPipe, PtBrNumberPipe } from '../../core/format-utils';
 import {
   AVATAR_CORES,
   AVATAR_ICONES,
   UserAvatarComponent,
 } from '../../components/user-avatar/user-avatar.component';
+import { GamificacaoCardComponent } from '../../components/gamificacao-card/gamificacao-card.component';
 
 @Component({
   selector: 'app-perfil',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PluralizarPipe, UserAvatarComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    PluralizarPipe,
+    PtBrNumberPipe,
+    UserAvatarComponent,
+    GamificacaoCardComponent,
+  ],
   templateUrl: './perfil.component.html',
 })
 export class PerfilComponent implements OnInit, OnDestroy {
@@ -76,9 +86,11 @@ export class PerfilComponent implements OnInit, OnDestroy {
   private feedbackCriadoSub: Subscription | null = null;
   private feedbacksAdminCarregados = false;
 
-  // Meta Semanal (Streak Protection)
+  // Meta Semanal (Streak Protection) & Créditos
   readonly opcoesMetaSemanal = [1, 2, 3, 4, 5, 6, 7];
   salvandoMetaSemanal: boolean = false;
+  gamificacaoResumo: GamificacaoResumo | null = null;
+  isSheetGamificacaoAberto: boolean = false;
 
   // Privacidade & LGPD (Exportações CSV + Backup JSON + Exclusão de Conta)
   exportandoBackup: boolean = false;
@@ -95,6 +107,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
   constructor(
     private authService: AuthService,
     private metricaService: MetricaService,
+    private gamificacaoService: GamificacaoService,
     public themeService: ThemeService,
     public pwaUpdateService: PwaUpdateService,
     private feedbackService: FeedbackService,
@@ -118,6 +131,7 @@ export class PerfilComponent implements OnInit, OnDestroy {
       }
       this.carregarPerfil();
       this.carregarSessoes();
+      this.carregarGamificacao();
 
       if (this.isAdminFeedback) {
         this.carregarFeedbacksAdmin();
@@ -146,6 +160,31 @@ export class PerfilComponent implements OnInit, OnDestroy {
       return this.feedbacksAdmin;
     }
     return this.feedbacksAdmin.filter((f) => f.tipo === this.filtroTipoFeedbackAdmin);
+  }
+
+  carregarGamificacao() {
+    this.gamificacaoService.obterResumo().subscribe({
+      next: (resumo) => {
+        this.gamificacaoResumo = resumo;
+        this.cdr.detectChanges();
+      },
+      error: () => {},
+    });
+  }
+
+  abrirSheetGamificacao() {
+    this.isSheetGamificacaoAberto = true;
+    this.cdr.detectChanges();
+  }
+
+  fecharSheetGamificacao() {
+    this.isSheetGamificacaoAberto = false;
+    this.cdr.detectChanges();
+  }
+
+  aoAtualizarGamificacao(resumo: GamificacaoResumo) {
+    this.gamificacaoResumo = resumo;
+    this.cdr.detectChanges();
   }
 
   carregarSessoes() {

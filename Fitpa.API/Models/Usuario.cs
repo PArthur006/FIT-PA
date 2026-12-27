@@ -25,6 +25,10 @@ namespace Fitpa.API.Models
         // Meta semanal de treinos para Streak Protection (1 a 7 dias/semana)
         public int MetaSemanalTreinos { get; set; } = 4;
 
+        // Gamificação: Créditos e Protetores de Sequência (máx. 2)
+        public int SaldoCreditos { get; set; } = 0;
+        public int ProtetoresSequencia { get; set; } = 0;
+
         // Perfil estendido (opcionais) e Avatar sem storage externo
         public DateOnly? DataNascimento { get; set; }
 
