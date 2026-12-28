@@ -2,22 +2,25 @@ import { Component, OnInit, Inject, PLATFORM_ID, ChangeDetectorRef } from '@angu
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ExercicioService, Exercicio } from '../../../services/exercicio.service';
 import { RotinaService, RotinaCreateDto } from '../../../services/rotina.service';
 import { DecimalInputDirective } from '../../../directives/decimal-input.directive';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 
-interface ExercicioRotinaUI {
+export interface ExercicioRotinaUI {
   exercicio: Exercicio;
   series: number | null;
   duracaoMinutos: number | null;
   distanciaKm: number | null;
   nivel: number | null;
+  ordem: number;
 }
 
 @Component({
   selector: 'app-rotinas',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DecimalInputDirective],
+  imports: [CommonModule, FormsModule, RouterLink, DragDropModule, DecimalInputDirective, AppIconComponent],
   templateUrl: './rotinas.component.html',
 })
 export class RotinasComponent implements OnInit {
@@ -118,7 +121,7 @@ export class RotinasComponent implements OnInit {
         this.diaDaSemana = rotina.diaDaSemana ?? '';
         this.exerciciosNaRotina = rotina.exercicios
           .sort((a, b) => a.ordem - b.ordem)
-          .map((ex) => {
+          .map((ex, idx) => {
             const tipo =
               ex.tipo === 'Cardio'
                 ? 'Cardio'
@@ -137,6 +140,7 @@ export class RotinasComponent implements OnInit {
               duracaoMinutos: isCardio ? (ex.duracaoMinutos ?? 20) : null,
               distanciaKm: isCardio ? (ex.distanciaKm ?? null) : null,
               nivel: isCardio ? (ex.nivel ?? null) : null,
+              ordem: idx + 1,
             };
           });
         this.carregandoRotina = false;
@@ -191,8 +195,10 @@ export class RotinasComponent implements OnInit {
         duracaoMinutos: isCardio ? 20 : null,
         distanciaKm: null,
         nivel: null,
+        ordem: this.exerciciosNaRotina.length + 1,
       });
     }
+    this.sincronizarOrdens();
     this.cdr.detectChanges();
   }
 
@@ -207,15 +213,27 @@ export class RotinasComponent implements OnInit {
 
   removerExercicio(index: number) {
     this.exerciciosNaRotina.splice(index, 1);
+    this.sincronizarOrdens();
+    this.cdr.detectChanges();
   }
 
-  mover(index: number, direcao: number) {
-    const novoIndex = index + direcao;
-    if (novoIndex >= 0 && novoIndex < this.exerciciosNaRotina.length) {
-      const temp = this.exerciciosNaRotina[index];
-      this.exerciciosNaRotina[index] = this.exerciciosNaRotina[novoIndex];
-      this.exerciciosNaRotina[novoIndex] = temp;
+  aoIniciarArraste(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      navigator.vibrate?.(15);
     }
+  }
+
+  reordenarExercicio(event: CdkDragDrop<ExercicioRotinaUI[]>): void {
+    if (event.previousIndex === event.currentIndex) return;
+    moveItemInArray(this.exerciciosNaRotina, event.previousIndex, event.currentIndex);
+    this.sincronizarOrdens();
+    this.cdr.detectChanges();
+  }
+
+  private sincronizarOrdens(): void {
+    this.exerciciosNaRotina.forEach((item, index) => {
+      item.ordem = index + 1;
+    });
   }
 
   // --- Salvamento ---
@@ -236,7 +254,7 @@ export class RotinasComponent implements OnInit {
           duracaoMinutos: isCardio ? (item.duracaoMinutos ?? null) : null,
           distanciaKm: isCardio ? (item.distanciaKm ?? null) : null,
           nivel: isCardio ? (item.nivel ?? null) : null,
-          ordem: index + 1,
+          ordem: item.ordem || index + 1,
         };
       }),
     };

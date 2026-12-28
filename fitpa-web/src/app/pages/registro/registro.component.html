@@ -82,8 +82,13 @@
             }
           </button>
         </div>
-        <p class="text-[11px] mt-1.5" [ngClass]="senhaTemTamanhoMinimo ? 'text-emerald-600 dark:text-ultra-green font-semibold' : 'text-ink-secondary'">
-          {{ senhaTemTamanhoMinimo ? '✓ Mínimo de 6 caracteres atendido' : '• Use pelo menos 6 caracteres' }}
+        <p class="text-[11px] mt-1.5 inline-flex items-center gap-1" [ngClass]="senhaTemTamanhoMinimo ? 'text-emerald-600 dark:text-ultra-green font-semibold' : 'text-ink-secondary'">
+          @if (senhaTemTamanhoMinimo) {
+            <app-icon name="check" [size]="13" />
+            <span>Mínimo de 6 caracteres atendido</span>
+          } @else {
+            <span>Use pelo menos 6 caracteres</span>
+          }
         </p>
       </div>
 
@@ -121,8 +126,13 @@
           </button>
         </div>
         @if (formulario.confirmacaoSenha.length > 0) {
-          <p class="text-[11px] mt-1.5 font-semibold" [ngClass]="senhasCoincidem ? 'text-emerald-600 dark:text-ultra-green' : 'text-red-500'">
-            {{ senhasCoincidem ? '✓ As senhas conferem' : 'As senhas não conferem' }}
+          <p class="text-[11px] mt-1.5 font-semibold inline-flex items-center gap-1" [ngClass]="senhasCoincidem ? 'text-emerald-600 dark:text-ultra-green' : 'text-red-500'">
+            @if (senhasCoincidem) {
+              <app-icon name="check" [size]="13" />
+              <span>As senhas conferem</span>
+            } @else {
+              <span>As senhas não conferem</span>
+            }
           </p>
         }
       </div>

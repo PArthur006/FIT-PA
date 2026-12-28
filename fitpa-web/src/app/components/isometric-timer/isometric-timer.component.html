@@ -86,25 +86,30 @@
       <button
         type="button"
         (click)="iniciar()"
-        class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs shadow-sm hover:brightness-110 transition"
+        class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs shadow-sm hover:brightness-110 transition inline-flex items-center justify-center gap-1.5"
       >
-        ▶ Iniciar
+        <app-icon name="play" [size]="14" />
+        <span>Iniciar</span>
       </button>
     } @else {
       <button
         type="button"
         (click)="pausar()"
-        class="flex-1 py-2.5 rounded-xl bg-amber-500/15 text-amber-700 dark:text-ultra-orange border border-amber-500/40 font-bold text-xs transition"
+        class="flex-1 py-2.5 rounded-xl bg-amber-500/15 text-amber-700 dark:text-ultra-orange border border-amber-500/40 font-bold text-xs transition inline-flex items-center justify-center gap-1.5"
       >
-        {{ preparando ? 'Cancelar' : '⏸ Pausar' }}
+        @if (!preparando) {
+          <app-icon name="pause" [size]="14" />
+        }
+        <span>{{ preparando ? 'Cancelar' : 'Pausar' }}</span>
       </button>
       @if (rodando) {
         <button
           type="button"
           (click)="finalizarESalvar()"
-          class="flex-1 py-2.5 rounded-xl bg-emerald-600 dark:bg-emerald-500 text-white font-extrabold text-xs hover:brightness-110 transition"
+          class="flex-1 py-2.5 rounded-xl bg-emerald-600 dark:bg-emerald-500 text-white font-extrabold text-xs hover:brightness-110 transition inline-flex items-center justify-center gap-1.5"
         >
-          ✓ Salvar Série
+          <app-icon name="check" [size]="14" />
+          <span>Salvar Série</span>
         </button>
       }
     }
@@ -113,9 +118,10 @@
       <button
         type="button"
         (click)="finalizarESalvar()"
-        class="px-3 py-2.5 rounded-xl bg-ultra-green text-black font-extrabold text-xs transition"
+        class="px-3 py-2.5 rounded-xl bg-emerald-600 dark:bg-emerald-500 text-white font-extrabold text-xs transition inline-flex items-center justify-center gap-1.5"
       >
-        ✓ Salvar
+        <app-icon name="check" [size]="14" />
+        <span>Salvar</span>
       </button>
       <button
         type="button"

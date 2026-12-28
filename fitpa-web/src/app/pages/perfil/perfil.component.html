@@ -12,9 +12,9 @@
       (click)="abrirSheetGamificacao()"
       aria-label="Ver saldo de créditos e protetores de sequência"
       title="Sequência e créditos"
-      class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-card border border-line-subtle hover:border-accent-purple/50 text-accent-purple font-extrabold text-sm font-mono tabular-nums shrink-0 transition"
+      class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-card border border-line-subtle hover:border-accent-purple/50 text-purple-600 dark:text-purple-400 font-extrabold text-sm font-mono tabular-nums shrink-0 transition"
     >
-      <span aria-hidden="true">⚡</span>
+      <app-icon name="zap" [size]="16" class="text-purple-600 dark:text-purple-400" />
       <span>{{ (gamificacaoResumo?.saldoCreditos ?? 0) | ptBrNumber: 0 : 0 }}</span>
     </button>
   </div>
@@ -137,7 +137,7 @@
                     [style.backgroundColor]="cor.hex"
                   >
                     @if (editAvatarCor === cor.hex) {
-                      ✓
+                      <app-icon name="check" [size]="14" class="text-white" />
                     }
                   </span>
                 </button>

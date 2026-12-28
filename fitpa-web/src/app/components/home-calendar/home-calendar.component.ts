@@ -4,6 +4,7 @@ import { MetricasHistoricoResponse } from '../../services/metrica.service';
 import { GamificacaoResumo } from '../../services/gamificacao.service';
 import { obterDataLocalYMD } from '../../core/date-utils';
 import { formatarFaltamSemanas } from '../../core/format-utils';
+import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 
 export interface CelulaCalendario {
   dataIso: string; // YYYY-MM-DD (ISO puro, sem fuso)
@@ -18,7 +19,7 @@ export interface CelulaCalendario {
 @Component({
   selector: 'app-home-calendar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, AppIconComponent],
   templateUrl: './home-calendar.component.html',
 })
 export class HomeCalendarComponent implements OnInit, OnChanges {

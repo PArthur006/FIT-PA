@@ -11,13 +11,14 @@ import {
   ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 
 export type ModoTimerIsometria = 'regressivo' | 'livre';
 
 @Component({
   selector: 'app-isometric-timer',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, AppIconComponent],
   templateUrl: './isometric-timer.component.html',
 })
 export class IsometricTimerComponent implements OnChanges, OnDestroy {

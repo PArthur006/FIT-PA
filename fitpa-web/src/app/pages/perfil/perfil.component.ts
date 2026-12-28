@@ -18,6 +18,7 @@ import {
   UserAvatarComponent,
 } from '../../components/user-avatar/user-avatar.component';
 import { GamificacaoCardComponent } from '../../components/gamificacao-card/gamificacao-card.component';
+import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 
 @Component({
   selector: 'app-perfil',
@@ -30,6 +31,7 @@ import { GamificacaoCardComponent } from '../../components/gamificacao-card/gami
     PtBrNumberPipe,
     UserAvatarComponent,
     GamificacaoCardComponent,
+    AppIconComponent,
   ],
   templateUrl: './perfil.component.html',
 })

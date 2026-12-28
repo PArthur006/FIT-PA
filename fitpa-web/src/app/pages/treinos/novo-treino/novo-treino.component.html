@@ -199,15 +199,21 @@
       </div>
     } @else if (emModoSomenteLeitura && duracaoSalvaSegundos && duracaoSalvaSegundos > 0) {
       <div class="mt-2.5 flex items-center gap-2 flex-wrap text-xs">
-        <span class="px-2.5 py-1 rounded-lg bg-surface-card border border-line-subtle font-semibold text-ink-secondary whitespace-nowrap">
-          Total: <strong class="font-mono tabular-nums text-accent-purple">{{ formatarCronometro(duracaoSalvaSegundos) }}</strong>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-card border border-line-subtle font-semibold text-ink-secondary whitespace-nowrap">
+          <app-icon name="clock" [size]="13" class="text-accent-purple" />
+          <span>Total:</span>
+          <strong class="font-mono tabular-nums text-accent-purple">{{ formatarCronometro(duracaoSalvaSegundos) }}</strong>
         </span>
-        <span class="px-2.5 py-1 rounded-lg bg-surface-card border border-line-subtle font-semibold text-ink-secondary whitespace-nowrap">
-          Ativo: <strong class="font-mono tabular-nums text-emerald-600 dark:text-ultra-green">{{ formatarCronometro(tempoAtivoExibidoSegundos) }}</strong>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-card border border-line-subtle font-semibold text-ink-secondary whitespace-nowrap">
+          <app-icon name="activity" [size]="13" class="text-emerald-600 dark:text-emerald-400" />
+          <span>Ativo:</span>
+          <strong class="font-mono tabular-nums text-emerald-600 dark:text-ultra-green">{{ formatarCronometro(tempoAtivoExibidoSegundos) }}</strong>
         </span>
         @if (tempoDescansoExibidoSegundos > 0) {
-          <span class="px-2.5 py-1 rounded-lg bg-surface-card border border-line-subtle font-semibold text-ink-secondary whitespace-nowrap">
-            Descanso: <strong class="font-mono tabular-nums text-cyan-600 dark:text-cyan-400">{{ formatarCronometro(tempoDescansoExibidoSegundos) }}</strong>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-card border border-line-subtle font-semibold text-ink-secondary whitespace-nowrap">
+            <app-icon name="timer" [size]="13" class="text-cyan-600 dark:text-cyan-400" />
+            <span>Descanso:</span>
+            <strong class="font-mono tabular-nums text-cyan-600 dark:text-cyan-400">{{ formatarCronometro(tempoDescansoExibidoSegundos) }}</strong>
           </span>
         }
       </div>
@@ -256,11 +262,23 @@
       }
     </div>
 
-    <!-- Cards dos Exercícios (com suporte a Swipe lateral para excluir) -->
+    <!-- Cards dos Exercícios (com Drag & Drop por alça dedicada + Swipe lateral para excluir) -->
     <div
-      *ngFor="let item of exerciciosExecutados; let i = index"
-      class="relative overflow-hidden rounded-xl shadow-md animate-fade-slide-up"
+      cdkDropList
+      cdkDropListLockAxis="y"
+      [cdkDropListData]="exerciciosExecutados"
+      [cdkDropListDisabled]="emModoSomenteLeitura"
+      (cdkDropListDropped)="reordenarExercicioTreino($event)"
+      class="space-y-3"
     >
+      <div
+        *ngFor="let item of exerciciosExecutados; let i = index"
+        cdkDrag
+        [cdkDragDisabled]="emModoSomenteLeitura"
+        (cdkDragStarted)="aoIniciarArrasteExercicio()"
+        (cdkDragEnded)="aoFinalizarArrasteExercicio()"
+        class="relative overflow-hidden rounded-xl shadow-md"
+      >
       <!-- Fundo Vermelho (estilo Gmail) revelado durante o gesto de Swipe -->
       @if (!emModoSomenteLeitura) {
         <div class="absolute inset-0 bg-red-600 rounded-xl flex items-center justify-end pr-6 text-white font-bold text-xs uppercase tracking-wider gap-2 select-none">
@@ -273,12 +291,26 @@
 
       <div
         appSwipeToDelete
-        [swipeDisabled]="emModoSomenteLeitura"
+        [swipeDisabled]="emModoSomenteLeitura || arrastandoExercicio"
         (swipedDelete)="removerExercicioDoTreino(i)"
         class="relative bg-white dark:bg-ultra-card border border-gray-200 dark:border-gray-800 rounded-xl p-4"
       >
-      <div class="flex justify-between items-center gap-3">
-        <div class="min-w-0">
+      <div class="flex justify-between items-center gap-2">
+        @if (!emModoSomenteLeitura) {
+          <!-- Alça dedicada de arraste (44x44px, touch-action: none isolado apenas na alça) -->
+          <button
+            type="button"
+            cdkDragHandle
+            (pointerdown)="$event.stopPropagation()"
+            aria-label="Arrastar para reordenar exercício"
+            title="Arrastar para reordenar"
+            style="touch-action: none"
+            class="min-w-[44px] min-h-[44px] -ml-2 rounded-xl text-ink-secondary hover:text-ink-primary flex items-center justify-center cursor-grab active:cursor-grabbing shrink-0 transition"
+          >
+            <app-icon name="grip-vertical" [size]="20" />
+          </button>
+        }
+        <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
             <span class="text-[11px] font-bold uppercase text-ultra-orange">{{ item.exercicio.grupoMuscular }}</span>
             @if (item.exercicio.tipo === 'Cardio') {
@@ -526,6 +558,7 @@
           </span>
         </div>
       }
+      </div>
       </div>
     </div>
 
@@ -1078,8 +1111,8 @@
         (click)="$event.stopPropagation()"
       >
         <div class="text-center space-y-1">
-          <div class="w-12 h-12 mx-auto rounded-full bg-ultra-orange/15 text-ultra-orange flex items-center justify-center text-2xl">
-            🏆
+          <div class="w-12 h-12 mx-auto rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <app-icon name="trophy" [size]="24" class="text-amber-600 dark:text-amber-400" />
           </div>
           <h3 class="text-xl font-black text-gray-900 dark:text-white">
             {{ novosPrsCelebracao.length === 1 ? 'Novo Recorde Pessoal!' : 'Novos Recordes Pessoais!' }}

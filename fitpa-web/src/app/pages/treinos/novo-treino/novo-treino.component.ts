@@ -11,6 +11,7 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ExercicioService, Exercicio, ExercicioSimilar } from '../../../services/exercicio.service';
 import {
   TreinoService,
@@ -39,6 +40,7 @@ import { ExerciciosSimilaresModalComponent } from '../../../components/exercicio
 import { ExercicioSheetComponent } from '../../../components/exercicio-sheet/exercicio-sheet.component';
 import { ActionSheetComponent, ActionSheetItem } from '../../../components/action-sheet/action-sheet.component';
 import { GamificacaoCardComponent } from '../../../components/gamificacao-card/gamificacao-card.component';
+import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { SwipeToDeleteDirective } from '../../../directives/swipe-to-delete.directive';
 import { DecimalInputDirective } from '../../../directives/decimal-input.directive';
 
@@ -66,6 +68,7 @@ interface ExercicioTreinoUI {
   imports: [
     CommonModule,
     FormsModule,
+    DragDropModule,
     HomeCalendarComponent,
     RestTimerComponent,
     PlateCalculatorComponent,
@@ -75,6 +78,7 @@ interface ExercicioTreinoUI {
     ExercicioSheetComponent,
     ActionSheetComponent,
     GamificacaoCardComponent,
+    AppIconComponent,
     SwipeToDeleteDirective,
     DecimalInputDirective,
   ],
@@ -153,6 +157,7 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
 
   // Estados de carregamento, CRUD e modo leitura
   carregandoTreino: boolean = false;
+  arrastandoExercicio: boolean = false;
   copiandoUltimoTreino: boolean = false;
   salvando: boolean = false;
   excluindo: boolean = false;
@@ -1375,6 +1380,25 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
     }
   }
 
+  aoIniciarArrasteExercicio(): void {
+    this.arrastandoExercicio = true;
+    if (isPlatformBrowser(this.platformId)) {
+      navigator.vibrate?.(15);
+    }
+  }
+
+  aoFinalizarArrasteExercicio(): void {
+    this.arrastandoExercicio = false;
+  }
+
+  reordenarExercicioTreino(event: CdkDragDrop<ExercicioTreinoUI[]>): void {
+    this.arrastandoExercicio = false;
+    if (this.emModoSomenteLeitura || event.previousIndex === event.currentIndex) return;
+    moveItemInArray(this.exerciciosExecutados, event.previousIndex, event.currentIndex);
+    this.salvarRascunho();
+    this.cdr.detectChanges();
+  }
+
   removerExercicioDoTreino(index: number) {
     if (this.emModoSomenteLeitura) return;
     if (index < 0 || index >= this.exerciciosExecutados.length) return;
@@ -1533,7 +1557,7 @@ export class NovoTreinoComponent implements OnInit, OnDestroy {
           const resumoEventos = res.creditosGanhos.eventos
             .map((e) => `+${e.quantidade} · ${e.descricao}`)
             .join(' | ');
-          this.exibirToastRascunho(`⚡ +${res.creditosGanhos.total} créditos (${resumoEventos})`);
+          this.exibirToastRascunho(`+${res.creditosGanhos.total} créditos (${resumoEventos})`);
         }
         if (res.novosPrs && res.novosPrs.length > 0) {
           this.novosPrsCelebracao = res.novosPrs;

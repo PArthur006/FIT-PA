@@ -34,6 +34,7 @@ import { obterDataLocalYMD } from '../../core/date-utils';
 import { BodyRecoveryMapComponent } from '../body-recovery-map/body-recovery-map.component';
 import { GamificacaoCardComponent } from '../gamificacao-card/gamificacao-card.component';
 import { GamificacaoResumo } from '../../services/gamificacao.service';
+import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 import {
   formatarNumeroPtBr,
   formatarTonagemKg,
@@ -75,7 +76,7 @@ Chart.register(
 @Component({
   selector: 'app-analytics-treinos',
   standalone: true,
-  imports: [CommonModule, FormsModule, BodyRecoveryMapComponent, GamificacaoCardComponent, PtBrNumberPipe, PluralizarPipe],
+  imports: [CommonModule, FormsModule, BodyRecoveryMapComponent, GamificacaoCardComponent, AppIconComponent, PtBrNumberPipe, PluralizarPipe],
   templateUrl: './analytics-treinos.component.html',
 })
 export class AnalyticsTreinosComponent implements OnInit, OnDestroy {

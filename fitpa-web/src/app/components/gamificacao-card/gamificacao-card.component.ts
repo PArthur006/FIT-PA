@@ -15,11 +15,12 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Subscription, finalize } from 'rxjs';
 import { GamificacaoResumo, GamificacaoService } from '../../services/gamificacao.service';
 import { PtBrNumberPipe } from '../../core/format-utils';
+import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 
 @Component({
   selector: 'app-gamificacao-card',
   standalone: true,
-  imports: [CommonModule, PtBrNumberPipe],
+  imports: [CommonModule, PtBrNumberPipe, AppIconComponent],
   template: `
     @if (modo() === 'sheet') {
       @if (aberto()) {
@@ -64,8 +65,9 @@ import { PtBrNumberPipe } from '../../core/format-utils';
             </p>
           </div>
           @if (resumo(); as r) {
-            <span class="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1 rounded-full bg-accent-purple/15 text-accent-purple border border-accent-purple/30 shrink-0">
-              ⚡ {{ r.saldoCreditos | ptBrNumber: 0 : 0 }}
+            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-1 rounded-full bg-accent-purple/15 text-purple-600 dark:text-purple-400 border border-accent-purple/30 shrink-0 font-mono tabular-nums">
+              <app-icon name="zap" [size]="14" class="text-purple-600 dark:text-purple-400" />
+              <span>{{ r.saldoCreditos | ptBrNumber: 0 : 0 }}</span>
             </span>
           }
         </div>
@@ -149,7 +151,7 @@ import { PtBrNumberPipe } from '../../core/format-utils';
                   "
                   class="w-7 h-7 rounded-lg border flex items-center justify-center text-xs font-bold"
                 >
-                  🛡
+                  <app-icon name="shield" [size]="15" />
                 </span>
               }
             </div>
@@ -203,7 +205,10 @@ import { PtBrNumberPipe } from '../../core/format-utils';
                     } @else if (tx.quantidade < 0) {
                       {{ tx.quantidade }}
                     } @else {
-                      🛡 Usado
+                      <span class="inline-flex items-center gap-1">
+                        <app-icon name="shield" [size]="13" class="text-cyan-600 dark:text-cyan-400" />
+                        <span>Usado</span>
+                      </span>
                     }
                   </span>
                 </div>
